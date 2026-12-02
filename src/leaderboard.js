@@ -28,6 +28,7 @@ import { resample } from './analysis.js';
 import { STATUS } from './shm.js';
 import { PARSER_REV } from './channels.js';
 import { encodeTel, decodeTel, toBase64, fromBase64, TEL_STEP, telBytes } from './telcodec.js';
+import * as benchmarks from './benchmarks.js';
 import { gunzipLimited, LIMITS } from './lapfile.js';
 
 // the largest light telemetry a lap can have: a 100 km lap on the 2 m grid (a real one is under 1 MB)
@@ -152,7 +153,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
     const url = String(s.boardUrl || DEFAULT_URL).replace(/\/+$/, '');
     // a login belongs to the server it was made on: with another address it is not used (nor sent there)
     const mine = !!s.boardToken && s.boardSteam?.url === url;
-    return { share: !!s.boardShare, auto: s.boardAuto !== false, tel: s.boardTel !== false, target: s.boardTarget || 'next',
+    return { share: !!s.boardShare, auto: s.boardAuto !== false, tel: s.boardTel !== false, target: s.boardTarget || 'next', ref: s.boardRef || 'off',
       url, token: mine ? s.boardToken : '', steam: mine ? s.boardSteam : null };
   };
   const pending = new Map(); // sign-ins started here: state -> started at (only these may finish)
@@ -259,6 +260,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
     const r = await call(`/v1/driver?id=${c.steam.steamId}`);
     if (!r.body?.ok) return null;
     profile = { at: Date.now(), ...r.body };
+    try { benchmarks.recordRating(benchmarks.rating(profile, carClass)); } catch { /* the rating is extra */ } // TL7
     let old = null;
     try { const j = JSON.parse(fs.readFileSync(RANKS_FILE(), 'utf8')); if (j.url === c.url && j.steamId === c.steam.steamId) old = j.ranks; } catch { /* first time */ }
     const ranks = {}, fresh = [];
@@ -418,8 +420,23 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
     await checkRanks();
   }, 5000);
 
+  // ------------------------------------------------------------ TL7: a board lap as the HUD's reference
+  /** {lapId (local), label} of the board lap Settings picks for this session ('p1' or 'next'), downloaded once; null when off. */
+  async function refLap(s) {
+    const mode = settings.get().boardRef || 'off';
+    if (mode === 'off' || !s) return null;
+    if (tgt.key !== comboKey(s) || !tgt.rows) await loadTarget(s);
+    const rows = (tgt.rows || []).filter((r) => !r.me && r.tel);
+    if (!rows.length) return null;
+    let r = rows[0];
+    if (mode === 'next' && tgt.myBest != null) { const ahead = rows.filter((x) => x.lapMs < tgt.myBest); if (ahead.length) r = ahead[ahead.length - 1]; }
+    const lapId = await fetchOnline(r.lapId);
+    const rank = (tgt.rows || []).indexOf(r) + 1;
+    return { lapId, label: `P${rank} ${String(r.name || 'Online').toUpperCase().slice(0, 16)}`, name: r.name, lapMs: r.lapMs, rank };
+  }
+
   return {
-    onFrame, onLap, sync, call, checkRanks, target, boardWindow, loadTarget, fetchOnline,
+    onFrame, onLap, sync, call, checkRanks, target, boardWindow, loadTarget, fetchOnline, refLap,
     /** For the integration health panel (PL4.3): what is known already, no request to the server and no database scan. */
     health() {
       const c = cfg();
@@ -433,9 +450,11 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
       const c = cfg();
       const bests = db.boardBests().map((l) => ({ id: l.id, track: l.track, layout: l.layout, car: l.car, carClass: carClass(l.car), lapMs: l.lap_time_ms, recordedAt: l.recorded_at,
         cond: l.cond ? JSON.parse(l.cond) : null, board: l.board ? JSON.parse(l.board) : null }));
-      return { share: c.share, auto: c.auto, tel: c.tel, target: c.target, url: c.url, secure: safeUrl(c.url), defaultUrl: DEFAULT_URL,
+      return { share: c.share, auto: c.auto, tel: c.tel, target: c.target, ref: c.ref, url: c.url, secure: safeUrl(c.url), defaultUrl: DEFAULT_URL,
         signedIn: !!c.token, steam: c.token ? c.steam : null, admin: !!(c.token && c.steam?.admin),
-        syncing: state.syncing, lastSync: state.lastSync, lastError: state.lastError, bests, notices };
+        syncing: state.syncing, lastSync: state.lastSync, lastError: state.lastError, bests, notices,
+        // TL7: the driver's rating per class (from the last profile read) and its history; shown to the driver only (TD5)
+        rating: profile ? benchmarks.rating(profile, carClass) : null, ratingHistory: c.token ? benchmarks.ratingHistory() : null };
     },
     /** The board for a car (or a class), with the driver's own row marked. */
     async table(q) {

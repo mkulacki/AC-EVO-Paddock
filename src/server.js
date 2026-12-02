@@ -62,6 +62,7 @@ import * as timeline from './timeline.js';
 import * as workbench from './workbench.js';
 import * as capability from './capability.js';
 import * as lapsim from './lapsim.js';
+import * as benchmarks from './benchmarks.js';
 import { pipeline } from 'node:stream/promises';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -116,6 +117,7 @@ const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf
 const board = createLeaderboard({ recorder, launchInfo: () => setupTracker.conditions()?.launch ?? null, gameVersion: () => { try { return game.gameVersion(); } catch { return null; } }, appVersion: VERSION,
   notify: (n) => { broadcast('board', n); globalThis.__paddockNotify?.(n); } });
 hud.targetSource = (s) => board.target(s); // the HUD's leaderboard target (src/leaderboard.js)
+hud.boardRefSource = (s) => board.refLap(s); // TL7: a leaderboard lap as the HUD reference (Settings → boardRef, off by default)
 // the in-game board window (P1-P3, you and the drivers around you); nothing when that part is switched off
 hud.boardSource = (s) => (settings.hudConfig().parts.board === false ? null : board.boardWindow(s));
 updates.setCurrent(VERSION);
@@ -423,7 +425,7 @@ const OWN_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 // GETs that hand out private data (backups with the key, laps, exports, diagnostics, setups): refused when another
 // site asks, like writes (a page on another local port is "same-site" but not Paddock). Navigations typed or opened
 // from outside the browser have no Sec-Fetch-Site or "none" and stay allowed.
-const PRIVATE_GET = /^\/api\/(backup\/file|report\/export|laps\/\d+\/export|export\/|diagnostics|setups\/export|health|notes|onboarding|overview|dashboard|analysis|practice|workbench|timeline|dataquality|capability|experiments|hudlayouts|assist|board\/admin)/; // overview + dashboard carry tags and note lines (PL5); analysis carries bookmark counts and lap ids (PL6 review); practice: drills and lap ids (PL7); experiments: setup names, journal and lap ids (PL8); hudlayouts, assist: Paddock's pages only (PL9 review); board/admin: moderation evidence with reporters' SteamIDs (PL10)
+const PRIVATE_GET = /^\/api\/(backup\/file|report\/export|laps\/\d+\/export|export\/|diagnostics|setups\/export|health|notes|onboarding|overview|dashboard|analysis|practice|workbench|timeline|dataquality|capability|benchmarks|experiments|hudlayouts|assist|board\/admin)/; // overview + dashboard carry tags and note lines (PL5); analysis carries bookmark counts and lap ids (PL6 review); practice: drills and lap ids (PL7); experiments: setup names, journal and lap ids (PL8); hudlayouts, assist: Paddock's pages only (PL9 review); board/admin: moderation evidence with reporters' SteamIDs (PL10)
 function foreignRequest(req, p = '') {
   const host = String(req.headers.host || '').toLowerCase();
   const name = host.replace(/:\d+$/, '');
@@ -848,6 +850,19 @@ async function route(req, res) {
     const q = (k) => url.searchParams.get(k) ?? '';
     try { return send(res, 200, await capability.view({ track: q('track'), layout: q('layout'), car: q('car') })); } catch (e) { return send(res, 500, { error: e.message }); }
   }
+  // TL7 how the field drives each corner (board laps downloaded on request, src/benchmarks.js)
+  if (p === '/api/benchmarks' && m === 'GET') {
+    const q = (k) => url.searchParams.get(k) ?? '';
+    try { return send(res, 200, benchmarks.fieldView({ track: q('track'), layout: q('layout'), car: q('car') })); } catch (e) { return send(res, 500, { error: e.message }); }
+  }
+  if (p === '/api/benchmarks/fetch' && m === 'POST') {
+    try {
+      const b = await readJson(req, 4096), combo = { track: String(b.track || ''), layout: String(b.layout || ''), car: String(b.car || '') };
+      const got = await benchmarks.fetchField(combo, board);
+      svc.invalidate(combo);
+      return send(res, 200, { ...got, view: benchmarks.fieldView(combo) });
+    } catch (e) { return send(res, e.code === 502 ? 502 : 500, { error: e.message }); }
+  }
   // TL2 session timeline (session page → Timeline)
   if (p === '/api/timeline' && m === 'GET') {
     try { return send(res, 200, timeline.build(Number(url.searchParams.get('session')))); } catch (e) { return send(res, e.code === 404 ? 404 : 500, { error: e.message }); }
@@ -1142,6 +1157,7 @@ async function route(req, res) {
     if (typeof b.auto === 'boolean') patch.boardAuto = b.auto;
     if (typeof b.tel === 'boolean') patch.boardTel = b.tel;
     if (['next', 'p1', 'off'].includes(b.target)) patch.boardTarget = b.target;
+    if (['next', 'p1', 'off'].includes(b.ref)) { patch.boardRef = b.ref; hud.refsKey = null; } // TL7: a board lap as the HUD reference
     if (typeof b.url === 'string') patch.boardUrl = b.url.trim();
     // a login belongs to one server: a new address needs a new sign-in
     const oldUrl = board.status().url;

@@ -113,7 +113,7 @@ export async function viewLeaderboard(view, cleanup, params) {
 
   const body = {
     boards: '<div id="lbNotices"></div><div class="card" id="lbBoard"></div><div id="lbProfile"></div><div id="lbAdmin"></div>',
-    mine: '<div id="lbNotices"></div><div class="card" id="lbMine"></div><div id="lbProfile"></div>',
+    mine: '<div id="lbNotices"></div><div class="card" id="lbRating" hidden></div><div class="card" id="lbMine"></div><div id="lbProfile"></div>',
     settings: '<div class="card" id="lbShare"></div><div id="lbProfile"></div>',
   }[tab];
   view.innerHTML = `
@@ -150,6 +150,8 @@ export async function viewLeaderboard(view, cleanup, params) {
       <p class="muted" style="margin:8px 0 12px;font-size:13px">Sent: your Steam name, the track, layout and car, the lap and sector times, air and track temperature, the weather when the session was started from the Race tab, and the game and Paddock versions; with light telemetry also speed, pedals, steering, gear, revs and the line every 2 m (about 10 KB), so others can compare with your lap. Only your fastest valid lap per track, car and game version.</p>
       <div class="row" style="gap:8px;font-size:13px;flex-wrap:wrap"><label class="muted" for="lbTarget">In-game HUD target</label>
         <select id="lbTarget">${[['next', 'The driver just ahead of me'], ['p1', 'P1'], ['off', 'Off']].map(([v, l]) => `<option value="${v}" ${s.target === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <label class="muted" style="margin-left:12px" for="lbRef" title="The HUD's delta, brake cues and the spotter count to this driver's lap (F8 switches between it and your own references). Needs their light telemetry; it is downloaded once.">Drive against a board lap</label>
+        <select id="lbRef">${[['off', 'Off'], ['p1', 'P1'], ['next', 'The driver just ahead of me']].map(([v, l]) => `<option value="${v}" ${s.ref === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <label class="muted" style="margin-left:12px" for="lbUrl">Server address</label><input id="lbUrl" style="width:260px;max-width:100%" placeholder="${esc(s.defaultUrl)}" value="${esc(s.url === s.defaultUrl ? '' : s.url)}"><button id="lbUrlSave">Save</button>
         <span class="muted" id="lbSyncInfo">${s.lastError ? `<span class="error">${esc(s.lastError)}</span>` : s.lastSync ? `last sent ${ago(s.lastSync)}` : ''}</span></div>
       <div id="lbMsg" class="muted" role="status" style="font-size:13px;min-height:1em;margin-top:8px">${esc(state.msg)}</div>`;
@@ -172,6 +174,7 @@ export async function viewLeaderboard(view, cleanup, params) {
     $('#lbAuto').addEventListener('change', (e) => set({ auto: e.target.checked }));
     $('#lbTel').addEventListener('change', (e) => set({ tel: e.target.checked }));
     $('#lbTarget').addEventListener('change', (e) => set({ target: e.target.value }));
+    $('#lbRef').addEventListener('change', (e) => set({ ref: e.target.value }));
     $('#lbUrlSave').addEventListener('click', async () => { rankCache.clear(); await set({ url: $('#lbUrl').value }); });
     $('#lbSync').addEventListener('click', async () => {
       $('#lbSync').disabled = true; $('#lbSync').textContent = 'Sending…';
@@ -243,6 +246,7 @@ export async function viewLeaderboard(view, cleanup, params) {
     rank: ['Place', 1, null], // places unknown go last, whichever way
   };
   function mineCard() {
+    ratingCard(state.status);
     const s = state.status, box = $('#lbMine');
     if (!s || !box) return;
     if (!s.bests.length) {
@@ -594,4 +598,26 @@ export async function viewLeaderboard(view, cleanup, params) {
   if (state.driver) loadProfile(state.driver);
   const t = setInterval(() => { if (!state.status?.syncing) refreshStatus().then(() => { if (tab === 'mine') loadRanks(); }).catch(() => {}); }, 15000);
   cleanup.push(() => clearInterval(t), () => { rankRun++; boardRun++; });
+}
+
+// TL7: your rating per car class, from your places on the boards (100 = P1 on every board), with its history.
+// Shown to you only (decision TD5): it is worked out in Paddock from your profile and never sent anywhere.
+function ratingCard(s) {
+  const box = document.querySelector('#lbRating');
+  if (!box) return;
+  const list = s?.rating || [];
+  if (!list.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const hist = s.ratingHistory || {};
+  const spark = (cls) => {
+    const h = (hist[cls] || []).slice(-60);
+    if (h.length < 2) return '';
+    const W = 120, H = 28, xs = (i) => (i / (h.length - 1)) * W, ys = (v) => H - 2 - (v / 100) * (H - 4);
+    return `<svg width="${W}" height="${H}" class="rt-spark" aria-hidden="true"><polyline points="${h.map((x, i) => `${xs(i)},${ys(x.percentile)}`).join(' ')}"/></svg>`;
+  };
+  const esc2 = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  box.innerHTML = `<h2>Your rating</h2>
+    <p class="muted" style="margin-top:0">Your average place per car class, as a percentile (100 = P1 on every board), over boards with 3 or more drivers, weighted towards busier boards. Only you see it.</p>
+    <div class="rt-grid">${list.map((r) => `<div class="rt"><span class="k">${esc2(r.cls)}</span><span class="v">${r.percentile}</span>
+      <span class="muted s">${r.boards} board${r.boards === 1 ? '' : 's'} · median ${r.gapPct != null ? `+${r.gapPct}%` : '–'} to P1</span>${spark(r.cls)}</div>`).join('')}</div>`;
 }

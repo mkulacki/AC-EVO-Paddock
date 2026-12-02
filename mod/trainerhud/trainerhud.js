@@ -147,7 +147,7 @@ const TrainerHud = (function () {
         }
         let t = "LAP " + fmtLap(sm.lapMs) + (sm.valid ? "" : " INVALID");
         if (sm.vsRefMs !== null && sm.vsRefMs !== undefined) {
-            t += " " + fmtDelta(sm.vsRefMs, 3) + " vs " + (sm.refMode === "ideal" ? "IDEAL" : (sm.refMode === "session" ? "SESSION" : "BEST"));
+            t += " " + fmtDelta(sm.vsRefMs, 3) + " vs " + (sm.refMode === "ideal" ? "IDEAL" : (sm.refMode === "session" ? "SESSION" : (sm.refMode === "board" ? "BOARD" : "BEST")));
         }
         if (sm.gain) {
             t += " · " + sm.gain.name + " " + fmtDelta(sm.gain.deltaMs, 3);
@@ -1116,7 +1116,7 @@ const TrainerHud = (function () {
             setText(state, "speed", lp ? String(lp.speed || 0) : "");
             setText(state, "gear", lp ? gearText(lp.gear) : "");
             const ref = d.ref || {};
-            setText(state, "ref", "vs " + (LABELS[ref.mode] || "BEST") + (ref.timeMs ? "  " + fmtLap(ref.timeMs) : "  (none yet)"));
+            setText(state, "ref", "vs " + (ref.mode === "board" && ref.label ? ref.label : (LABELS[ref.mode] || "BEST")) + (ref.timeMs ? "  " + fmtLap(ref.timeMs) : "  (none yet)"));
             if (d.delta) {
                 const age = qual.stale ? 0 : Math.min(EXTRAPOLATE_MAX_MS, now - state.receivedAt);
                 rate = d.delta.rate || 0;

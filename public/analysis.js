@@ -3,6 +3,7 @@
 // what was measured, kept apart from what it may mean, with links to the comparison and the corner's distribution.
 import { $, esc, api, post, fmt, fmtGap, prettyName, mixHtml, emptyHtml, prov, info, cName } from './util.js';
 import { mountCapability } from './capability.js';
+import { mountField } from './benchmarks.js';
 import { DRILLABLE, drillHtml, wireDrills, masteryBadge, noVersionHtml } from './practice.js';
 
 const s2 = (ms) => (ms == null ? '–' : `${(ms / 1000).toFixed(2)} s`);
@@ -70,6 +71,7 @@ export async function viewAnalysis(view, params) {
         <p class="muted s" style="margin:10px 0 0">${esc(d.causation)}</p>` : `<p class="muted" style="margin:0">${esc(noTopText(d))}</p>`}
     </section>
     <section class="card cap" id="anCap"></section>
+    <section class="card" id="anField"></section>
     ${pbCard(d)}
     <section class="card"><h2>All corners ${info("Each row: your passes of the corner against its median (dots), the middle half (box) and the interval of the median (the darker band: if two corners' bands are far apart, the difference is more than noise).", 'How to read this')}</h2>
       <p class="muted s" style="margin:0 0 8px">Open a corner for its braking, throttle and gear details.</p>
@@ -78,6 +80,7 @@ export async function viewAnalysis(view, params) {
     ${trendCard(d, ck)}`;
   wire();
   mountCapability(view.querySelector('#anCap'), { track, layout, car }); // TL5: grip, gears, track width (loads by itself)
+  mountField(view.querySelector('#anField'), { track, layout, car }); // TL7: how the field drives each corner
   const redraw = () => { if (view.isConnected) globalThis.dispatchEvent(new HashChangeEvent('hashchange')); }; // ('window' is the lap window here)
   const drillBox = view.querySelector('#anDrill');
   if (drillBox && pr) wireDrills(drillBox, pr.drills, redraw);

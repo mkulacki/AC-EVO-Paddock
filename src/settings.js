@@ -27,6 +27,7 @@ const DEFAULTS = { geminiApiKey: '', geminiModel: 'gemini-2.5-flash', driverName
   assistKey: '', // desktop app: global shortcut (Electron accelerator) for that switch; empty = none (opt-in, like markKey)
   autoBackup: null, // PL11 scheduled backups {on, every, keep, allowSynced} (src/autobackup.js config); null = off
   hudLayouts: null, // PL9 saved HUD layouts and context profiles (see normLayouts); null = none saved, no automatic switch
+  boardRef: 'off', // TL7: a leaderboard lap as the HUD's reference and spotter points: 'off', 'p1' or 'next' (the driver just ahead)
   telemetryRates: null, // TL1: how often the game updates its shared memory, last measured {physicsHz, graphicsHz, readHz, seenShare, seconds, game, at}
   onboarding: null }; // the setup guide (src/onboarding.js): {state: 'done' | 'dismissed', at, skipped}; null = not finished
 

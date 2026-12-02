@@ -2,6 +2,8 @@
 // corner-by-corner gain/loss and the next corner's reference numbers. Fed from the 60 Hz telemetry loop.
 import * as db from './db.js';
 import * as svc from './service.js';
+import * as cornernames from './cornernames.js';
+import { cornersOnGrid } from './track.js';
 import { cornerMetrics } from './analysis.js';
 import { STATUS } from './shm.js';
 import * as cars from './cars.js';
@@ -11,8 +13,8 @@ import { perf } from './perf.js';
 import { summary as statSummary } from './stats.js';
 import { RULES as ANALYSIS_RULES } from './opportunities.js';
 
-const MODES = ['best', 'ideal', 'session'];
-const LABELS = { best: 'All-time best', ideal: 'Ideal lap', session: 'Session best' };
+const MODES = ['best', 'ideal', 'session', 'board']; // board (TL7): a leaderboard lap, when Settings asks for one
+const LABELS = { best: 'All-time best', ideal: 'Ideal lap', session: 'Session best', board: 'Leaderboard lap' };
 const TREND_WINDOW_MS = 1000;
 const CORNER_SHOW_MS = 8000;
 const SAVED_SHOW_MS = 8000;
@@ -58,6 +60,7 @@ export class LiveHud {
     this.mode = 'best';
     this.refs = null;        // loaded references for the current combo
     this.targetSource = null; // (session) -> the leaderboard driver to beat {rank, of, name, lapMs, sectors} (src/leaderboard.js)
+    this.boardRefSource = null; // TL7: async (session) -> {lapId, label} of a leaderboard lap to use as a reference, or null
     this.boardSource = null;  // (session) -> the board window {of, rows: [{rank, name, lapMs, me, local, gapMs}]} (src/leaderboard.js)
     this.refsKey = null;
     this.cur = null;         // per-lap tracking (corner crossings)
@@ -141,7 +144,7 @@ export class LiveHud {
     const info = await svc.comboInfoAsync(s);
     const sb = s.id ? db.bestLapOfSession(s.id) : null;
     await svc.warmLaps([info.best?.id, sb?.id]);
-    const refs = { corners: info.corners, best: null, ideal: null, session: null };
+    const refs = { corners: info.corners, best: null, ideal: null, session: null, board: null };
     if (info.best) {
       const e = svc.getResampled(info.best.id);
       if (e) refs.best = { id: info.best.id, timeMs: info.best.lap_time_ms, at: info.best.recorded_at, R: e.R };
@@ -151,6 +154,15 @@ export class LiveHud {
       const e = svc.getResampled(sb.id);
       if (e && (!refs.best || e.R.n === refs.best.R.n)) refs.session = { id: sb.id, timeMs: sb.lap_time_ms, R: e.R };
     }
+    // TL7: a leaderboard lap (downloaded once); on a track with no lap of your own its corners come from the track model
+    try {
+      const b = this.boardRefSource ? await this.boardRefSource(s) : null;
+      const e = b ? svc.getResampled(b.lapId) : null;
+      if (e && (!refs.best || e.R.n === refs.best.R.n)) {
+        refs.board = { id: b.lapId, timeMs: e.meta.lap_time_ms, R: e.R, label: b.label };
+        if (!refs.corners.length) { const model = svc.trackModel(s.track, s.layout); if (model?.corners?.length) refs.corners = cornernames.label(cornersOnGrid(model, e.R), cornernames.labelsFor(model)); }
+      }
+    } catch (err) { console.log(`[hud] leaderboard reference not loaded: ${err.message}`); }
     for (const m of MODES) if (refs[m]) refs[m].metrics = refs.corners.map((c) => cornerMetrics(refs[m].R, c));
     refs.sectors = refs.best ? await svc.runInSlices(sectorSteps(s, refs.best.R)) : null;
     return refs;
@@ -375,7 +387,7 @@ export class LiveHud {
         lapNumber: lap.lapNumber, d: delta?.d ?? null, speed: Math.round(f.speed || 0), gear: f.gear ?? null, length: ref?.R.L ?? f.trackLength,
       } : null,
       ref: {
-        mode: this.mode, label: LABELS[this.mode], timeMs: ref?.timeMs ?? null,
+        mode: this.mode, label: (this.mode === 'board' && ref?.label) || LABELS[this.mode], timeMs: ref?.timeMs ?? null,
         available: Object.fromEntries(MODES.map((m) => [m, !!refs?.[m]])),
       },
       delta: delta && ref ? { ms: delta.ms, rate: delta.rate, predictedMs: ref.timeMs + delta.ms } : null,

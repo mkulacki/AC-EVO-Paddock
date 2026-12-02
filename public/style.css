@@ -1705,3 +1705,14 @@ button.mini:hover:not(:disabled) { background: var(--card-bg); border-color: var
 .cap-lead { margin: 0 0 8px; }
 .cap-room { color: var(--accent-text); font-weight: 700; }
 @media (max-width: 900px) { .cap-grid { grid-template-columns: 1fr; } }
+
+/* TL7 rating and field benchmarks */
+.rt-grid { display: flex; flex-wrap: wrap; gap: 12px; }
+.rt { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius-ctl); min-width: 160px; }
+.rt .k { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .04em; }
+.rt .v { font: italic 800 28px/1 var(--font-display, inherit); color: var(--accent-text); }
+.rt-spark polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.fb-table td { white-space: nowrap; font-size: 12.5px; }
+.fb-range { display: inline-block; position: relative; width: 90px; height: 8px; background: var(--surface-3); border-radius: 4px; vertical-align: middle; margin-right: 6px; }
+.fb-range i { position: absolute; top: -2px; width: 3px; height: 12px; background: var(--accent); border-radius: 2px; }
+.fb-says { white-space: normal !important; min-width: 220px; }
