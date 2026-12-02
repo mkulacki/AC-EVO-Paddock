@@ -352,12 +352,19 @@ cornernames.onChange(() => { svc.invalidate(); if (hud) hud.refsKey = null; });
 let lastPacket = null, lastPacketChange = Date.now(), stale = false;
 // TL1: how often the game updates its shared memory (src/rateprobe.js); remembered once a minute after 30 s of driving
 const rateProbe = createRateProbe();
-let ratesSavedAt = 0;
-function rememberRates() {
+let ratesSavedAt = 0, ratesSaved = null;
+// review fix: only while on track, only when the numbers moved (or the game version changed), and written after the tick
+function rememberRates(f) {
+  if (!f || f.status !== 2 || mockIdx >= 0 || Date.now() - ratesSavedAt < 60e3) return;
   const r = rateProbe.summary();
-  if (r.seconds < RATE_ENOUGH_S || Date.now() - ratesSavedAt < 60e3 || mockIdx >= 0) return;
+  if (r.seconds < RATE_ENOUGH_S) return;
+  const game = channels.currentGame() ?? null;
+  const s = ratesSaved;
+  if (s && s.game === game && Math.abs((s.physicsHz ?? 0) - (r.physicsHz ?? 0)) < 2 && Math.abs((s.graphicsHz ?? 0) - (r.graphicsHz ?? 0)) < 2 && Math.abs((s.seenShare ?? 0) - (r.seenShare ?? 0)) < 0.05) return;
   ratesSavedAt = Date.now();
-  try { settings.update({ telemetryRates: { ...r, game: channels.currentGame() ?? null, at: Date.now() } }); } catch { /* remembered next minute */ }
+  ratesSaved = { ...r, game, at: Date.now() };
+  const v = ratesSaved;
+  setImmediate(() => { try { settings.update({ telemetryRates: v }); } catch { /* tried again when they change */ } });
 }
 const dataQuality = () => dataquality.build({ liveRates: rateProbe.summary(), savedRates: settings.get().telemetryRates, conds: db.recentConds() });
 perf.start(); // bounded timing of this loop and of the event loop (src/perf.js, Settings → Diagnostics)
@@ -382,7 +389,7 @@ setInterval(() => {
     board.onFrame(f);
     hud.onFrame(f);
     rateProbe.onFrame(f);
-    rememberRates();
+    rememberRates(f);
     marker.onFrame(f);
     spotter.tick(hud.nextBrake());
   } catch (e) { console.error('telemetry error', e); }

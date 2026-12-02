@@ -55,7 +55,7 @@ export async function viewWorkbench(view, params, cleanup) {
     if (id === 'time') return lapT[li];
     if (id === 'delta') return lapT[li].map((v, i) => v - lapT[0][i]);
     if (id === 'gsumC') return tr.glatC.map((v, i) => Math.hypot(v, tr.glonC[i]));
-    if (tr[id]) return tr[id];
+    if (Object.hasOwn(tr, id)) return tr[id];
     const m = mathById().get(id);
     if (m) return evaluate(m.ast, { n, t: lapT[li], get: (x) => chan(li, x) });
     return carOnGrid(laps[li].car, id);

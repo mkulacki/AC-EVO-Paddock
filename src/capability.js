@@ -229,14 +229,18 @@ function carLaps(car) {
 }
 
 /** {envelope, grip, shift, width, notes} for a track + car; read in slices so the telemetry loop keeps running. */
+const viewCache = new Map(); // car|game|laps|track|layout -> the page's view (laps change: new key)
 export async function view({ track, layout, car }) {
   const { laps, game, otherVersions } = carLaps(car);
   const key = `${car}|${game}|${laps.map((l) => l.id).join(',')}`;
+  const vkey = `${key}|${track}|${layout}|${svc.dataVersion()}`;
+  if (viewCache.has(vkey)) return viewCache.get(vkey);
   const traces = [];
   for (const l of laps) { traces.push(traceOf(l.id)); await yieldNow(); }
   const trs = traces.filter(Boolean);
   let env = envCache.get(key);
   if (!env) { env = buildEnvelope(trs); envCache.clear(); envCache.set(key, env); }
+  await yieldNow();
   const notes = [`From ${trs.length} valid lap${trs.length === 1 ? '' : 's'} of this car${game ? ` on game ${game}` : ''}, on every track you drove it${otherVersions ? ` (${otherVersions} lap${otherVersions === 1 ? '' : 's'} of other game versions left out)` : ''}.`];
   // grip and width: laps of this track only
   const here = trs.filter((t) => t.meta.track === track && t.meta.layout === layout);
@@ -269,6 +273,7 @@ export async function view({ track, layout, car }) {
   const bestR = info.best ? svc.getResampled(info.best.id)?.R : null;
   if (bestR && here.length) {
     const vMaxKmh = Math.max(...trs.map((t) => Math.max(...t.R.spd)));
+    await yieldNow();
     try { limit = carLimit({ model, env, grid: bestR, corners: info.corners, bestMs: info.best.lap_time_ms, vMaxKmh }); } catch (e) { limit = { state: 'none', text: `The simulation failed: ${e.message}` }; }
     const same = here.filter((t) => t.R.n === bestR.n);
     if (limit.state === 'ok') {
@@ -280,6 +285,7 @@ export async function view({ track, layout, car }) {
         c.gapMs = c.typicalMs != null ? c.typicalMs - c.limitMs : null;
       }
     }
+    await yieldNow();
     const um = understeerModel(trs);
     if (um) for (const c of info.corners) {
       const out = { name: c.name, label: c.label };
@@ -296,11 +302,15 @@ export async function view({ track, layout, car }) {
       if (out.entry != null || out.mid != null || out.exit != null) understeer.push(out);
     }
   }
-  return {
+  await yieldNow();
+  const shift = shiftPoints(trs);
+  const out = {
     combo: { track, layout, car }, game, laps: trs.length, lapsHere: here.length, notes,
     envelope: { ...env, minCell: MIN_CELL, pct: PCT, bandKmh: BAND_KMH },
-    grip, shift: shiftPoints(trs), width: model ? { halfWidth, corners: width } : null, limit, understeer,
+    grip, shift, width: model ? { halfWidth, corners: width } : null, limit, understeer,
   };
+  viewCache.clear(); viewCache.set(vkey, out);
+  return out;
 }
 
 /** The envelope of a car for the workbench's g-g overlay (cached the same way). */

@@ -26,7 +26,7 @@ export async function mountTimeline(el, sessionId, { onLap, comboHref } = {}) {
   const rows = [];
   // laps strip
   rows.push(['Laps', 34, `${t.gaps.map((g) => `<rect class="tl-gap" x="${X(g.from)}" y="4" width="${Math.max(1, X(g.to) - X(g.from))}" height="26"><title>${g.first ? 'Before the first timed lap' : 'Between laps'}: ${dur(g.ms)} not timed (pits, out lap or a pause)</title></rect>`).join('')}
-    ${t.laps.map((l) => `<rect class="tl-lap ${l.valid ? 'ok' : 'bad'}${l.sessionBest ? ' sb' : ''}${l.pb ? ' pb' : ''}" data-lap="${l.id}" x="${X(l.start) + 0.5}" y="4" width="${Math.max(2, X(l.end) - X(l.start) - 1)}" height="26"><title>Lap ${l.n}: ${fmt(l.ms)}${l.valid ? '' : ' (invalid' + (l.offAt ? `, off at ${l.offAt.label || l.offAt.name}` : '') + ')'}${l.pb ? ' · new personal best' : l.sessionBest ? ' · session best' : ''}${l.setup ? ` · ${l.setup}` : ''}</title></rect>`).join('')}`]);
+    ${t.laps.map((l) => `<rect class="tl-lap ${l.valid ? 'ok' : 'bad'}${l.sessionBest ? ' sb' : ''}${l.pb ? ' pb' : ''}" data-lap="${l.id}" x="${X(l.start) + 0.5}" y="4" width="${Math.max(2, X(l.end) - X(l.start) - 1)}" height="26"><title>Lap ${l.n}: ${fmt(l.ms)}${l.valid ? '' : ' (invalid' + (l.offAt ? `, off at ${esc(l.offAt.label || l.offAt.name)}` : '') + ')'}${l.pb ? ' · new personal best' : l.sessionBest ? ' · session best' : ''}${l.setup ? ` · ${esc(l.setup)}` : ''}</title></rect>`).join('')}`]);
   // lap time as dots
   const valid = t.laps.filter((l) => l.valid).map((l) => l.ms);
   if (valid.length) {
@@ -79,13 +79,13 @@ export async function mountTimeline(el, sessionId, { onLap, comboHref } = {}) {
   // drag over the lap strip: the laps under it are selected for Compare (up to 3) / Consistency
   let drag = null;
   const xOf = (e) => e.clientX - svg.getBoundingClientRect().left;
-  svg.addEventListener('pointerdown', (e) => { if (e.target.classList.contains('tl-lap') && !e.shiftKey) return; drag = { x0: xOf(e) }; });
+  svg.addEventListener('pointerdown', (e) => { if (e.target.classList.contains('tl-lap') && !e.shiftKey) return; drag = { x0: xOf(e) }; window.addEventListener('pointerup', onUp, { once: true }); });
   svg.addEventListener('pointermove', (e) => { if (!drag) return; const x = xOf(e), sel = el.querySelector('#tlSel'); sel.setAttribute('x', Math.min(x, drag.x0)); sel.setAttribute('width', Math.abs(x - drag.x0)); });
-  window.addEventListener('pointerup', (e) => {
+  function onUp(e) {
     if (!drag) return;
     const a = Math.min(drag.x0, xOf(e)), b = Math.max(drag.x0, xOf(e)); drag = null;
     const picked = t.laps.filter((l) => X(l.end) >= a && X(l.start) <= b && l.valid).sort((p, q) => p.ms - q.ms).slice(0, 3).map((l) => l.id);
     const link = el.querySelector('#tlCompare');
     if (link && picked.length) { link.hidden = false; link.href = `#/compare?laps=${picked.join(',')}&ref=best`; link.textContent = `Compare ${picked.length} lap${picked.length === 1 ? '' : 's'} from the selection (fastest first)`; }
-  }, { once: false });
+  }
 }

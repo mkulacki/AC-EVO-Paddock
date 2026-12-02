@@ -129,7 +129,9 @@ export function lapData(ids) {
 // eslint-disable-next-line no-control-regex
 const txt = (s, max) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max) : '');
 export const PANEL_TYPES = ['line', 'scatter', 'histogram', 'sectors', 'gg'];
-const idOk = (s) => typeof s === 'string' && /^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(s);
+// review fix: math channel names never shadow a trace channel (t, x, z, d) or an Object.prototype name (constructor, …)
+const RESERVED = new Set(['t', 'd', 'x', 'z', ...Object.getOwnPropertyNames(Object.prototype)]);
+const idOk = (s) => typeof s === 'string' && /^[A-Za-z_][A-Za-z0-9_]{0,31}$/.test(s) && !RESERVED.has(s);
 
 function normPanel(p) {
   if (!p || !PANEL_TYPES.includes(p.type)) return null;

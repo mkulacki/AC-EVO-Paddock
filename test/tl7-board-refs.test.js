@@ -80,3 +80,15 @@ test('HUD: a board lap becomes the "board" reference with its label; F8 cycles t
   h.setMode('cycle');
   assert.equal(h.mode, 'best');
 });
+
+test('review fix: a board lap of another car is never used as the reference', async () => {
+  const rec = new EventEmitter();
+  rec.state = { status: 'live', packetAt: Date.now() };
+  rec.session = { key: 'other|gp|another_car|0', id: null, track: combo.track, layout: combo.layout, car: 'another_car' };
+  const h = new LiveHud(rec);
+  const online = db.listLaps().find((l) => l.source === 'online');
+  h.boardRefSource = async () => ({ lapId: online.id, label: 'P1 X' });
+  h.loadRefs();
+  for (let i = 0; i < 200 && !h.refs; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(h.refs?.board ?? null, null);
+});

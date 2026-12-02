@@ -158,7 +158,8 @@ export class LiveHud {
     try {
       const b = this.boardRefSource ? await this.boardRefSource(s) : null;
       const e = b ? svc.getResampled(b.lapId) : null;
-      if (e && (!refs.best || e.R.n === refs.best.R.n)) {
+      const same = e && e.meta.track === s.track && e.meta.layout === s.layout && e.meta.car === s.car; // never a lap of another combo
+      if (same && (!refs.best || e.R.n === refs.best.R.n)) {
         refs.board = { id: b.lapId, timeMs: e.meta.lap_time_ms, R: e.R, label: b.label };
         if (!refs.corners.length) { const model = svc.trackModel(s.track, s.layout); if (model?.corners?.length) refs.corners = cornernames.label(cornersOnGrid(model, e.R), cornernames.labelsFor(model)); }
       }

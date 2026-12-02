@@ -19,6 +19,8 @@ const comboCache = new Map();    // comboKey -> {version, best, corners, ideal}
 const comboGen = new Map();      // comboKey -> count of invalidations (a result worked out meanwhile is not kept)
 const modelCache = new Map();    // 'track|layout' -> track model data | null
 let version = 0;
+/** The cache generation (bumped by invalidate()): views that keep results add it to their key. */
+export const dataVersion = () => version;
 const progressCache = new Map(); // comboKey -> {version, value}
 // A few numbers per lap taken from its resampled trace (PL3): the time through each corner (the ideal lap) and at
 // the sector lines (the HUD). Small, so every lap of a long history fits, and a new lap does not read them all again.

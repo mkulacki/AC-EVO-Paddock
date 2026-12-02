@@ -83,3 +83,11 @@ test('sheets and math channels: saved as far as valid, built-in names kept, file
   assert.deepEqual(lib.sheets.slice(0, 4).map((s) => s.name), ['Overview', 'Braking', 'Traction', 'Tyres']);
   assert.equal(lib.sheets.length, 5);
 });
+
+test('review fix: math channel names never shadow trace keys or Object.prototype names; the mock frame keeps tc/abs', async () => {
+  const v = wb.normalise({ math: ['t', 'x', 'constructor', 'toString', '__proto__', 'ok_name'].map((id) => ({ id, expr: '1' })) });
+  assert.deepEqual(v.math.map((m) => m.id), ['ok_name']);
+  const { MockSource } = await import('../src/mock.js');
+  const f = new MockSource().frame();
+  assert.equal(f.tc, 0); assert.equal(f.abs, 0);
+});

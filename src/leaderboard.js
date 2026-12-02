@@ -30,6 +30,7 @@ import { PARSER_REV } from './channels.js';
 import { encodeTel, decodeTel, toBase64, fromBase64, TEL_STEP, telBytes } from './telcodec.js';
 import * as benchmarks from './benchmarks.js';
 import * as setups from './setups.js';
+import * as trackdata from './trackdata.js';
 import { gunzipLimited, LIMITS } from './lapfile.js';
 
 // the largest light telemetry a lap can have: a 100 km lap on the 2 m grid (a real one is under 1 MB)
@@ -308,9 +309,12 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
   }
 
   // ------------------------------------------------------------ the HUD's target
-  async function loadTarget(s) {
+  let tgtLoad = null; // {key, p}: the board request in flight (TL7 review: a reference load waits for it)
+  function loadTarget(s) {
     const key = comboKey(s);
-    if (tgt.loading) return;
+    if (tgtLoad && tgtLoad.key === key) return tgtLoad.p;
+    let p = null;
+    p = (async () => {
     tgt.loading = true;
     try {
       const own = db.lapsForCombo(s.track, s.layout, s.car, true).filter((l) => l.valid).map((l) => l.lap_time_ms);
@@ -318,7 +322,10 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
       if (cfg().steam) q.set('me', cfg().steam.steamId);
       const r = await call(`/v1/board?${q}`);
       tgt = { key, at: Date.now(), rows: r.body?.ok ? r.body.rows : null, loading: false, myBest: own.length ? Math.min(...own) : null };
-    } finally { tgt.loading = false; }
+    } finally { tgt.loading = false; if (tgtLoad && tgtLoad.p === p) tgtLoad = null; }
+    })();
+    tgtLoad = { key, p };
+    return p;
   }
   /** This combo's board as last read (read again in the background when it is another combo or older than the TTL). */
   function boardRows(s) {
@@ -442,6 +449,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
     const mode = settings.get().boardRef || 'off';
     if (mode === 'off' || !s) return null;
     if (tgt.key !== comboKey(s) || !tgt.rows) await loadTarget(s);
+    if (tgt.key !== comboKey(s)) return null; // the board of another track or car (a load for it was still running)
     const rows = (tgt.rows || []).filter((r) => !r.me && r.tel);
     if (!rows.length) return null;
     let r = rows[0];
@@ -473,7 +481,8 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
     try { buf = gunzipLimited(fromBase64(b.data), setups.MAX_SETUP_BYTES); } catch { throw new Error('the shared setup cannot be read'); }
     const clean = (s) => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60);
     const name = `${clean(b.name) || 'Shared'} (${clean(b.driver) || 'board'})`;
-    return setups.importFile(buf, { filename: `x - ${clean(b.track)} - ${name}.carsetup` });
+    let trackId = null; try { trackId = trackdata.find(b.track, b.layout)?.track.id ?? null; } catch { /* by its name */ } // review fix
+    return setups.importFile(buf, { filename: `x - ${clean(b.track)} - ${name}.carsetup`, trackId });
   }
 
   return {
