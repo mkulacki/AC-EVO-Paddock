@@ -10,6 +10,7 @@
 import * as db from './db.js';
 import * as svc from './service.js';
 import { calcG } from './gcalc.js';
+import { carLimit, understeerModel } from './lapsim.js';
 
 export const BAND_KMH = 20;
 export const DIRS = [-90, -60, -30, 0, 30, 60, 90]; // centre of each 30° direction: -90 braking, 0 cornering, +90 accelerating
@@ -262,10 +263,43 @@ export async function view({ track, layout, car }) {
       }
     }
   }
+  // TL6: the simulated car limit on the game's racing line, and understeer per corner phase
+  let limit = { state: 'none', text: 'Needs valid laps of this car here.' };
+  const understeer = [];
+  const bestR = info.best ? svc.getResampled(info.best.id)?.R : null;
+  if (bestR && here.length) {
+    const vMaxKmh = Math.max(...trs.map((t) => Math.max(...t.R.spd)));
+    try { limit = carLimit({ model, env, grid: bestR, corners: info.corners, bestMs: info.best.lap_time_ms, vMaxKmh }); } catch (e) { limit = { state: 'none', text: `The simulation failed: ${e.message}` }; }
+    const same = here.filter((t) => t.R.n === bestR.n);
+    if (limit.state === 'ok') {
+      for (const c of limit.corners) {
+        const k = info.corners.find((x) => x.name === c.name);
+        const ts = same.map((t) => t.R.t[k.b] - t.R.t[k.a]);
+        c.typicalMs = ts.length ? Math.round(median(ts)) : null;
+        c.bestMs = ts.length ? Math.round(Math.min(...ts)) : null;
+        c.gapMs = c.typicalMs != null ? c.typicalMs - c.limitMs : null;
+      }
+    }
+    const um = understeerModel(trs);
+    if (um) for (const c of info.corners) {
+      const out = { name: c.name, label: c.label };
+      for (const [ph, [m0, m1]] of Object.entries(PHASE_M)) {
+        const vals = [];
+        for (const t of same) {
+          const win = Math.round(100 / t.R.step);
+          let apex = Math.max(c.a, c.apexIdx - win);
+          for (let i = apex; i <= Math.min(c.b, c.apexIdx + win); i++) if (t.R.spd[i] < t.R.spd[apex]) apex = i;
+          for (let i = Math.max(c.a, apex + Math.round(m0 / t.R.step)); i <= Math.min(c.b, apex + Math.round(m1 / t.R.step)); i++) { const r = um.at(t.R, t.glat, i); if (r != null && r < 5) vals.push(r); }
+        }
+        out[ph] = vals.length >= 10 ? r2(median(vals)) : null;
+      }
+      if (out.entry != null || out.mid != null || out.exit != null) understeer.push(out);
+    }
+  }
   return {
     combo: { track, layout, car }, game, laps: trs.length, lapsHere: here.length, notes,
     envelope: { ...env, minCell: MIN_CELL, pct: PCT, bandKmh: BAND_KMH },
-    grip, shift: shiftPoints(trs), width: model ? { halfWidth, corners: width } : null,
+    grip, shift: shiftPoints(trs), width: model ? { halfWidth, corners: width } : null, limit, understeer,
   };
 }
 

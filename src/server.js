@@ -61,6 +61,7 @@ import * as cornernames from './cornernames.js';
 import * as timeline from './timeline.js';
 import * as workbench from './workbench.js';
 import * as capability from './capability.js';
+import * as lapsim from './lapsim.js';
 import { pipeline } from 'node:stream/promises';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -825,7 +826,16 @@ async function route(req, res) {
     try {
       const d = workbench.lapData((url.searchParams.get('laps') || '').split(','));
       let envelope = null; try { envelope = await capability.envelopeOf(d.combo.car); } catch { /* the g-g overlay is optional */ }
-      return send(res, 200, { ...d, envelope, library: workbench.library() });
+      // TL6: the simulated car limit as a line on the speed, time and gap charts
+      let limit = null;
+      try {
+        const info = svc.comboInfo(d.combo), bestR = info.best ? svc.getResampled(info.best.id)?.R : null;
+        if (envelope && bestR && bestR.n === d.grid.n) {
+          const L = lapsim.carLimit({ model: svc.trackModel(d.combo.track, d.combo.layout), env: envelope, grid: bestR, corners: info.corners, bestMs: info.best.lap_time_ms, vMaxKmh: Math.max(...d.laps.map((l) => Math.max(...l.trace.spd))) });
+          limit = L.state === 'ok' ? { lapMs: L.lapMs, spd: L.grid.spd, t: L.grid.t, text: L.text } : { state: L.state, text: L.text };
+        }
+      } catch { /* optional */ }
+      return send(res, 200, { ...d, envelope, limit, library: workbench.library() });
     }
     catch (e) { return send(res, e.code === 400 || e.code === 404 ? e.code : 500, { error: e.message }); }
   }

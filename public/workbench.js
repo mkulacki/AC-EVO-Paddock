@@ -26,7 +26,7 @@ export async function viewWorkbench(view, params, cleanup) {
   const st = {
     x: params.get('x') === 'time' ? 'time' : 'dist',
     sheet: params.get('sheet') || 'Overview',
-    mapCh: 'spd', corner: '', editing: false, editingMath: false, range: null,
+    mapCh: 'spd', corner: '', editing: false, editingMath: false, range: null, limit: params.get('limit') !== '0',
   };
   const laps = data.laps;
   const n = data.grid.n, gd = data.grid.d;
@@ -96,6 +96,17 @@ export async function viewWorkbench(view, params, cleanup) {
     return out;
   }
   const values = (li, id) => { const a = chan(li, id); if (!a) return null; return st.x === 'time' ? onTime(li, id, a) : a.map((v) => (Number.isFinite(v) ? v : null)); };
+  // the simulated limit's values on the current axis (spd, time, delta against the first lap)
+  function limitValues(id) {
+    const Lm = data.limit; if (!Lm?.spd) return null;
+    const lt = Lm.t.map((v) => v / 1000);
+    const a = id === 'spd' ? Lm.spd : id === 'time' ? lt : id === 'delta' ? lt.map((v, i) => v - lapT[0][i]) : null;
+    if (!a) return null;
+    if (st.x === 'dist') return a;
+    const out = new Array(tg.length); let j = 0;
+    for (let q = 0; q < tg.length; q++) { const x = tg[q]; if (x > lt[lt.length - 1]) { out[q] = null; continue; } while (j < lt.length - 2 && lt[j + 1] < x) j++; const f = lt[j + 1] > lt[j] ? Math.min(1, Math.max(0, (x - lt[j]) / (lt[j + 1] - lt[j]))) : 0; out[q] = a[j] + (a[j + 1] - a[j]) * f; }
+    return out;
+  }
   // grid index of lap li at the shared x index k (the map dots, scatter filters)
   function gridIdx(li, k) {
     if (k == null) return null;
@@ -130,6 +141,7 @@ export async function viewWorkbench(view, params, cleanup) {
       <div class="row wb-sheetbar"><label>Worksheet <select id="wbSheet">${sheets().map((s) => `<option ${s.name === sheet().name ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
         <button class="small" id="wbEdit">${st.editing ? 'Close editor' : 'Edit sheet'}</button><button class="small ghost" id="wbMath">Math channels${maths.list.length ? ` (${maths.list.length})` : ''}</button>
         <label>Corner <select id="wbCorner"><option value="">Zoomed range</option>${data.corners.map((c) => `<option value="${esc(c.name)}">${esc(cornerTxt(c))}</option>`).join('')}</select></label>
+        ${data.limit?.spd ? `<label class="tcheck" title="${esc(data.limit.text)}"><input type="checkbox" id="wbLimit" ${st.limit ? 'checked' : ''}> Car limit (${fmt(data.limit.lapMs)}, estimate)</label>` : ''}
         <span class="spacer"></span><button class="small ghost" id="wbCsv" title="The line charts' channels of every lap, on the current axis, as a CSV file">Export CSV</button></div></div>
     <div id="wbEditor"></div><div id="wbMathEd"></div>
     <div class="wb-grid"><div class="wb-side"><div class="card"><div class="row"><b>Track</b><span class="spacer"></span><select id="wbMapCh" aria-label="Colour the line by">${allChannels().filter((c) => !c.rate).map((c) => `<option value="${c.id}" ${c.id === st.mapCh ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</select></div>
@@ -146,6 +158,7 @@ export async function viewWorkbench(view, params, cleanup) {
   $('#wbCorner').onchange = (e) => { st.corner = e.target.value; zoomTo(st.corner ? data.corners.find((c) => c.name === st.corner) : null); };
   $('#wbMapCh').onchange = (e) => { st.mapCh = e.target.value; paintMap(); };
   $('#wbCsv').onclick = exportCsv;
+  if ($('#wbLimit')) $('#wbLimit').onchange = (e) => { st.limit = e.target.checked; drawPanels(); };
 
   // ---------------------------------------------------------------- panels
   let charts = [], others = [], syncing = false, cursorK = null;
@@ -173,6 +186,12 @@ export async function viewWorkbench(view, params, cleanup) {
         value: (u, x) => (x == null ? '–' : fmtV(id)(x)), ...(chInfo(id).kind === 'step' ? { paths: uPlot.paths.stepped({ align: 1 }) } : {}) });
       vals.push(v);
     }));
+    // TL6: the simulated car limit on the speed, lap time and gap charts (a dashed accent line)
+    if (st.limit && data.limit?.spd) for (const id of idsIn.filter((x) => x === 'spd' || x === 'time' || x === 'delta')) {
+      const v = limitValues(id); if (!v) continue;
+      series.push({ label: `Limit ${chInfo(id).label.toLowerCase()}`, stroke: css('--accent'), width: 1.6, dash: [8, 4], value: (u, x) => (x == null ? '–' : fmtV(id)(x)) });
+      vals.push(v);
+    }
     if (!vals.length) { holder.innerHTML += '<p class="muted">These laps have no data for this chart (car data is recorded from 0.6 on).</p>'; return; }
     const el = document.createElement('div'); holder.appendChild(el);
     const u = new uPlot({

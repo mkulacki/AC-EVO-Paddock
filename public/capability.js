@@ -22,6 +22,26 @@ function envelopeSvg(env) {
     <div class="cap-legend">${pick.map((b, i) => `<span><i style="background:${col[i]}"></i>${b.kmh} km/h</span>`).join('')}</div>`;
 }
 
+// TL6: the simulated lap at the car's limit, corner by corner, sorted by the time your typical pass leaves
+function limitHtml(L) {
+  if (L?.state !== 'ok') return `<p class="muted s">${esc(L?.text || 'No simulation for this track yet.')}</p>`;
+  const s2 = (ms) => (ms != null ? `${(ms / 1000).toFixed(2)} s` : '–');
+  const rows = [...L.corners].sort((a, b) => (b.gapMs ?? -1e9) - (a.gapMs ?? -1e9));
+  return `<p class="cap-lead"><b>${s2(L.lapMs)}</b> <span class="muted">a lap at this car's limit (estimate)</span></p>
+    <table class="cap-table"><thead><tr><th>Corner</th><th>At the limit</th><th>Your typical</th><th>Your fastest</th><th>Time left (typical)</th></tr></thead><tbody>
+    ${rows.map((c, i) => `<tr><td>${cName(c)}</td><td>${s2(c.limitMs)}</td><td>${s2(c.typicalMs)}</td><td>${s2(c.bestMs)}</td><td class="${i < 3 && c.gapMs > 50 ? 'cap-room' : ''}">${s2(c.gapMs)}</td></tr>`).join('')}</tbody></table>
+    <p class="muted s">${esc(L.text)} Sorted by time left; the top three are highlighted.</p>`;
+}
+// TL6: understeer per corner phase (steering per curve against the car's low-grip need)
+function understeerHtml(list) {
+  if (!list?.length) return '';
+  const tip = "Steering needed for a given curve at a given grip, against what this car needs when cornering gently (under 0.6 g). 100 % = the same as at low grip; 130 % = 30 % more steering for the same curve: the front is running out of grip (understeer). Below 100 %: the rear helps the car turn (oversteer). Worked out from steering, speed and the driven line only; no slip angles.";
+  return `<h3>Understeer ${info(tip, 'How this is measured')}</h3>
+    <table class="cap-table"><thead><tr><th>Corner</th><th>Entry</th><th>Mid-corner</th><th>Exit</th></tr></thead><tbody>
+    ${list.map((c) => `<tr><td>${cName(c)}</td>${['entry', 'mid', 'exit'].map((ph) => `<td class="${c[ph] != null && c[ph] >= 1.25 ? 'pos' : ''}">${c[ph] != null ? `${Math.round(c[ph] * 100)}%` : '–'}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <p class="muted s">Steering against the car's low-grip need (100 %). Red: 25 % or more, understeer there.</p>`;
+}
+
 export async function mountCapability(el, combo) {
   el.innerHTML = '<h2>What the car can do</h2><p class="muted"><span class="spinner"></span> Working out the car\'s grip and gears…</p>';
   let d;
@@ -47,6 +67,9 @@ export async function mountCapability(el, combo) {
         </tbody></table><p class="muted s">Typical pass / your fastest pass. Entry is 60 to 15 m before the slowest point, mid-corner ±15 m, exit 15 to 60 m after.</p>` : '<p class="muted s">Grip use per corner needs 3 or more valid laps of this car here.</p>'}
       </div>
     </div>
+    <h3>Simulated car limit ${prov('calculated', "A lap simulation on the game's racing line with this car's grip envelope.")}</h3>
+    ${limitHtml(d.limit)}
+    ${understeerHtml(d.understeer)}
     <h3>Upshift points</h3>
     ${shifts.length ? `<table class="cap-table"><thead><tr><th>Shift</th><th>Best</th><th>You</th><th>Cost a lap</th><th></th></tr></thead><tbody>
       ${shifts.map((s) => `<tr><td>${s.from} → ${s.to}</td><td>${s.bestKmh != null ? `${Math.round(s.bestKmh)} km/h${s.bestRpm ? ` · ${s.bestRpm} rpm` : ''}` : '–'}</td>
