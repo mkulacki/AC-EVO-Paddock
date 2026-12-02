@@ -1,7 +1,8 @@
 // Session page (Sessions → a session): telemetry of its laps (public/telemetry.js), its report and its laps. Reports are made automatically when a session ends (3+ laps, one valid), or on request for older sessions.
 // Best lap and average, change against earlier sessions, best / weakest corners, consistency, setups and
 // conditions, lap-time trend, theoretical best, track limits, next practice targets and the AI debrief.
-import { $, css, esc, api, post, fmt, fmtGap, prettyName, SESSION_TYPES, md, prov, aiConfidence } from './util.js';
+import { $, css, esc, api, post, fmt, fmtGap, prettyName, SESSION_TYPES, md, prov, aiConfidence, cName } from './util.js';
+import { mountTimeline } from './timeline.js';
 import { mountTelemetry } from './telemetry.js';
 import { mountCarSetup } from './carsetup.js';
 import { mountNotes } from './notes.js';
@@ -86,7 +87,7 @@ export async function viewReport(view, params, cleanup) {
   const tl = r.trackLimits;
   const limitsCard = `<div class="card"><h2>Track limits</h2>${!tl.invalid ? '<p class="neg" style="margin:0">No invalid laps.</p>'
     : `<p style="margin:0 0 6px">${tl.invalid} invalid lap${tl.invalid === 1 ? '' : 's'} of ${r.laps.total}.</p>
-      ${tl.byCorner.length ? `<ul style="margin:0 0 0 18px;padding:0">${tl.byCorner.map((x) => `<li><b>${esc(x.name)}</b>: ${x.n} lap${x.n === 1 ? '' : 's'}</li>`).join('')}</ul>` : ''}
+      ${tl.byCorner.length ? `<ul style="margin:0 0 0 18px;padding:0">${tl.byCorner.map((x) => `<li><b>${cName(x)}</b>: ${x.n} lap${x.n === 1 ? '' : 's'}</li>`).join('')}</ul>` : ''}
       ${tl.unknown ? `<p class="muted" style="font-size:12px;margin:6px 0 0">${tl.unknown} lap${tl.unknown === 1 ? '' : 's'} without the data to tell where.</p>` : ''}`}</div>`;
 
   view.innerHTML = `
@@ -140,7 +141,7 @@ export async function viewReport(view, params, cleanup) {
 
     <details class="card"><summary><b>All corners</b></summary><div class="tablewrap" style="margin-top:8px"><table>
       <thead><tr><th>Corner</th><th>Typical today</th><th>Best today</th><th>Fastest ever</th><th>Gap</th><th>Spread</th><th>Against last session</th></tr></thead>
-      <tbody>${r.corners.all.map((x) => `<tr><td><b>${esc(x.name)}</b></td><td>${s3(x.medianMs)}</td><td>${s3(x.sessionBestMs)}</td><td>${s3(x.bestEverMs)}</td>
+      <tbody>${r.corners.all.map((x) => `<tr><td><b>${cName(x)}</b></td><td>${s3(x.medianMs)}</td><td>${s3(x.sessionBestMs)}</td><td>${s3(x.bestEverMs)}</td>
         <td class="${x.gapMs > 0 ? 'pos' : 'neg'}">${fmtGap(x.gapMs)}</td><td>${pm(x.sdMs)}</td><td class="${cls(x.changeMs)}">${x.changeMs == null ? '–' : fmtGap(x.changeMs)}</td></tr>`).join('')}</tbody></table></div></details>
 
     <div class="card"><div class="row"><h2 style="margin:0">AI debrief</h2><span class="spacer"></span>
@@ -221,8 +222,8 @@ export async function viewReport(view, params, cleanup) {
 
 // ---- the session page's tabs: Telemetry (with the laps folded under it) and the report
 function sessionTabs(laps, bestLapId, bestMs, report = true) {
-  return `<div class="tabs sess-tabs"><a href="#" data-tab="tele">Telemetry</a>${report ? '<a href="#" data-tab="report">Report &amp; targets</a>' : ''}<a href="#" data-tab="car">Car &amp; setup</a></div>
-    <div id="tabCar" hidden></div>
+  return `<div class="tabs sess-tabs"><a href="#" data-tab="tele">Telemetry</a>${report ? '<a href="#" data-tab="report">Report &amp; targets</a>' : ''}<a href="#" data-tab="car">Car &amp; setup</a><a href="#" data-tab="timeline">Timeline</a></div>
+    <div id="tabCar" hidden></div><div id="tabTimeline" hidden></div>
     <div id="tabTele"><div id="tele"><div class="card"><span class="spinner"></span> Loading telemetry…</div></div>
       <details class="card laps-fold" id="rLaps"><summary><b>All ${laps.length} lap${laps.length === 1 ? '' : 's'} of this session</b>
         <span class="hint">click a lap to analyse it · tick up to 3 to compare</span></summary>
@@ -230,7 +231,8 @@ function sessionTabs(laps, bestLapId, bestMs, report = true) {
 }
 async function bindSession(view, params, cleanup, { id, laps, bestLapId, hasKey, reload, onReport }) {
   const want = params.get('tab');
-  const state = { tab: want === 'report' && onReport ? 'report' : want === 'car' ? 'car' : 'tele', tele: null };
+  const state = { tab: want === 'report' && onReport ? 'report' : want === 'car' ? 'car' : want === 'timeline' ? 'timeline' : 'tele', tele: null };
+  let timelineShown = false;
   const url = (s) => `#/report?session=${id}${s ? `&laps=${s.laps.join(',')}&ref=${s.ref}${s.corner ? `&c=${encodeURIComponent(s.corner)}` : ''}` : ''}${state.tab !== 'tele' ? `&tab=${state.tab}` : ''}`;
   let carShown = false;
   let teleState = null;
@@ -241,6 +243,8 @@ async function bindSession(view, params, cleanup, { id, laps, bestLapId, hasKey,
     $('#tabTele').hidden = tab !== 'tele';
     if ($('#tabReport')) $('#tabReport').hidden = tab !== 'report';
     $('#tabCar').hidden = tab !== 'car';
+    $('#tabTimeline').hidden = tab !== 'timeline';
+    if (tab === 'timeline' && !timelineShown) { timelineShown = true; mountTimeline($('#tabTimeline'), id, { comboHref: '#', onLap: (lapId) => { show('tele'); state.tele?.set({ laps: [lapId], corner: null }); } }); }
     if (tab === 'report' && !trendDrawn && onReport) { trendDrawn = true; onReport(); }
     if (tab === 'car' && !carShown) { carShown = true; mountCarSetup($('#tabCar'), id); }
     history.replaceState(null, '', url(teleState));
@@ -350,7 +354,7 @@ function styleCard(st, T) {
   return `<div class="card">${head}
     <p class="muted" style="margin:0 0 8px;font-size:12px">Your typical pass of each corner today (the middle value of ${st.laps} valid laps) against your fastest pass of that corner ever. Hover a habit for how it is measured.</p>
     ${st.habits.length ? `<p style="margin:0 0 8px"><b>Habits today:</b> ${st.habits.map((h) => `<span class="badge" title="${tip(h.key)}">${esc(lbl(h.key))} · ${h.corners} corners</span>`).join(' ')}</p>` : ''}
-    ${noted.length ? `<ul style="margin:0;padding-left:18px">${noted.map((c) => `<li style="margin:4px 0"><b>${esc(c.name)}</b>${c.gapMs != null ? ` <span class="${c.gapMs > 0 ? 'pos' : 'neg'}">${fmtGap(c.gapMs)}</span>` : ''}:
+    ${noted.length ? `<ul style="margin:0;padding-left:18px">${noted.map((c) => `<li style="margin:4px 0"><b>${cName(c)}</b>${c.gapMs != null ? ` <span class="${c.gapMs > 0 ? 'pos' : 'neg'}">${fmtGap(c.gapMs)}</span>` : ''}:
       ${c.notes.map((n) => `<span title="${tip(n.key)}">${esc(n.text)}</span>`).join('; ')}
       <a href="#/compare?laps=${c.bestLapId}&ref=best" class="muted" style="font-size:12px">fastest pass</a></li>`).join('')}</ul>`
       : '<p class="neg" style="margin:0">Your typical passes are driven like your fastest ones: no technique differences stand out.</p>'}

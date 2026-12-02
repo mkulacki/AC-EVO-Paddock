@@ -1,7 +1,7 @@
 // Lap analysis (PL6): where the time is for one track + car, worked out from your own laps without AI
 // (src/opportunities.js, docs/platform/ANALYSIS.md). The three biggest opportunities first, each readable on its own:
 // what was measured, kept apart from what it may mean, with links to the comparison and the corner's distribution.
-import { $, esc, api, post, fmt, fmtGap, prettyName, mixHtml, emptyHtml, prov, info } from './util.js';
+import { $, esc, api, post, fmt, fmtGap, prettyName, mixHtml, emptyHtml, prov, info, cName } from './util.js';
 import { DRILLABLE, drillHtml, wireDrills, masteryBadge, noVersionHtml } from './practice.js';
 
 const s2 = (ms) => (ms == null ? '–' : `${(ms / 1000).toFixed(2)} s`);
@@ -171,7 +171,7 @@ function strip(c) {
 }
 function cornerRow(c, d, ck) {
   const marked = d.bookmarks?.[c.name];
-  const sum = `<span class="an-name"><b>${esc(c.name)}</b>${c.rank ? ` <span class="badge bad" title="Opportunity rank">#${c.rank}</span>` : ''}${marked ? ' <span class="badge accent">Bookmarked</span>' : ''} ${masteryBadge(d.mastery?.get(c.name))}</span>
+  const sum = `<span class="an-name"><b>${cName(c)}</b>${c.rank ? ` <span class="badge bad" title="Opportunity rank">#${c.rank}</span>` : ''}${marked ? ' <span class="badge accent">Bookmarked</span>' : ''} ${masteryBadge(d.mastery?.get(c.name))}</span>
     ${strip(c)}
     <span class="an-num" title="Typical (median) corner time ± the interval of the median">${c.dist ? `${s2(c.dist.medianMs)}${c.sufficient ? ` <small class="muted">±${(c.dist.ciMs / 1000).toFixed(2)}</small>` : ''}` : ''}</span>
     <span class="an-num" title="Realistic gain (typical against 1 pass in 4) · up to (against your fastest pass)">${c.gain ? `${s2(c.gain.realisticMs)} <small class="muted">/ ${s2(c.gain.idealMs)}</small>` : `<small class="muted">${esc(c.reason || '')}</small>`}</span>
@@ -198,7 +198,7 @@ function pbCard(d) {
   if (!p) return '';
   if (!p.prev) return `<section class="card"><h2>Your personal best</h2><p class="muted" style="margin:0">${esc(p.reason)}</p></section>`;
   const cav = p.compat && p.compat.level !== 'compatible' ? `<p class="s"><span class="compat-tag warn">${p.compat.level === 'incompatible' ? 'Not comparable' : 'Caveats'}</span> ${esc(p.compat.items.map((i) => i.title).join(' · '))}</p>` : '';
-  const list = (rows, kind) => rows.slice(0, 3).map((r) => `<li><b>${esc(r.name)}</b> <span class="${kind === 'gain' ? 'neg' : 'pos'}">${fmtGap(r.deltaMs, 2)}</span>
+  const list = (rows, kind) => rows.slice(0, 3).map((r) => `<li><b>${cName(r)}</b> <span class="${kind === 'gain' ? 'neg' : 'pos'}">${fmtGap(r.deltaMs, 2)}</span>
     <span class="muted s">(entry ${fmtGap(r.phases.entry, 2)}, apex ${fmtGap(r.phases.apex, 2)}, exit ${fmtGap(r.phases.exit, 2)})</span>
     ${r.findings?.length ? `<ul class="s">${r.findings.map((f) => `<li>${esc(f.observation)}</li>`).join('')}</ul>` : ''}</li>`).join('');
   return `<section class="card" id="anPb"><h2>What made your personal best faster</h2>
@@ -219,6 +219,6 @@ function trendCard(d, ck) {
     <p class="muted s" style="margin:6px 0 8px">The newest ${t.sessions.length} sessions with ${d.rules.trendPassesMin} or more valid laps, oldest first: the median of each session, and the change from the first to the latest.</p>
     <div class="tablewrap"><table class="s"><thead><tr><th></th><th>Sessions (median)</th><th>Change</th><th>Per session</th><th></th></tr></thead><tbody>
       <tr><td><b>Lap</b></td><td>${t.lap.points.map((x) => fmt(x)).join(' → ')}</td><td>${fmtGap(t.lap.changeMs, 2)}</td><td>${fmtGap(t.lap.slopeMs, 2)}</td><td>${v(t.lap)}</td></tr>
-      ${t.corners.map((c) => `<tr><td><button type="button" class="linklike" data-goto="an-${esc(c.name)}">${esc(c.name)}</button></td><td>${c.points.map((x) => s2(x)).join(' → ')}</td><td>${fmtGap(c.changeMs, 2)}</td><td>${fmtGap(c.slopeMs, 2)}</td><td>${v(c)}</td></tr>`).join('')}
+      ${t.corners.map((c) => `<tr><td><button type="button" class="linklike" data-goto="an-${esc(c.name)}">${cName(c)}</button></td><td>${c.points.map((x) => s2(x)).join(' → ')}</td><td>${fmtGap(c.changeMs, 2)}</td><td>${fmtGap(c.slopeMs, 2)}</td><td>${v(c)}</td></tr>`).join('')}
     </tbody></table></div></section>`;
 }

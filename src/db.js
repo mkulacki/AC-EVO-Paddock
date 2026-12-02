@@ -13,7 +13,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 export const restoreResult = applyPendingRestore(DATA_DIR);
 
 /** The newest database layout this Paddock knows (user_version). */
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 // A database made by a newer Paddock (user_version above SCHEMA_VERSION) is never upgraded or written: this Paddock
 // would not know what its new parts mean. It is closed again at once (nothing written: the version is read before any
 // other statement) and Paddock runs on an empty database in memory with recording off (D-PL5-19: no lap is recorded
@@ -519,3 +519,41 @@ export const ownCombos = () => db.prepare("SELECT track, layout, car, COUNT(*) A
 
 export const getMeta = (key) => db.prepare('SELECT value FROM meta WHERE key = ?').get(key)?.value ?? null;
 export const setMeta = (key, value) => db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, String(value));
+
+// ---------------------------------------------------------------- v5 (TL2): corner names
+// corner_names: the driver's name for a corner of a track layout (the game's catalogue ids, as brake_marks), stored
+// against the corner's apex as a share of the lap (pos 0..1), not its number: a game update can renumber the corners
+// found from the track's shape, and a name then follows the corner nearest its position (src/cornernames.js).
+// Versioned: user_version 5. One new table, nothing existing changes; a copy is made first, as for v1 … v4.
+{
+  const ver = db.prepare('PRAGMA user_version').get().user_version;
+  if (ver < 5) {
+    if (!preMigrationCopy && hasUserRows()) {
+      const backup = path.join(DATA_DIR, `telemetry.backup-v${ver}-${Date.now()}.db`);
+      try { vacuumInto(backup); preMigrationCopy = backup; console.log(`[db] before the v5 upgrade (corner names): copy kept as ${path.basename(backup)}`); }
+      catch (e) { console.error(`[db] the copy before the v5 upgrade could not be made (${e.code || e.message}); upgrading anyway (it only adds a new table)`); }
+    }
+    db.exec('BEGIN');
+    try {
+      db.exec(`CREATE TABLE IF NOT EXISTS corner_names (id INTEGER PRIMARY KEY, track TEXT NOT NULL, layout TEXT NOT NULL, pos REAL NOT NULL,
+          name TEXT NOT NULL, updated_at INTEGER);
+        CREATE INDEX IF NOT EXISTS corner_names_layout ON corner_names(track, layout);
+        PRAGMA user_version = 5;`);
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+  }
+}
+/** The driver's corner names of a layout: [{pos, name}] by position. */
+export const cornerNames = (track, layout) => db.prepare('SELECT pos, name FROM corner_names WHERE track = ? AND layout = ? ORDER BY pos').all(track, layout);
+/** Replaces a layout's corner names (an empty list removes them). */
+export function setCornerNames(track, layout, list) {
+  db.exec('BEGIN');
+  try {
+    db.prepare('DELETE FROM corner_names WHERE track = ? AND layout = ?').run(track, layout);
+    const ins = db.prepare('INSERT INTO corner_names (track, layout, pos, name, updated_at) VALUES (?,?,?,?,?)');
+    for (const c of list) ins.run(track, layout, c.pos, c.name, Date.now());
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+/** Layouts with names: [{track, layout, n}] (backups, palette). */
+export const namedLayouts = () => db.prepare('SELECT track, layout, COUNT(*) AS n FROM corner_names GROUP BY track, layout').all();

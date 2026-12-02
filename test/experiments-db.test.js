@@ -32,13 +32,13 @@ test('v3 -> v4: one copy first, data kept, schema version 4, only the two experi
   assert.equal(c.prepare('PRAGMA user_version').get().user_version, 3, 'the copy is the old file');
   assert.equal(c.prepare('SELECT COUNT(*) AS n FROM drill_events').get().n, 1);
   c.close();
-  assert.equal(db.SCHEMA_VERSION, 4);
-  assert.equal(db.counts().schema, 4);
+  assert.equal(db.SCHEMA_VERSION, 5);
+  assert.equal(db.counts().schema, 5);
   assert.equal(db.listDrills().length, 1);
   assert.equal(db.drillEvents().get(1).length, 1, 'drill events kept');
   const after = tableInfo(db.raw);
   for (const [t, cols] of Object.entries(before)) assert.equal(after[t], cols, `table ${t} unchanged (an older Paddock still reads it)`);
-  assert.deepEqual(Object.keys(after).filter((t) => !(t in before)).sort(), ['experiment_entries', 'setup_experiments']);
+  assert.deepEqual(Object.keys(after).filter((t) => !(t in before)).sort(), ['corner_names', 'experiment_entries', 'setup_experiments']);
   assert.equal(db.blocked, null);
 });
 

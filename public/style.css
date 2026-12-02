@@ -1629,3 +1629,31 @@ button.mini:hover:not(:disabled) { background: var(--card-bg); border-color: var
 .cd-body { padding: 6px 0 2px 4px; }
 .cd-vals { font-size: 12px; margin: 6px 0; }
 .cd-line { font-size: 12px; margin: 4px 0; }
+
+/* TL2 corner names: the number next to a named corner */
+.cn-t { font-size: .78em; font-weight: 500; color: var(--text-secondary); margin-left: 3px; }
+.cn-in { width: 100%; min-width: 120px; padding: 4px 8px; }
+
+/* TL2 session timeline */
+.tl-scroll { overflow-x: auto; margin-top: 6px; }
+.tl-svg { display: block; font-family: var(--font-body, inherit); }
+.tl-label { font-size: 11px; fill: var(--text-secondary); }
+.tl-ax { font-size: 10px; fill: var(--text-tertiary, var(--text-secondary)); text-anchor: end; }
+.tl-tick { text-anchor: middle; }
+.tl-lap { cursor: pointer; rx: 3; }
+.tl-lap.ok { fill: var(--surface-3); stroke: var(--border-strong); }
+.tl-lap.bad { fill: rgba(255, 90, 90, .28); stroke: rgba(255, 90, 90, .6); }
+.tl-lap.sb { fill: var(--accent-soft); stroke: var(--accent); }
+.tl-lap.pb { fill: var(--accent); stroke: var(--accent); }
+.tl-lap:hover { stroke-width: 2; }
+.tl-gap { fill: repeating-linear-gradient(45deg, transparent, transparent); fill: var(--surface-2); opacity: .7; }
+.tl-dot { fill: var(--accent); }
+.tl-dot.bad { fill: rgba(255, 90, 90, .8); }
+.tl-line { fill: none; stroke: var(--series-2, var(--accent)); stroke-width: 1.5; }
+.tl-pt { fill: var(--series-2, var(--accent)); }
+.tl-setup { rx: 3; opacity: .55; }
+.tl-setup.s0 { fill: var(--series-1, #6cf); } .tl-setup.s1 { fill: var(--series-2, #fc6); } .tl-setup.s2 { fill: var(--series-3, #c9f); } .tl-setup.s3 { fill: var(--series-4, #9f9); }
+.tl-in { font-size: 10px; fill: var(--text-primary); }
+.tl-stint { fill: var(--series-3, #c9f); opacity: .45; rx: 3; }
+.tl-ev { font-size: 13px; fill: var(--text-primary); cursor: default; }
+.tl-sel { fill: var(--accent-soft); stroke: var(--accent); stroke-dasharray: 3 3; pointer-events: none; }

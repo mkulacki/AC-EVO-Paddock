@@ -31,7 +31,7 @@ export function build(sessionId) {
   try {
     const info = svc.comboInfo(combo);
     const R = svc.getResampled(info.best?.id ?? laps[0].meta.id)?.R;
-    if (R) corners = info.corners.map((c) => ({ name: c.name, start: R.d[c.a], apex: R.d[c.apexIdx], end: R.d[c.b] }));
+    if (R) corners = info.corners.map((c) => ({ name: c.name, label: c.label, start: R.d[c.a], apex: R.d[c.apexIdx], end: R.d[c.b] }));
   } catch { /* no corners: per-corner parts are left out */ }
   const cornerAt = (d) => corners.find((c) => d >= c.start - 15 && d <= c.end + 15) || null;
   const phaseAt = (c, d) => {

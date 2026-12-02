@@ -9,6 +9,7 @@
 // always worded as a possibility); a difference between faster and slower passes is an association, not a proven
 // cause; nothing is concluded from fewer than RULES.minPasses passes; every insight names its corner and links to the
 // chart that shows it; uncertainty is shown as a range and a confidence word instead of more decimals.
+import { cn } from './cornerlabel.js';
 import { summary, sorted, quantile, quantileRange, median, mode, theilSen, apart } from './stats.js';
 
 export const RULES = {
@@ -191,7 +192,7 @@ function cornerRow(c, k, laps) {
   const passes = laps.filter((l) => Number.isFinite(l.c[k]?.timeMs));
   const n = passes.length;
   const dist = summary(passes.map((l) => l.c[k].timeMs));
-  const row = { n: c.n, name: c.name, apex: c.apex, start: c.start, end: c.end, passes: n, confidence: confidenceOf(n), sufficient: n >= RULES.minPasses };
+  const row = { n: c.n, name: c.name, label: c.label, apex: c.apex, start: c.start, end: c.end, passes: n, confidence: confidenceOf(n), sufficient: n >= RULES.minPasses };
   if (!dist) return { ...row, dist: null, gain: null, reason: 'Not driven in these laps.' };
   row.dist = { minMs: r0(dist.min), q1Ms: r0(dist.q1), medianMs: r0(dist.median), q3Ms: r0(dist.q3), maxMs: r0(dist.max), sdMs: r0(dist.sd), ciMs: r0(dist.ci) };
   // the passes in time order, for the distribution chart (lap id, time)
@@ -224,7 +225,7 @@ const phaseText = (r) => (r.mainPhase ? `most of it ${r.mainPhase === 'entry' ? 
 function topCard(r) {
   return {
     rank: r.rank, name: r.name, n: r.n, passes: r.passes, confidence: r.confidence, gain: r.gain, phases: r.phases, mainPhase: r.mainPhase,
-    headline: `${r.name}: about ${s2(r.gain.realisticMs)} a lap to gain, ${phaseText(r)}.`,
+    headline: `${cn(r)}: about ${s2(r.gain.realisticMs)} a lap to gain, ${phaseText(r)}.`,
     observation: `Your typical pass takes ${s2(r.dist.medianMs)}; the quicker quarter of your passes ${s2(r.dist.q1Ms)} or less (${r.fastPasses} of ${r.passes} passes), your fastest ${s2(r.dist.minMs)}.`,
     findings: r.findings.slice(0, 3),
     caveats: caveatsOf(r, r.findings.slice(0, 3)),
@@ -283,7 +284,7 @@ function trends(corners, list) {
   };
   return { ...base, sufficient: true,
     lap: verdict(sessions.map((s) => s.laps.map((l) => l.lapMs)), RULES.trendMinMs.lap),
-    corners: corners.map((c, k) => ({ name: c.name, ...verdict(sessions.map((s) => s.laps.map((l) => l.dts?.[k]).filter(Number.isFinite)), RULES.trendMinMs.corner) })) };
+    corners: corners.map((c, k) => ({ name: c.name, label: c.label, ...verdict(sessions.map((s) => s.laps.map((l) => l.dts?.[k]).filter(Number.isFinite)), RULES.trendMinMs.corner) })) };
 }
 
 const PB_WHO = { fast: 'Your best lap', typ: 'your previous best', Typ: 'Your previous best', plural: false };
@@ -295,7 +296,7 @@ function pbExplain(corners, { lap, prev, compat }) {
     const a = lap.c[k], b = prev.c[k];
     if (!a || !b) return null;
     const phases = Object.fromEntries(PHASES.map(([key, name]) => [name, r0(a[key] - b[key])]));
-    return { name: c.name, deltaMs: r0(a.timeMs - b.timeMs), phases, findings: [], a, b };
+    return { name: c.name, label: c.label, deltaMs: r0(a.timeMs - b.timeMs), phases, findings: [], a, b };
   }).filter(Boolean);
   const gains = rows.filter((r) => r.deltaMs <= -RULES.diff.phaseMs).sort((x, y) => x.deltaMs - y.deltaMs);
   const losses = rows.filter((r) => r.deltaMs >= RULES.diff.phaseMs).sort((x, y) => y.deltaMs - x.deltaMs);

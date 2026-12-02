@@ -43,15 +43,15 @@ test('v1 (0.7.0) -> v2 (and on to v4, PL7 + PL8): one copy first, data kept, no 
   assert.equal(c.prepare('SELECT COUNT(*) AS n FROM laps').get().n, 2);
   c.close();
   assert.equal(db.raw.prepare('PRAGMA user_version').get().user_version, db.SCHEMA_VERSION);
-  assert.equal(db.SCHEMA_VERSION, 4);
+  assert.equal(db.SCHEMA_VERSION, 5);
   assert.equal(db.listLaps().length, 2);
   assert.equal(db.listGoals().length, 1);
   assert.equal(db.coachMessages({ track: 'trk', layout: 'gp', car: 'car' }).length, 1);
   // an older Paddock still opens the file: every table it knows has exactly its old columns (only new tables were added)
   const after = tableInfo(db.raw);
   for (const [t, cols] of Object.entries(before)) assert.equal(after[t], cols, `table ${t} unchanged`);
-  assert.deepEqual(Object.keys(after).filter((t) => !(t in before)).sort(), ['corner_bookmarks', 'drill_events', 'experiment_entries', 'session_notes', 'session_tags', 'setup_experiments']);
-  assert.equal(db.counts().schema, 4);
+  assert.deepEqual(Object.keys(after).filter((t) => !(t in before)).sort(), ['corner_bookmarks', 'corner_names', 'drill_events', 'experiment_entries', 'session_notes', 'session_tags', 'setup_experiments']);
+  assert.equal(db.counts().schema, 5);
 });
 
 test('notes: saved and read back; tags cleaned, de-duplicated and stored in lower case', () => {

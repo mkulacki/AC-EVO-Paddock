@@ -57,6 +57,8 @@ import * as updates from './updates.js';
 import { perf } from './perf.js';
 import { createRateProbe, ENOUGH_S as RATE_ENOUGH_S } from './rateprobe.js';
 import * as dataquality from './dataquality.js';
+import * as cornernames from './cornernames.js';
+import * as timeline from './timeline.js';
 import { pipeline } from 'node:stream/promises';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -340,6 +342,8 @@ setInterval(() => {
   gameWasRunning = on;
 }, 2000).unref?.();
 
+// TL2: a renamed corner shows at once: the worked-out corners and the HUD's references are made again
+cornernames.onChange(() => { svc.invalidate(); if (hud) hud.refsKey = null; });
 let lastPacket = null, lastPacketChange = Date.now(), stale = false;
 // TL1: how often the game updates its shared memory (src/rateprobe.js); remembered once a minute after 30 s of driving
 const rateProbe = createRateProbe();
@@ -549,7 +553,17 @@ async function route(req, res) {
       .map(({ key: k, track: gt, layout: gl, car, laps, bestMs, idealMs, lastAt, bestLapId }) => ({ key: k, gameTrack: gt, gameLayout: gl, car, laps, bestMs, idealMs, lastAt, bestLapId }));
     const { layouts, ...track } = t;
     track.layouts = layouts.map((x) => ({ key: x.key, name: x.name, lengthM: x.lengthM }));
-    return send(res, 200, { track, layout: { key: l.key, name: l.name, lengthM: l.lengthM, hasMap: !!l.svg }, model, combos });
+    let names = null; try { names = cornernames.view(model); } catch (e) { console.log(`[corners] names not read: ${e.message}`); }
+    return send(res, 200, { track, layout: { key: l.key, name: l.name, lengthM: l.lengthM, hasMap: !!l.svg }, model, combos, cornerNames: names });
+  }
+  // TL2 corner names of a layout (Tracks → track page): {names: [{pos, name}]} or {reset: true}
+  if (p === '/api/cornernames' && m === 'POST') {
+    try {
+      const b = await readJson(req, 64 * 1024);
+      const model = trackdata.modelById(String(b.track || ''), String(b.layout || ''));
+      if (!model) return send(res, 404, { error: 'track not found' });
+      return send(res, 200, cornernames.save(model, b.names, { reset: b.reset === true }));
+    } catch (e) { return send(res, e.code === 400 ? 400 : 500, { error: e.message }); }
   }
   // ---- Game tab
   if (p === '/api/game' && m === 'GET') return send(res, 200, { ...game.status(), loaderInfo: loaderInstall.status(), telemetry: { ...recorder.state, live: recorder.live() } });
@@ -804,6 +818,10 @@ async function route(req, res) {
       probe: source.lastRaw?.frame?.probe ?? null, carData: source.lastRaw?.frame?.carData ?? null, inSession: inSession(), confirmed: channels.trusted('setupProbe'), channels: channels.list({ car: liveCar() }), checkContext: channels.context(), aids: aidsTracker.live() });
   }
   // car & setup report of a session (tyres, brakes, suspension, balance): Car & setup tab
+  // TL2 session timeline (session page → Timeline)
+  if (p === '/api/timeline' && m === 'GET') {
+    try { return send(res, 200, timeline.build(Number(url.searchParams.get('session')))); } catch (e) { return send(res, e.code === 404 ? 404 : 500, { error: e.message }); }
+  }
   if (p === '/api/carreport' && m === 'GET') {
     try {
       const r = carreport.build(Number(url.searchParams.get('session')));

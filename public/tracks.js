@@ -41,6 +41,7 @@ export async function viewTrack(view, params, cleanup) {
   const id = params.get('id'), key = params.get('layout');
   const d = await api(`/api/tracks/detail?track=${encodeURIComponent(id)}&layout=${encodeURIComponent(key)}`);
   const { track: t, layout: l, model: m, combos } = d;
+  const cnv = d.cornerNames; // TL2: the layout's corner names (src/cornernames.js view)
   view.innerHTML = `<div class="row" style="margin-bottom:12px"><a href="#/tracks"><button class="ghost">All tracks</button></a>
       <div><h1 style="margin:0">${esc(t.name)} <span class="muted">${esc(l.name)}</span></h1>
         <div class="muted">${esc([t.countryName || t.country, t.region].filter(Boolean).join(', '))}</div></div>
@@ -82,13 +83,31 @@ export async function viewTrack(view, params, cleanup) {
         <button id="bmRecPedal" title="Drive one full lap: every point where you start braking becomes a brake point, replacing this car's points">Record from my braking (next lap)</button>
         <span id="bmRecState" class="muted"></span></div>
       <div id="bmList"></div></div>
-    <div class="card"><h2 style="margin-top:0">Corners</h2>
-      <table><thead><tr><th>Corner</th><th>Apex at</th><th>Direction</th><th>Angle</th><th>Tightest radius</th><th>Segment</th></tr></thead><tbody>
-      ${m.corners.map((c) => `<tr data-c="${c.n - 1}" class="clickable"><td><b>${c.name}</b></td><td>${Math.round(c.apexD)} m</td><td>${c.dir}</td><td>${c.turnDeg}°</td>
+    <div class="card" id="cnCard"><div class="row"><h2 style="margin:0">Corners</h2><span class="spacer"></span><span class="muted" id="cnState"></span>
+        <button class="small" id="cnSave" disabled>Save names</button>${cnv?.hasDefaults ? '<button class="small ghost" id="cnReset" title="Back to the names Paddock ships for this layout">Default names</button>' : cnv?.source === 'mine' ? '<button class="small ghost" id="cnReset">Remove names</button>' : ''}</div>
+      <p class="muted" style="margin:6px 0 10px">Name a corner and it is called that everywhere: telemetry, reports, Lap analysis, drills, the AI coach and the HUD (short names only, up to 14 letters; longer ones keep the number there). The number stays as well. ${cnv?.source === 'default' ? 'These are the default names Paddock ships for this layout; change any of them.' : ''}</p>
+      ${cnv?.orphans?.length ? `<p class="chan-reason again">These names no longer match a corner (the game update may have moved the corners): ${cnv.orphans.map((o) => `<b>${esc(o.name)}</b> (${Math.round(o.pos * m.L)} m)`).join(', ')}. Name the corners again and save: names that match no corner are then dropped.</p>` : ''}
+      <table><thead><tr><th>Corner</th><th>Name</th><th>Apex at</th><th>Direction</th><th>Angle</th><th>Tightest radius</th><th>Segment</th></tr></thead><tbody>
+      ${m.corners.map((c) => `<tr data-c="${c.n - 1}" class="clickable"><td><b>${c.name}</b></td><td><input class="cn-in" data-cn="${esc(c.name)}" maxlength="32" placeholder="${esc(c.name)}" value="${esc(cnv?.corners.find((x) => x.name === c.name)?.label || '')}" aria-label="Name of ${esc(c.name)}"></td><td>${Math.round(c.apexD)} m</td><td>${c.dir}</td><td>${c.turnDeg}°</td>
         <td>${c.minRadius != null ? `${c.minRadius} m` : '—'}</td><td class="muted">${Math.round(c.aD)}–${Math.round(c.bD)} m</td></tr>`).join('')}
       </tbody></table></div>`;
 
   if ($('#tlayout')) $('#tlayout').onchange = (e) => { location.hash = trackUrl(t.id, e.target.value); };
+  // ---- corner names (TL2)
+  if (cnv) {
+    const ins = [...document.querySelectorAll('.cn-in')];
+    ins.forEach((i) => { i.onclick = (e) => e.stopPropagation(); i.oninput = () => { $('#cnSave').disabled = false; $('#cnState').textContent = 'Not saved'; }; });
+    const saveNames = async (body) => {
+      $('#cnSave').disabled = true;
+      try {
+        await post('/api/cornernames', { track: t.id, layout: l.key, ...body });
+        $('#cnState').textContent = 'Saved ✓';
+        setTimeout(() => window.dispatchEvent(new HashChangeEvent('hashchange')), 400);
+      } catch (e) { $('#cnState').textContent = e.message; $('#cnSave').disabled = false; }
+    };
+    $('#cnSave').onclick = () => saveNames({ names: ins.map((i) => ({ pos: cnv.corners.find((c) => c.name === i.dataset.cn)?.pos, name: i.value })).filter((x) => x.name.trim()) });
+    if ($('#cnReset')) $('#cnReset').onclick = () => { if (confirm(cnv.hasDefaults ? 'Go back to the default corner names for this layout?' : 'Remove the corner names of this layout?')) saveNames({ reset: true }); };
+  }
   let sel = null;
   const canvas = $('#tcanvas');
   let proj = null; // the last drawing's projection, for clicks and drags on the map

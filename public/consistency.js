@@ -1,5 +1,5 @@
 // Consistency view: lap-to-lap spread per corner for one track + car.
-import { $, css, esc, api, fmt, fmtGap, prettyName, SESSION_TYPES, stats, emptyHtml, prov, mixHtml } from './util.js';
+import { $, css, esc, api, fmt, fmtGap, prettyName, SESSION_TYPES, stats, emptyHtml, prov, mixHtml, cName } from './util.js';
 
 const METRICS = [
   { k: 'timeMs', label: 'Corner time', unit: 'ms', hint: 'time through the corner segment; left = faster', lowerBetter: true },
@@ -66,7 +66,7 @@ export async function viewConsistency(view, params, cleanup) {
     </div>
     ${mixHtml(data.compat, 'The laps in view')}
     ${focus.length ? `<div class="card"><h2>Focus corners</h2><p class="secondary" style="margin:0">On average you lose the most time compared with your own fastest pass in
-      ${focus.map((n) => { const c = corners.find((x) => x.n === n); return `<b>${c.name}</b> (${(c.opp / 1000).toFixed(3)}s)`; }).join(', ')}.
+      ${focus.map((n) => { const c = corners.find((x) => x.n === n); return `<b>${cName(c)}</b> (${(c.opp / 1000).toFixed(3)}s)`; }).join(', ')}.
       Make these corners repeatable before chasing a faster line elsewhere.</p></div>` : ''}
     ${scoreCard(data)}
     ${rankingsCard(data, laps)}
@@ -80,7 +80,7 @@ export async function viewConsistency(view, params, cleanup) {
       <thead><tr><th>Corner</th><th>Avg time left</th><th>Corner time σ</th><th>Brake point σ</th><th>Min speed σ</th><th>Throttle on σ</th><th>Exit speed σ</th><th>Apex line σ</th></tr></thead>
       <tbody>${corners.map((c) => {
         const sd = (k, unit, d = 1) => (c.s[k] ? `${c.s[k].sd.toFixed(d)} ${unit}` : '–');
-        return `<tr><td><b>${c.name}</b> ${focus.includes(c.n) ? '<span class="badge bad">Focus</span>' : ''}</td>
+        return `<tr><td><b>${cName(c)}</b> ${focus.includes(c.n) ? '<span class="badge bad">Focus</span>' : ''}</td>
           <td class="${c.opp > 50 ? 'pos' : ''}">${(c.opp / 1000).toFixed(3)}s</td>
           <td>${sd('timeMs', 'ms', 0)}</td><td>${sd('brakePoint', 'm')}</td><td>${sd('minSpeed', 'km/h')}</td>
           <td>${sd('throttlePickup', 'm')}</td><td>${sd('exitSpeed', 'km/h')}</td><td>${sd('apexWide', 'm', 2)}</td></tr>`;

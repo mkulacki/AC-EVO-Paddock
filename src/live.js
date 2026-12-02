@@ -237,7 +237,7 @@ export class LiveHud {
     if (!m) return;
     let c = cur.cue;
     if (!c || c.k !== cur.k) c = cur.cue = { k: cur.k, onset: null, pickup: null, lastBrakeD: null, liftRun: 0, liftD: null, thrRun: 0, thrD: null };
-    const name = corners[cur.k].name, now = Date.now();
+    const name = corners[cur.k].hud || corners[cur.k].name, now = Date.now(); // TL2: the corner's name when it fits the HUD
     const refOnset = m.brakePoint ?? m.liftPoint;
     if (refOnset == null) return; // flat-out corner on the reference lap: nothing to compare
     if (brk > 0.1) c.lastBrakeD = dr;
@@ -310,7 +310,7 @@ export class LiveHud {
     if (ta == null || tEnd == null) return;
     const R = ref.R;
     const refDt = interp(R.t, dEnd / R.step) - R.t[c.a];
-    this.lastCorner = { name: c.name, deltaMs: Math.round((tEnd - ta) - refDt), at: Date.now() };
+    this.lastCorner = { name: c.hud || c.name, deltaMs: Math.round((tEnd - ta) - refDt), at: Date.now() };
     if (cur.corners && cur.corners.length < 100) cur.corners.push({ name: c.name, deltaMs: this.lastCorner.deltaMs });
   }
 
@@ -396,7 +396,7 @@ export class LiveHud {
       if (k >= 0) {
         const m = ref.metrics[k];
         const bp = m.brakePoint ?? m.liftPoint;
-        out.corner.next = { name: refs.corners[k].name, toApexM: Math.round(m.apexAt - d),
+        out.corner.next = { name: refs.corners[k].hud || refs.corners[k].name, toApexM: Math.round(m.apexAt - d),
           brakeInM: bp != null && bp > d ? Math.round(bp - d) : null, brakeKind: m.brakePoint != null ? 'brake' : 'lift',
           minSpeed: m.minSpeed, minGear: m.minGear };
       }

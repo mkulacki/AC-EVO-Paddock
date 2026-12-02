@@ -3,6 +3,7 @@
 // setups and conditions, lap-time trend, theoretical best, where laps went invalid, next practice targets and
 // whether the previous report's targets were met. Stored in the reports table (JSON) so targets stay as they
 // were set; "regenerate" builds it again from the laps.
+import { cn } from './cornerlabel.js';
 import * as db from './db.js';
 import * as svc from './service.js';
 import { cornerMetrics, lateralOffsets, turnSign, techniqueMetrics } from './analysis.js';
@@ -139,7 +140,7 @@ function trackLimits(laps, R, corners) {
     byCorner.set(c.name, (byCorner.get(c.name) || 0) + 1);
   }
   return { invalid: laps.filter((x) => !x.valid).length, unknown,
-    byCorner: [...byCorner.entries()].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n) };
+    byCorner: [...byCorner.entries()].map(([name, n]) => ({ name, label: corners.find((x) => x.name === name)?.label, n })).sort((a, b) => b.n - a.n) };
 }
 
 /** Did this session meet the targets of an earlier report? */
@@ -219,7 +220,7 @@ export function build(sessionId, { withPrevTargets = true } = {}) {
     const mine = sess.map((l) => lapTimes.get(l.id).t[k]);
     const prev = prevValid.map((l) => lapTimes.get(l.id).t[k]);
     const med = median(mine), pm = median(prev);
-    return { name: c.name, n: c.n, apex: Math.round(ref.d[c.apexIdx]), medianMs: r0(med), sessionBestMs: r0(Math.min(...mine)), bestEverMs: r0(bestEver[k].ms),
+    return { name: c.name, label: c.label, n: c.n, apex: Math.round(ref.d[c.apexIdx]), medianMs: r0(med), sessionBestMs: r0(Math.min(...mine)), bestEverMs: r0(bestEver[k].ms),
       gapMs: med != null && Number.isFinite(bestEver[k].ms) ? r0(med - bestEver[k].ms) : null, sdMs: r0(sd(mine)),
       prevMedianMs: r0(pm), changeMs: med != null && pm != null ? r0(med - pm) : null };
   });
@@ -246,7 +247,7 @@ export function build(sessionId, { withPrevTargets = true } = {}) {
           target: onEntry ? 'copy the entry of your best pass: braking point and turn-in (compare the laps)' : 'copy the exit of your best pass: earlier, more confident throttle (compare the laps)' }];
       }
     }
-    return { name: c.name, gapMs: c.gapMs, reasons: reasons.slice(0, 2).map((x) => x.text), target: reasons[0]?.target ?? null, bestLapId: bestEver[k].lapId };
+    return { name: c.name, label: c.label, gapMs: c.gapMs, reasons: reasons.slice(0, 2).map((x) => x.text), target: reasons[0]?.target ?? null, bestLapId: bestEver[k].lapId };
   });
 
   // ---- driving style: only with enough valid laps through the corners
@@ -259,7 +260,7 @@ export function build(sessionId, { withPrevTargets = true } = {}) {
       const typical = typicalOf(sess.map((l) => techniqueMetrics(lapTimes.get(l.id).R, c)));
       const best = pick(techniqueMetrics(ref.R, c));
       const gap = cornerRows[k].gapMs;
-      return { name: c.name, gapMs: gap, bestLapId: bestEver[k].lapId, typical, best, notes: styleNotes(typical, best).map(({ key, text }) => ({ key, text })) };
+      return { name: c.name, label: c.label, gapMs: gap, bestLapId: bestEver[k].lapId, typical, best, notes: styleNotes(typical, best).map(({ key, text }) => ({ key, text })) };
     }).filter(Boolean);
     // the habits that come back in most corners (counted per metric)
     const count = new Map();
@@ -309,7 +310,7 @@ export function build(sessionId, { withPrevTargets = true } = {}) {
   for (const w of weakest.slice(0, 2)) {
     const c = cornerRows.find((x) => x.name === w.name);
     const ms = r0(c.medianMs - c.gapMs / 2);
-    targets.push({ kind: 'corner', corner: w.name, ms, text: `${w.name}: ${w.target || 'match your best pass'} (typical ${secs(c.medianMs, 3)} → ${secs(ms, 3)})` });
+    targets.push({ kind: 'corner', corner: w.name, ms, text: `${cn(w)}: ${w.target || 'match your best pass'} (typical ${secs(c.medianMs, 3)} → ${secs(ms, 3)})` });
   }
   if (S.sdMs != null && S.sdMs <= 100) {
     targets.push({ kind: 'consistency', sdMs: 100, text: `Consistency: keep your clean laps within ±${secs(100)} (today ±${secs(S.sdMs)})` });
@@ -318,7 +319,7 @@ export function build(sessionId, { withPrevTargets = true } = {}) {
     targets.push({ kind: 'consistency', sdMs: want, text: `Consistency: clean laps within ±${secs(want)} (today ±${secs(S.sdMs)})` });
   } else targets.push({ kind: 'consistency', sdMs: 400, text: 'Consistency: drive at least 3 clean laps in a row within ±0.40 s' });
   const hot = limits.byCorner[0];
-  if (hot && hot.n >= 2) targets.push({ kind: 'limits', corner: hot.name, text: `Track limits: no invalid lap at ${hot.name} (${hot.n} today)` });
+  if (hot && hot.n >= 2) targets.push({ kind: 'limits', corner: hot.name, text: `Track limits: no invalid lap at ${cn(hot)} (${hot.n} today)` });
   report.targets = targets;
 
   // ---- the previous report's targets, checked against this session

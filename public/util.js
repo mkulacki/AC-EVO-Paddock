@@ -43,6 +43,8 @@ export const prettyName = (s) => String(s || '?').replace(/_/g, ' ');
 export const SESSION_TYPES = { 0: 'Time attack', 1: 'Race', 2: 'Hot stint', 3: 'Cruise' };
 export const SERIES = ['--series-1', '--series-2', '--series-3', '--series-4'];
 export const idxAt = (d, dist) => { let lo = 0, hi = d.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (d[m] < dist) lo = m + 1; else hi = m; } return lo; };
+// TL2: a corner's name for the page: its name ("Druids") with its number small, or just the number ("T2")
+export const cName = (c) => (c?.label ? `${esc(c.label)} <span class="cn-t">${esc(c.name)}</span>` : esc(c?.name ?? ''));
 export const gearTxt = (g) => (g < 0 ? 'R' : g === 0 ? 'N' : String(Math.round(g)));
 
 // AC uses a left-handed world, so drawing x→right / z→up gives a mirror image: mirroring is the default.

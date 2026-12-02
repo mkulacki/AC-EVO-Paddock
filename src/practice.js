@@ -8,6 +8,7 @@
 // "one focus". Its prescription holds the observed issue, the evidence, one exercise, a success criterion, the minimum
 // evidence and a review point. Completion measures the behaviour (the metric of each pass), never time spent or laps
 // driven: a drill is met when at least half of its newest passes reach the target, and only with enough passes.
+import { cn } from './cornerlabel.js';
 import { RULES } from './opportunities.js';
 import { summary, median, apart } from './stats.js';
 
@@ -114,7 +115,7 @@ function sideOf(c, passes) {
 export function prescribe({ row, finding, analysis, baseline, game = null }) {
   const key = finding?.key;
   if (!row || !finding || !DRILLABLE.has(key)) return { ok: false, reason: 'This finding cannot be practised as a drill.' };
-  if (!row.sufficient || !row.rank) return { ok: false, reason: `${row.name} is not one of your opportunities in the latest analysis.` };
+  if (!row.sufficient || !row.rank) return { ok: false, reason: `${cn(row)} is not one of your opportunities in the latest analysis.` };
   const m = METRICS[key];
   let typ, fast;
   if (key === 'minGear') { typ = row.gearChoice?.typ ?? null; fast = row.gearChoice?.fast ?? null; }
@@ -124,25 +125,25 @@ export function prescribe({ row, finding, analysis, baseline, game = null }) {
   const target = m.target ?? round(fast, m.dp);
   const criterion = { key, better, target, tol: m.tol };
   const base = baseline.filter((p) => Number.isFinite(p.v) && Number.isFinite(p.timeMs));
-  if (base.length < PRACTICE.minPasses) return { ok: false, reason: `Needs ${PRACTICE.minPasses} passes of ${row.name} with this reading (${base.length}).` };
+  if (base.length < PRACTICE.minPasses) return { ok: false, reason: `Needs ${PRACTICE.minPasses} passes of ${cn(row)} with this reading (${base.length}).` };
   const before = sideOf(criterion, base);
   // a target most passes already reach is no drill (it would be met at once)
-  if (before.share >= PRACTICE.share) return { ok: false, reason: `You already do this in ${Math.round(before.share * 100)} % of your passes of ${row.name}.` };
+  if (before.share >= PRACTICE.share) return { ok: false, reason: `You already do this in ${Math.round(before.share * 100)} % of your passes of ${cn(row)}.` };
   const s = analysis.sample || {};
   const gainTxt = `${(row.gain.realisticMs / 1000).toFixed(2)} s`;
   return { ok: true, drill: {
     v: 1, corner: { name: row.name, n: row.n, apex: row.apex }, key, label: m.label, channel: m.channel,
-    issue: `${row.name}: ${finding.observation}`,
+    issue: `${cn(row)}: ${finding.observation}`,
     hypothesis: finding.interpretation,
     evidence: {
       passes: row.passes, confidence: row.confidence, laps: s.laps ?? null, sessions: s.sessions ?? null, from: s.from ?? null, to: s.to ?? null,
       window: analysis.window ?? null, windowSize: analysis.windowSize ?? null, gainMs: row.gain.realisticMs, upToMs: row.gain.idealMs, rank: row.rank,
       mainPhase: row.mainPhase ?? null, typical: typ, fast, fastPasses: row.fastPasses ?? null, game,
-      text: `${row.passes} valid passes of ${row.name} in ${s.laps ?? '?'} laps (${s.sessions ?? '?'} session${s.sessions === 1 ? '' : 's'}); confidence ${row.confidence}. Opportunity #${row.rank}: about ${gainTxt} a lap between your typical pass and your quicker quarter. ${m.label[0].toUpperCase()}${m.label.slice(1)}: typical ${fmtValue(key, typ)}, quicker passes ${fmtValue(key, fast)}.`,
+      text: `${row.passes} valid passes of ${cn(row)} in ${s.laps ?? '?'} laps (${s.sessions ?? '?'} session${s.sessions === 1 ? '' : 's'}); confidence ${row.confidence}. Opportunity #${row.rank}: about ${gainTxt} a lap between your typical pass and your quicker quarter. ${m.label[0].toUpperCase()}${m.label.slice(1)}: typical ${fmtValue(key, typ)}, quicker passes ${fmtValue(key, fast)}.`,
     },
     exercise: exerciseText(key, row.name, typ, fast, better),
     criterion: { ...criterion, text: criterionText(criterion, row.name) },
-    minEvidence: { passes: PRACTICE.minPasses, text: `${PRACTICE.minPasses} valid passes of ${row.name} since the drill started${m.channel ? ` with the ${m.channel === 'gear' ? 'gear reading (manual gearbox)' : `${m.channel} reading`}` : ''}, on laps that can be compared with the "before" laps (another game version does not count).` },
+    minEvidence: { passes: PRACTICE.minPasses, text: `${PRACTICE.minPasses} valid passes of ${cn(row)} since the drill started${m.channel ? ` with the ${m.channel === 'gear' ? 'gear reading (manual gearbox)' : `${m.channel} reading`}` : ''}, on laps that can be compared with the "before" laps (another game version does not count).` },
     review: { passes: PRACTICE.reviewPasses, text: `After ${PRACTICE.reviewPasses} passes without meeting the target, review it: keep practising, renew the target from your latest laps, or stop.` },
     before,
   } };

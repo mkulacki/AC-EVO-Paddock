@@ -1,5 +1,5 @@
 // Racing line replay: follow-camera track view, tick-by-tick stepping, compact telemetry panel.
-import { $, css, esc, fmt, fmtGap, idxAt, gearTxt, getMirror, setMirror, sideTxt, SERIES, prov } from './util.js';
+import { $, css, esc, fmt, fmtGap, idxAt, gearTxt, getMirror, setMirror, sideTxt, SERIES, prov, cName } from './util.js';
 
 const TICK_MS = 1000 / 60;
 const CAR_L = 4.6, CAR_W = 1.9; // metres
@@ -52,7 +52,7 @@ export function mountReplay(root, data, cleanup, opts = {}) {
         <input type="range" id="scrub" min="0" max="${Math.ceil(tEnd)}" step="1" value="0">
         <span class="num" id="rpPos"></span>
       </div>
-      <div class="row rp-corners">${data.corners.map((c, i) => `<button class="small ghost" data-c="${i}">${c.name}</button>`).join('')}
+      <div class="row rp-corners">${data.corners.map((c, i) => `<button class="small ghost" data-c="${i}">${cName(c)}</button>`).join('')}
         <span class="spacer"></span><span class="muted" style="font-size:12px">Space play · ← → tick · Shift+← → 10 ticks · [ ] corners · + − zoom · wheel zoom</span></div>
     </div>
     <div class="rp-side">

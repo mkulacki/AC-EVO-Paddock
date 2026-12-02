@@ -5,6 +5,7 @@ import * as notes from './notes.js';
 import * as opportunities from './opportunities.js';
 import { cornersOnGrid } from './track.js';
 import * as trackdata from './trackdata.js';
+import * as cornernames from './cornernames.js';
 import { resample, detectCorners, cornerMetrics, lapStats, deltaSeries, buildIdeal, pickIdealCorners, gridStep, CHANNELS,
   lateralOffsets, turnSign, envelope, performanceScore, SCORE_FORMULA, TECHNIQUE, phaseTimes, channelPresence } from './analysis.js';
 
@@ -98,7 +99,7 @@ function* comboSteps(m, key) {
   const bestR = bestE.R;
   // corners: the shared track model (same T1..Tn in every car) when recorded, else from this car's best lap
   const model = trackModel(m.track, m.layout);
-  if (model?.corners?.length) { info.corners = cornersOnGrid(model, bestR); info.cornersSource = 'track'; }
+  if (model?.corners?.length) { info.corners = cornernames.label(cornersOnGrid(model, bestR), cornernames.labelsFor(model)); info.cornersSource = 'track'; } // TL2: corner names
   else info.corners = detectCorners(bestR);
   const sig = `corners|${bestR.n}|${bestR.step}|${info.corners.map((c) => `${c.a}-${c.b}`).join(',')}`;
   cornerSig.set(info, sig);
@@ -294,7 +295,7 @@ export function compare(lapIds, refSpec) {
     combo: { track: combo.track, layout: combo.layout, car: combo.car },
     ref: { id: ref.id, label: ref.label, lapTimeMs: ref.lapTimeMs, meta: ref.meta ?? null, sources: ref.sources ?? null,
       trace: packTrace(ref.R), stats: lapStats(ref.R), corners: refMetrics },
-    corners: corners.map((c, k) => ({ n: c.n, name: c.name, apex: Math.round(ref.R.d[c.apexIdx]), start: Math.round(ref.R.d[c.a]), end: Math.round(ref.R.d[c.b]), turn: turns[k] })),
+    corners: corners.map((c, k) => ({ n: c.n, name: c.name, label: c.label, apex: Math.round(ref.R.d[c.apexIdx]), start: Math.round(ref.R.d[c.a]), end: Math.round(ref.R.d[c.b]), turn: turns[k] })),
     band: trackBand(ref.info, ref), cornersSource: ref.info.cornersSource,
     bestMs: ref.info.best?.lap_time_ms ?? null, idealMs: ref.info.ideal?.timeMs ?? null, technique: TECHNIQUE,
     laps,
@@ -324,7 +325,7 @@ export function consistency(combo, session = 'all', includeInvalid = false) {
   return {
     combo: { track: combo.track, layout: combo.layout, car: combo.car },
     bestId: info.best.id, bestMs: info.best.lap_time_ms, idealMs: info.ideal?.timeMs ?? null,
-    corners: corners.map((c) => ({ n: c.n, name: c.name, apex: Math.round(ref.d[c.apexIdx]) })),
+    corners: corners.map((c) => ({ n: c.n, name: c.name, label: c.label, apex: Math.round(ref.d[c.apexIdx]) })),
     score: scoreOf(scored, info.ideal?.timeMs), scoreFormula: SCORE_FORMULA, technique: TECHNIQUE,
     compat: compat.mix(scored.filter((l) => includeInvalid || l.valid).map((l) => compat.provenance(l))), // PL4.2: what varies between these laps
     sessions: db.listSessions().filter((s) => sessionIds.has(s.id)).map((s) => ({ id: s.id, startedAt: s.started_at, type: s.session_type })),
@@ -477,7 +478,7 @@ function* analysisSteps(combo, info, { window, match }) {
     if (lapB) pb = { lap: lapB, prev: lapP, compat: lapP ? compat.classify(prov(best), prov(prev)) : null };
   }
   const result = opportunities.analyse({
-    corners: info.corners.map((c) => ({ n: c.n, name: c.name, apex: Math.round(bestR.d[c.apexIdx]) })),
+    corners: info.corners.map((c) => ({ n: c.n, name: c.name, label: c.label, apex: Math.round(bestR.d[c.apexIdx]) })),
     laps, trend, pb, idealMs: info.ideal?.timeMs ?? null, excluded,
   });
   const bookmarks = new Map();
@@ -539,7 +540,7 @@ function* drillSteps(combo, info, spec, opts) {
   const bestR = getResampled(info.best.id)?.R;
   if (!bestR) return none('The best lap was deleted meanwhile: try again.');
   const refN = bestR.n;
-  const k = matchCorner(info.corners.map((c) => ({ name: c.name, apex: Math.round(bestR.d[c.apexIdx]) })), spec.corner);
+  const k = matchCorner(info.corners.map((c) => ({ name: c.name, label: c.label, apex: Math.round(bestR.d[c.apexIdx]) })), spec.corner);
   if (k < 0) return none(`${spec.corner.name} is not found on this track's corner list any more (the corners come from your best lap, which changed).`);
   const assistsWrong = channels.status('assists', { car: combo.car }) === 'mismatch';
   let laps = db.lapsForCombo(combo.track, combo.layout, combo.car, true).filter((l) => l.valid);
@@ -586,7 +587,7 @@ export async function drillPassesAsync(combo, spec, opts = {}) {
 export async function cornerListAsync(combo) {
   const info = await comboInfoAsync(combo);
   const R = info.best ? getResampled(info.best.id)?.R : null;
-  return R ? info.corners.map((c) => ({ name: c.name, apex: Math.round(R.d[c.apexIdx]) })) : [];
+  return R ? info.corners.map((c) => ({ name: c.name, label: c.label, apex: Math.round(R.d[c.apexIdx]) })) : [];
 }
 /** The provenance of laps (PL4), for the mix of a drill's before and after laps. */
 export function lapProvenance(ids) {

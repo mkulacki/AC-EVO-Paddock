@@ -332,7 +332,7 @@ export function applyBrakes(combo, items) {
     const z = list.find((x) => x.name === it?.corner);
     const m = Number(it?.m);
     if (!z) throw Object.assign(new Error(`Unknown corner ${it?.corner}`), { status: 400 });
-    if (!Number.isFinite(m) || m < 0 || m >= L || !inZone(z, m)) throw Object.assign(new Error(`${z.name}: ${m} m is outside the corner's zone (${z.from}–${z.apex} m)`), { status: 400 });
+    if (!Number.isFinite(m) || m < 0 || m >= L || !inZone(z, m)) throw Object.assign(new Error(`${z.c?.label || z.name}: ${m} m is outside the corner's zone (${z.from}–${z.apex} m)`), { status: 400 });
     next = next.filter((x) => !inZone(z, x.pos * L));
     next.push({ pos: m / L, kind: it.kind === 'lift' ? 'lift' : 'brake' });
   }

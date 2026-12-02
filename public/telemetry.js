@@ -2,7 +2,7 @@
 // Layout: lap picker · "where the time went" bar (one segment per corner and straight) · on the left the track map and the
 // selected corner, on the right the charts. One cursor: hovering the charts or the map moves the cursor on all charts and the
 // cars on the map. Clicking a corner (bar, map or the corner card) zooms the charts and the map to it.
-import { css, esc, api, post, fmt, fmtGap, gapClass, idxAt, md, aiConfidence, getMirror, sideTxt, fitProjection, gearTxt, SERIES, prov } from './util.js';
+import { css, esc, api, post, fmt, fmtGap, gapClass, idxAt, md, aiConfidence, getMirror, sideTxt, fitProjection, gearTxt, SERIES, prov, cName } from './util.js';
 
 const MAX_LAPS = 3;
 const color = (i) => css(SERIES[i]); // 0 = reference, 1.. = laps
@@ -278,7 +278,7 @@ export async function mountTelemetry(root, opts, cleanup) {
     else if (!sel) {
       const ranked = corners.map((c) => ({ c, l: lossOf(lap0, c.start, c.end) })).sort((a, b) => b.l - a.l);
       box.innerHTML = `<b>Biggest losses</b><div class="hint" style="margin-bottom:6px">click one, or a corner on the bar or the map</div>
-        ${ranked.slice(0, 3).map(({ c, l }) => `<button class="loss-row" data-corner="${esc(c.name)}"><b>${esc(c.name)}</b><span class="${gapClass(l * 1000)}">${fmtGap(l * 1000)}</span><span class="hint">${esc(cornerHeadline(lap0.corners[data.corners.indexOf(c)], data.ref.corners[data.corners.indexOf(c)]))}</span></button>`).join('')}`;
+        ${ranked.slice(0, 3).map(({ c, l }) => `<button class="loss-row" data-corner="${esc(c.name)}"><b>${cName(c)}</b><span class="${gapClass(l * 1000)}">${fmtGap(l * 1000)}</span><span class="hint">${esc(cornerHeadline(lap0.corners[data.corners.indexOf(c)], data.ref.corners[data.corners.indexOf(c)]))}</span></button>`).join('')}`;
       box.querySelectorAll('[data-corner]').forEach((b) => b.onclick = () => select(b.dataset.corner));
     } else {
       const k = data.corners.indexOf(sel);
