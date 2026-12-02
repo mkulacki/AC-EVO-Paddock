@@ -81,6 +81,7 @@ None in progress. RB wrote nine feasibility reports (no code). PL11 is committed
 
 ## Next action
 
+- **New (2026-12-02):** telemetry roadmap TL1–TL8 proposed in `docs/TELEMETRY_ROADMAP.md` (data foundation, corner names + session timeline, analysis workbench, grip/gears, simulated target lap, board references, weekly challenges + shared setups). Waiting for the user's approval and phase order; decisions TD0–TD7 are asked when their phase starts. Plan on branch `docs/telemetry-roadmap` (from `main`).
 - User reviews PL9 in the app (OD-PL-54 … 63), ideally with one drive on HUD 0.15.0 (kill switch, labels, Integration health bridge counters; aids / assists checks need confirming again), then merge.
 - User reviews PL10 (OD-PL-64 … 73) and decides on the D1 migration and Worker deploy (order in `docs/platform/LEADERBOARD_TRUST.md` §9).
 - User reviews PL11 in the app (OD-PL-74 … 82): Settings → Backup and restore (Scheduled backups, Verify, forecast), a session report → Save as HTML, Settings → Try the demo. Then the research reports (RB) or the local API design. Gate each step with `npm run verify`.
