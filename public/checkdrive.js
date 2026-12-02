@@ -54,7 +54,7 @@ export async function viewCheckDrive(view, cleanup) {
         <div class="cd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${finished}"><span style="width:${Math.round((finished / total) * 100)}%"></span></div></div>
       <div class="card"><h2 style="margin-top:0">Measured by Paddock</h2>
         ${AUTO.map(([k, label, what]) => { const s = q[k] || {}; const [pk, word] = AUTO_STATE[s.state] || AUTO_STATE.unknown;
-          return `<div class="chan"><div class="chan-head">${prov(pk === 'missing' ? 'missing' : pk)} <b>${esc(label)}</b> <span class="muted">${esc(word)}</span></div>
+          return `<div class="chan"><div class="chan-head">${s.state && s.state !== 'unknown' ? prov(pk) : ''} <b>${esc(label)}</b> <span class="muted">${esc(word)}</span></div>
             <div class="muted chan-hint">${esc(what)}</div><div class="chan-reason">${esc(s.text || '')}</div></div>`; }).join('')}</div>
       <div class="card"><h2 style="margin-top:0">Compare with the game</h2>
         <p class="muted" style="margin-top:0">For each group: get to where it says, compare Paddock's live values with what the game shows, then say whether they match. A check counts for this game version.</p>

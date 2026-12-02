@@ -36,6 +36,7 @@ export const PARTS = [
   { id: 'settings', file: 'settings.json', label: 'Settings', hint: 'your driver name, HUD and spotter settings, folders (the Gemini key only if you include it; never the leaderboard sign-in)' },
   { id: 'race', file: 'race.json', label: 'Race tab presets and servers', hint: 'saved presets, online servers (passwords only if you include them) and the last setup' },
   { id: 'setupNotes', file: 'setup-meta.json', label: 'Setup notes', hint: "your notes on setups and where they came from (the setup files themselves stay in the game's folder)" },
+  { id: 'workbench', file: 'workbench.json', label: 'Workbench sheets and math channels', hint: 'your own chart sets and formulas on the Workbench page (TL3)' },
 ];
 const fileSize = (f) => { try { return fs.statSync(f).size; } catch { return 0; } };
 // tables of the laps database, grouped for the size breakdown (track caches are rebuilt from the game files)

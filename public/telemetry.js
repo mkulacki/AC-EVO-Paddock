@@ -173,6 +173,7 @@ export async function mountTelemetry(root, opts, cleanup) {
           <div class="card tele-corner"></div>
         </div>
         <div class="card tele-charts"><div class="row tpick"><b>Telemetry</b>
+          <a class="wb-open" href="#/workbench?laps=${[...st.laps, ...(/^\d+$/.test(st.ref) ? [st.ref] : [])].join(',')}" title="Any channel, up to 8 laps, distance or time, scatter, g-g, histograms, sector table and your own formulas">Open in workbench</a>
           ${Object.entries(CHARTS).map(([k, v]) => { const why = chartOff(k); return `<label class="tcheck"${why ? ` title="${why}"` : ''}><input type="checkbox" data-chart="${k}" ${shown.has(k) && !why ? 'checked' : ''} ${why ? 'disabled' : ''}>${v}</label>`; }).join('')}</div>
           <div class="hint" style="margin-bottom:4px">hover to move the cursor and the cars on the map · drag to zoom · double-click for the whole lap</div>
           <div class="tcharts"></div></div>

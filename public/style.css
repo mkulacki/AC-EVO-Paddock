@@ -1638,7 +1638,7 @@ button.mini:hover:not(:disabled) { background: var(--card-bg); border-color: var
 .tl-scroll { overflow-x: auto; margin-top: 6px; }
 .tl-svg { display: block; font-family: var(--font-body, inherit); }
 .tl-label { font-size: 11px; fill: var(--text-secondary); }
-.tl-ax { font-size: 10px; fill: var(--text-tertiary, var(--text-secondary)); text-anchor: end; }
+.tl-ax { font-size: 10px; fill: var(--text-muted); text-anchor: start; }
 .tl-tick { text-anchor: middle; }
 .tl-lap { cursor: pointer; rx: 3; }
 .tl-lap.ok { fill: var(--surface-3); stroke: var(--border-strong); }
@@ -1657,3 +1657,36 @@ button.mini:hover:not(:disabled) { background: var(--card-bg); border-color: var
 .tl-stint { fill: var(--series-3, #c9f); opacity: .45; rx: 3; }
 .tl-ev { font-size: 13px; fill: var(--text-primary); cursor: default; }
 .tl-sel { fill: var(--accent-soft); stroke: var(--accent); stroke-dasharray: 3 3; pointer-events: none; }
+
+/* TL3/TL4 workbench */
+.wb-bar { display: flex; flex-direction: column; gap: 8px; }
+.wb-laps { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wb-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 8px; border: 1px solid var(--border-strong); border-radius: 999px; font-size: 12.5px; }
+.wb-chip .sw, .wb-sectors .sw, .wb-ro .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); margin-right: 4px; vertical-align: middle; }
+.wb-sheetbar { gap: 10px; align-items: center; flex-wrap: wrap; }
+.wb-grid { display: grid; grid-template-columns: 330px 1fr; gap: 14px; align-items: start; }
+.wb-side { position: sticky; top: 8px; display: flex; flex-direction: column; gap: 10px; }
+.wb-side canvas { width: 100%; height: 260px; display: block; margin-top: 6px; }
+.wb-maplegend { font-size: 11.5px; margin-top: 4px; }
+.wb-panels { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wb-panel { padding-bottom: 8px; }
+.wb-canvas { display: block; }
+.wb-ro { font-size: 12px; width: 100%; }
+.wb-ro td, .wb-ro th { padding: 2px 4px; text-align: right; }
+.wb-ro td:first-child { text-align: left; color: var(--text-secondary); }
+.wb-table-wrap { overflow-x: auto; }
+.wb-sectors { font-size: 12.5px; }
+.wb-sectors td { text-align: right; font-variant-numeric: tabular-nums; }
+.wb-sectors td:first-child { text-align: left; white-space: nowrap; }
+.wb-best { color: var(--accent-text); font-weight: 700; }
+.wb-sum td { border-top: 1px solid var(--border-strong); }
+.wb-editor .wb-ed-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); }
+.wb-editor select[multiple] { min-width: 220px; }
+.wb-expr { flex: 1; min-width: 260px; font-family: ui-monospace, monospace; }
+.wb-open { margin-left: auto; font-size: 12.5px; }
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; }
+.seg button:first-child { border-radius: var(--radius-ctl) 0 0 var(--radius-ctl); }
+.seg button:last-child { border-radius: 0 var(--radius-ctl) var(--radius-ctl) 0; }
+.seg button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text-primary); }
+@media (max-width: 980px) { .wb-grid { grid-template-columns: 1fr; } .wb-side { position: static; } }

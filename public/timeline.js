@@ -5,7 +5,7 @@
 // strip to compare those laps on the Consistency page.
 import { esc, api, fmt, prov, cName } from './util.js';
 
-const PAD = 70, W_MIN = 640;
+const PAD = 96, RIGHT = 62, W_MIN = 640;
 const hm = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 const dur = (ms) => (ms < 60e3 ? `${Math.round(ms / 1000)} s` : `${Math.floor(ms / 60e3)} min ${Math.round((ms % 60e3) / 1000)} s`);
 const mean = (a) => { const v = (a || []).filter(Number.isFinite); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
@@ -17,7 +17,8 @@ export async function mountTimeline(el, sessionId, { onLap, comboHref } = {}) {
   if (!t.laps.length) { el.innerHTML = '<div class="card empty"><p class="muted">No saved laps in this session.</p></div>'; return; }
   const t0 = Math.min(t.startedAt ?? Infinity, t.laps[0].start), t1 = t.endedAt;
   const span = Math.max(1, t1 - t0);
-  const W = Math.max(W_MIN, el.clientWidth - 40), inner = W - PAD - 10;
+  const W = Math.max(W_MIN, el.clientWidth - 40), inner = W - PAD - RIGHT;
+  const AX = PAD + inner + 6; // axis values right of the plot
   const X = (ms) => PAD + ((ms - t0) / span) * inner;
   const carBy = new Map((t.car || []).map((c) => [c.id, c]));
 
@@ -31,7 +32,7 @@ export async function mountTimeline(el, sessionId, { onLap, comboHref } = {}) {
   if (valid.length) {
     const lo = Math.min(...valid), hi = Math.max(lo + 500, Math.min(Math.max(...valid), lo * 1.07));
     const Y = (ms) => 6 + (1 - (Math.min(ms, hi) - lo) / (hi - lo)) * 48;
-    rows.push(['Lap time', 60, `<text class="tl-ax" x="${PAD - 6}" y="12">${fmt(lo)}</text>${t.laps.map((l) => `<circle class="tl-dot ${l.valid ? '' : 'bad'}" cx="${X((l.start + l.end) / 2)}" cy="${Y(l.ms)}" r="${l.sessionBest ? 5 : 3.5}"><title>Lap ${l.n}: ${fmt(l.ms)}</title></circle>`).join('')}`]);
+    rows.push(['Lap time', 60, `<text class="tl-ax" x="${AX}" y="12">${fmt(lo)}</text>${t.laps.map((l) => `<circle class="tl-dot ${l.valid ? '' : 'bad'}" cx="${X((l.start + l.end) / 2)}" cy="${Y(l.ms)}" r="${l.sessionBest ? 5 : 3.5}"><title>Lap ${l.n}: ${fmt(l.ms)}</title></circle>`).join('')}`]);
   }
   // setup changes
   rows.push(['Setup', 24, t.setups.map((s, i) => { const x0 = X(s.at), x1 = i + 1 < t.setups.length ? X(t.setups[i + 1].at) : X(t1);
@@ -43,7 +44,7 @@ export async function mountTimeline(el, sessionId, { onLap, comboHref } = {}) {
     const lo = Math.min(...pts.map(([, v]) => v)), hi = Math.max(lo + 1, ...pts.map(([, v]) => v));
     const Y = (v) => 4 + (1 - (v - lo) / (hi - lo)) * 30;
     rows.push([label, 40, `<polyline class="tl-line" points="${pts.map(([l, v]) => `${X((l.start + l.end) / 2)},${Y(v)}`).join(' ')}"/>${pts.map(([l, v]) => `<circle class="tl-pt" cx="${X((l.start + l.end) / 2)}" cy="${Y(v)}" r="2.5"><title>Lap ${l.n}: ${v.toFixed(1)} ${unit}</title></circle>`).join('')}
-      <text class="tl-ax" x="${PAD - 6}" y="10">${hi.toFixed(0)}</text><text class="tl-ax" x="${PAD - 6}" y="36">${lo.toFixed(0)}</text>`, provKey]);
+      <text class="tl-ax" x="${AX}" y="10">${hi.toFixed(0)}</text><text class="tl-ax" x="${AX}" y="36">${lo.toFixed(0)}</text>`, provKey]);
   };
   series('Track °C', t.laps.map((l) => l.roadC), '°C', 'conditions');
   if (t.car) {

@@ -59,6 +59,7 @@ import { createRateProbe, ENOUGH_S as RATE_ENOUGH_S } from './rateprobe.js';
 import * as dataquality from './dataquality.js';
 import * as cornernames from './cornernames.js';
 import * as timeline from './timeline.js';
+import * as workbench from './workbench.js';
 import { pipeline } from 'node:stream/promises';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -420,7 +421,7 @@ const OWN_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 // GETs that hand out private data (backups with the key, laps, exports, diagnostics, setups): refused when another
 // site asks, like writes (a page on another local port is "same-site" but not Paddock). Navigations typed or opened
 // from outside the browser have no Sec-Fetch-Site or "none" and stay allowed.
-const PRIVATE_GET = /^\/api\/(backup\/file|report\/export|laps\/\d+\/export|export\/|diagnostics|setups\/export|health|notes|onboarding|overview|dashboard|analysis|practice|experiments|hudlayouts|assist|board\/admin)/; // overview + dashboard carry tags and note lines (PL5); analysis carries bookmark counts and lap ids (PL6 review); practice: drills and lap ids (PL7); experiments: setup names, journal and lap ids (PL8); hudlayouts, assist: Paddock's pages only (PL9 review); board/admin: moderation evidence with reporters' SteamIDs (PL10)
+const PRIVATE_GET = /^\/api\/(backup\/file|report\/export|laps\/\d+\/export|export\/|diagnostics|setups\/export|health|notes|onboarding|overview|dashboard|analysis|practice|workbench|timeline|dataquality|experiments|hudlayouts|assist|board\/admin)/; // overview + dashboard carry tags and note lines (PL5); analysis carries bookmark counts and lap ids (PL6 review); practice: drills and lap ids (PL7); experiments: setup names, journal and lap ids (PL8); hudlayouts, assist: Paddock's pages only (PL9 review); board/admin: moderation evidence with reporters' SteamIDs (PL10)
 function foreignRequest(req, p = '') {
   const host = String(req.headers.host || '').toLowerCase();
   const name = host.replace(/:\d+$/, '');
@@ -818,6 +819,15 @@ async function route(req, res) {
       probe: source.lastRaw?.frame?.probe ?? null, carData: source.lastRaw?.frame?.carData ?? null, inSession: inSession(), confirmed: channels.trusted('setupProbe'), channels: channels.list({ car: liveCar() }), checkContext: channels.context(), aids: aidsTracker.live() });
   }
   // car & setup report of a session (tyres, brakes, suspension, balance): Car & setup tab
+  // TL3 analysis workbench: laps on one axis, every channel with its provenance; the driver's sheets and math channels
+  if (p === '/api/workbench' && m === 'GET') {
+    try { return send(res, 200, { ...workbench.lapData((url.searchParams.get('laps') || '').split(',')), library: workbench.library() }); }
+    catch (e) { return send(res, e.code === 400 || e.code === 404 ? e.code : 500, { error: e.message }); }
+  }
+  if (p === '/api/workbench/library' && m === 'GET') return send(res, 200, workbench.library());
+  if (p === '/api/workbench/library' && m === 'POST') {
+    try { workbench.save(await readJson(req, 256 * 1024)); return send(res, 200, workbench.library()); } catch (e) { return send(res, 400, { error: e.message }); }
+  }
   // TL2 session timeline (session page → Timeline)
   if (p === '/api/timeline' && m === 'GET') {
     try { return send(res, 200, timeline.build(Number(url.searchParams.get('session')))); } catch (e) { return send(res, e.code === 404 ? 404 : 500, { error: e.message }); }

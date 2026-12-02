@@ -213,7 +213,7 @@ test('application management routes: export, diagnostics without private data, u
   assert.match(c.error, /mock/, 'no network call from a mock run');
   const bk = await json('/api/backup');
   assert.deepEqual(bk.backups, []);
-  assert.deepEqual(bk.parts.map((p) => p.id), ['laps', 'settings', 'race', 'setupNotes']);
+  assert.deepEqual(bk.parts.map((p) => p.id), ['laps', 'settings', 'race', 'setupNotes', 'workbench']);
   // Cars tab
   const cs = await json('/api/cars/stats');
   assert.ok(Array.isArray(cs.cars) && Array.isArray(cs.unknown));

@@ -21,6 +21,7 @@ import { viewWelcome } from './welcome.js';
 import { viewCompare } from './compare.js';
 import { viewGame, STATUS_TEXT } from './game.js';
 import { viewCheckDrive } from './checkdrive.js';
+import { viewWorkbench } from './workbench.js';
 import { viewSettings } from './settingspage.js';
 import { viewReport } from './reports.js';
 import { forgetCompare } from './telemetry.js';
@@ -157,7 +158,7 @@ async function render() {
   const [path, query] = (location.hash.slice(1) || '/home').split('?'); // Paddock opens on Home; #/ is Sessions
   const params = new URLSearchParams(query || '');
   const prevRoute = currentRoute;
-  currentRoute = { '/home': 'home', '/compare': 'compare', '/settings': 'settings', '/consistency': 'consistency', '/setuphistory': 'setuphistory', '/experiments': 'experiments', '/experiment': 'experiment', '/coach': 'coach', '/development': 'development', '/progress': 'progress', '/analysis': 'analysis', '/game': 'game', '/mods': 'mods', '/race': 'race', '/setups': 'setups', '/tracks': 'tracks', '/track': 'track', '/cars': 'cars', '/car': 'car', '/report': 'report', '/leaderboard': 'leaderboard', '/welcome': 'welcome', '/checkdrive': 'checkdrive' }[path] || 'laps';
+  currentRoute = { '/home': 'home', '/compare': 'compare', '/settings': 'settings', '/consistency': 'consistency', '/setuphistory': 'setuphistory', '/experiments': 'experiments', '/experiment': 'experiment', '/coach': 'coach', '/development': 'development', '/progress': 'progress', '/analysis': 'analysis', '/game': 'game', '/mods': 'mods', '/race': 'race', '/setups': 'setups', '/tracks': 'tracks', '/track': 'track', '/cars': 'cars', '/car': 'car', '/report': 'report', '/leaderboard': 'leaderboard', '/welcome': 'welcome', '/checkdrive': 'checkdrive', '/workbench': 'workbench' }[path] || 'laps';
   const navKey = currentRoute === 'track' ? 'tracks' : currentRoute === 'car' ? 'cars' : currentRoute === 'experiments' || currentRoute === 'experiment' ? 'setups' : ['home', 'settings', 'game', 'mods', 'race', 'setups', 'tracks', 'cars', 'development', 'leaderboard', 'welcome'].includes(currentRoute) ? currentRoute : 'laps';
   if (navKey === 'laps') document.querySelector('nav a[data-nav=laps] .nav-dot')?.remove();
   if (navKey === 'development') document.querySelector('nav a[data-nav=development] .nav-dot')?.remove();
@@ -167,6 +168,7 @@ async function render() {
     else if (currentRoute === 'welcome') await viewWelcome(view, params, mine);
     else if (currentRoute === 'game') await viewGame(view, mine);
     else if (currentRoute === 'checkdrive') await viewCheckDrive(view, mine);
+    else if (currentRoute === 'workbench') await viewWorkbench(view, params, mine);
     else if (currentRoute === 'mods') await viewMods(view, mine);
     else if (currentRoute === 'leaderboard') await viewLeaderboard(view, mine, params);
     else if (currentRoute === 'race') await viewRace(view, mine, params);
