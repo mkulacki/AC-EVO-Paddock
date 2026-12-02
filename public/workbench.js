@@ -217,6 +217,16 @@ export async function viewWorkbench(view, params, cleanup) {
       ctx.strokeStyle = css('--grid'); ctx.fillStyle = css('--text-muted'); ctx.font = '11px system-ui'; ctx.lineWidth = 1;
       for (let k = 0; k <= 4; k++) { const vx = x0 + ((x1 - x0) * k) / 4, vy = y0 + ((y1 - y0) * k) / 4; ctx.beginPath(); ctx.moveTo(PX(vx), 8); ctx.lineTo(PX(vx), H - B); ctx.moveTo(L, PY(vy)); ctx.lineTo(Wd - 8, PY(vy)); ctx.stroke(); ctx.textAlign = 'center'; ctx.fillText(fmtV(xId)(vx), PX(vx), H - 8); ctx.textAlign = 'right'; ctx.fillText(fmtV(yId)(vy), L - 4, PY(vy) + 4); }
       if (gg) { ctx.strokeStyle = css('--axis'); ctx.setLineDash([3, 4]); for (const r of [1, 2, 3]) { if (r > x1) break; ctx.beginPath(); ctx.ellipse(PX(0), PY(0), PX(r) - PX(0), PY(0) - PY(r), 0, 0, Math.PI * 2); ctx.stroke(); } ctx.setLineDash([]); }
+      // TL5: the car's grip envelope (all speeds' outer edge), mirrored left and right
+      if (gg && data.envelope?.bands?.length) {
+        const outer = [-90, -60, -30, 0, 30, 60, 90].map((deg, j) => [deg, Math.max(0, ...data.envelope.bands.map((b) => b.dirs[j]?.g ?? 0))]).filter(([, g2]) => g2 > 0);
+        if (outer.length >= 3) {
+          ctx.strokeStyle = css('--accent'); ctx.lineWidth = 2; ctx.beginPath();
+          const pts = [...outer.map(([deg, g2]) => [g2 * Math.cos((deg * Math.PI) / 180), g2 * Math.sin((deg * Math.PI) / 180)]), ...[...outer].reverse().map(([deg, g2]) => [-g2 * Math.cos((deg * Math.PI) / 180), g2 * Math.sin((deg * Math.PI) / 180)])];
+          pts.forEach(([x, y], k) => (k ? ctx.lineTo(PX(x), PY(y)) : ctx.moveTo(PX(x), PY(y)))); ctx.closePath(); ctx.stroke(); ctx.lineWidth = 1;
+          ctx.fillStyle = css('--accent-text'); ctx.fillText('car grip envelope (all speeds)', L + 4, 18);
+        }
+      }
       pts.forEach((list, li) => { ctx.fillStyle = color(li); ctx.globalAlpha = 0.45; for (const [x, y] of list) ctx.fillRect(PX(x) - 1, PY(y) - 1, 2.2, 2.2); });
       ctx.globalAlpha = 1;
       // the cursor's point of every lap

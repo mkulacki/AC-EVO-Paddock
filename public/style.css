@@ -1690,3 +1690,18 @@ button.mini:hover:not(:disabled) { background: var(--card-bg); border-color: var
 .seg button:last-child { border-radius: 0 var(--radius-ctl) var(--radius-ctl) 0; }
 .seg button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text-primary); }
 @media (max-width: 980px) { .wb-grid { grid-template-columns: 1fr; } .wb-side { position: static; } }
+
+/* TL5 what the car can do */
+.cap h3 { margin: 16px 0 6px; font-size: 14px; }
+.cap-grid { display: grid; grid-template-columns: 200px 1fr; gap: 16px; align-items: start; }
+.cap-ring { fill: none; stroke: var(--grid); }
+.cap-ax { font-size: 9px; fill: var(--text-muted); }
+.cap-legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--text-secondary); margin-top: 4px; white-space: nowrap; }
+.cap-legend i { display: inline-block; width: 10px; height: 3px; margin-right: 4px; vertical-align: middle; }
+.cap-table { font-size: 12.5px; }
+.cap-table td { white-space: nowrap; }
+.cap-bar { display: inline-block; width: 48px; height: 6px; border-radius: 3px; background: var(--surface-3); vertical-align: middle; overflow: hidden; }
+.cap-bar span { display: block; height: 100%; background: var(--accent); }
+.cap-lead { margin: 0 0 8px; }
+.cap-room { color: var(--accent-text); font-weight: 700; }
+@media (max-width: 900px) { .cap-grid { grid-template-columns: 1fr; } }
