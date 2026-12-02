@@ -5,6 +5,7 @@
 // - My best laps (?tab=mine): your best lap per track, car and game version, with its place and gap to P1.
 // - Settings (?tab=settings): Steam sign-in, what is shared and when, the in-game HUD target and the server address.
 import { $, esc, api, post, fmt, fmtGap, prettyName, info } from './util.js';
+import { mountChallenge } from './challenge.js';
 
 // a board: a car on a track/layout, or a car class there ("cls" set)
 const comboKey = (c) => (c.cls ? `class:${c.track}|${c.layout ?? ''}|${c.cls}` : `${c.track}|${c.layout ?? ''}|${c.car}`);
@@ -112,7 +113,7 @@ export async function viewLeaderboard(view, cleanup, params) {
     driver: params.get('driver') || null, reports: null, evidence: null, msg: '', sort: { k: 'date', dir: -1 } };
 
   const body = {
-    boards: '<div id="lbNotices"></div><div class="card" id="lbBoard"></div><div id="lbProfile"></div><div id="lbAdmin"></div>',
+    boards: '<div id="lbNotices"></div><div class="card ch-card" id="lbChallenge" hidden></div><div class="card" id="lbBoard"></div><div id="lbProfile"></div><div id="lbAdmin"></div>',
     mine: '<div id="lbNotices"></div><div class="card" id="lbRating" hidden></div><div class="card" id="lbMine"></div><div id="lbProfile"></div>',
     settings: '<div class="card" id="lbShare"></div><div id="lbProfile"></div>',
   }[tab];
@@ -146,6 +147,7 @@ export async function viewLeaderboard(view, cleanup, params) {
       <div class="row" style="flex-wrap:wrap;gap:6px 18px"><label class="row" style="gap:8px"><input type="checkbox" id="lbOn" ${s.share ? 'checked' : ''}> <b>Share my best laps on the leaderboard</b></label>
         <label class="row" style="gap:8px"><input type="checkbox" id="lbAuto" ${s.auto ? 'checked' : ''} ${s.share ? '' : 'disabled'}> Send automatically after each lap</label>
         <label class="row" style="gap:8px"><input type="checkbox" id="lbTel" ${s.tel ? 'checked' : ''} ${s.share ? '' : 'disabled'}> With light telemetry</label>
+        <label class="row" style="gap:8px" title="The setup each shared lap was recognised as goes with it, so others can load it in their Setups library. The game's own setups show as Stock. Off unless you switch it on."><input type="checkbox" id="lbSetup" ${s.setup ? 'checked' : ''} ${s.share ? '' : 'disabled'}> With my setup</label>
         <span class="spacer"></span><button id="lbSync" ${s.share && s.signedIn ? '' : 'disabled'}>${s.syncing ? 'Sending…' : 'Send now'}</button></div>
       <p class="muted" style="margin:8px 0 12px;font-size:13px">Sent: your Steam name, the track, layout and car, the lap and sector times, air and track temperature, the weather when the session was started from the Race tab, and the game and Paddock versions; with light telemetry also speed, pedals, steering, gear, revs and the line every 2 m (about 10 KB), so others can compare with your lap. Only your fastest valid lap per track, car and game version.</p>
       <div class="row" style="gap:8px;font-size:13px;flex-wrap:wrap"><label class="muted" for="lbTarget">In-game HUD target</label>
@@ -173,6 +175,7 @@ export async function viewLeaderboard(view, cleanup, params) {
     $('#lbOn').addEventListener('change', async (e) => { await set({ share: e.target.checked }); setTimeout(refreshStatus, 2500); });
     $('#lbAuto').addEventListener('change', (e) => set({ auto: e.target.checked }));
     $('#lbTel').addEventListener('change', (e) => set({ tel: e.target.checked }));
+    $('#lbSetup').addEventListener('change', (e) => set({ setup: e.target.checked }));
     $('#lbTarget').addEventListener('change', (e) => set({ target: e.target.value }));
     $('#lbRef').addEventListener('change', (e) => set({ ref: e.target.value }));
     $('#lbUrlSave').addEventListener('click', async () => { rankCache.clear(); await set({ url: $('#lbUrl').value }); });
@@ -380,6 +383,7 @@ export async function viewLeaderboard(view, cleanup, params) {
     const me = rows.some((r) => r.me);
     const actions = (r) => [
       r.tel ? `<button class="small" data-compare="${r.lapId}" title="Download this lap and compare it with your best">Compare</button>` : '',
+      r.setup ? `<button class="small ghost" data-setup="${r.lapId}" title="Put the setup this lap was driven on into your Setups library (load it in the game's setup screen yourself)">Setup</button>` : '',
       s.signedIn && !r.me ? `<button class="small ghost" data-report="${r.lapId}" title="This lap looks impossible">Report</button>` : '',
       s.signedIn && r.me ? `<button class="small ghost" data-remove="${r.lapId}" title="Remove this lap of yours from the leaderboard">Remove</button>` : '',
       s.admin ? `<button class="small ghost" data-hide="${r.lapId}" title="Moderator: hide this lap from every board (written to the moderation trail)">Hide</button>` : '',
@@ -421,6 +425,16 @@ export async function viewLeaderboard(view, cleanup, params) {
         // without a lap of your own there, the board's lap is shown on its own
         location.hash = `#/compare?laps=${r.mine || r.online}&ref=${r.online}`;
       } catch (err) { say(`Could not download it: ${err.message}`); cmp.disabled = false; }
+      return;
+    }
+    const su = e.target.closest('[data-setup]'); // TL8: a board lap's shared setup into the Setups library
+    if (su) {
+      su.disabled = true; say('Getting the setup…');
+      try {
+        const r = await post('/api/board/setup', { lapId: Number(su.dataset.setup) });
+        if (r.stock) say(`This lap was driven on the game's own setup${r.name ? ` (${r.name})` : ''}: pick it in the game's setup screen.`);
+        else { say(`Saved as "${r.name}" for ${r.track}. Load it in the game's setup screen.`); setTimeout(() => { location.hash = `#/setups?id=${encodeURIComponent(r.id)}`; }, 1200); }
+      } catch (err) { say(`Could not get the setup: ${err.message}`); su.disabled = false; }
       return;
     }
     const rep = e.target.closest('[data-report]');
@@ -593,7 +607,7 @@ export async function viewLeaderboard(view, cleanup, params) {
   // the profile is read on opening the page: it also brings "you were beaten" up to date
   await refreshStatus();
   api('/api/board/profile').then((r) => { if (r?.status) { state.status = r.status; drawStatus(); } }).catch(() => {});
-  if (tab === 'boards') { await loadCombos(); loadAdmin(); }
+  if (tab === 'boards') { mountChallenge($('#lbChallenge')); await loadCombos(); loadAdmin(); }
   if (tab === 'mine') loadRanks();
   if (state.driver) loadProfile(state.driver);
   const t = setInterval(() => { if (!state.status?.syncing) refreshStatus().then(() => { if (tab === 'mine') loadRanks(); }).catch(() => {}); }, 15000);

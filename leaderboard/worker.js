@@ -19,6 +19,10 @@
 //   POST /v1/admin/hide {lapId, hidden[, reason]}  (older Paddock versions: hide / show)
 //   POST /v1/admin/suspend {driver, suspended, reason[, hideLaps]}
 //   GET  /v1/health
+// TL8 (migration 0005):
+//   GET  /v1/challenge[?week=2026-W49]   the week's challenge (picked by the rotation when none is set) and its board
+//   GET  /v1/setup?lap=<id>      the setup shared with a lap (gzip + base64 .carsetup, or stock)
+//   POST /v1/admin/challenge {week, track, layout, car, reason}   a moderator sets a week's challenge (in the trail)
 //
 // Trust model (docs/platform/LEADERBOARD_TRUST.md): a Steam sign-in proves who sent a lap, not that the lap is
 // real. The checks here catch malformed and implausible laps; they cannot prove a lap was driven as sent. Each lap
@@ -35,7 +39,7 @@ import { telHeader, decodeTel, telBytes, fromBase64 } from '../src/telcodec.js';
 
 const MAX_PER_HOUR = 60; // submitted laps per driver per hour
 const MAX_REPORTS_PER_DAY = 30;
-const LIMIT = { str: 100, name: 32, id: 64, sectors: 12, telB64: 131072, telRaw: 524288, body: 262144, smallBody: 4096, reason: 200 };
+const LIMIT = { str: 100, name: 32, id: 64, sectors: 12, telB64: 131072, telRaw: 524288, body: 262144, smallBody: 4096, reason: 200, setupB64: 65536, setupRaw: 65536 };
 export const CLASSES = ['GT2', 'GT3', 'GT4'];
 
 // Rate limits kept in D1 (rate_limits), per hour: [bucket prefix, most requests]. Laps and reports keep their own
@@ -108,10 +112,19 @@ export function checkLap(b, now = Date.now()) {
   const carClass = b.carClass == null ? null : canonicalClass(b.carClass);
   if (b.carClass != null && !carClass) return { error: 'unknown car class' };
   if (b.tel != null && (typeof b.tel !== 'string' || b.tel.length > LIMIT.telB64)) return { error: 'telemetry too large' };
+  // TL8: a setup shared with the lap (voluntary): {name, stock, data: gzip+base64 of the .carsetup} or {stock: true}
+  let setup = null;
+  if (b.setup != null) {
+    const s = b.setup;
+    if (typeof s !== 'object' || Array.isArray(s)) return { error: 'bad setup' };
+    if (s.data != null && (typeof s.data !== 'string' || s.data.length > LIMIT.setupB64 || !/^[A-Za-z0-9+/=]+$/.test(s.data))) return { error: 'setup too large' };
+    if (!s.data && !s.stock) return { error: 'bad setup' };
+    setup = { name: optStr(s.name, 80), stock: s.stock ? 1 : 0, data: s.data ?? null };
+  }
   return {
     lap: { ref, track, layout, car, lapMs, sectors: JSON.stringify(s), airC, roadC, carClass,
       weather: optStr(b.weather, 40), grip: optStr(b.grip, 40), game: optStr(b.game, 40), app: optStr(b.app, 40), drivenAt },
-    tel: b.tel ?? null,
+    tel: b.tel ?? null, setup,
   };
 }
 
@@ -257,6 +270,12 @@ async function submit(req, env, now) {
     // telemetry that passed raises a format-checked lap to "telemetry consistent" (a legacy or reviewed label stays)
     await db.prepare("UPDATE laps SET has_tel = 1, tier = CASE WHEN tier = 'basic' THEN 'telemetry' ELSE tier END WHERE id = ?").bind(row.id).run();
   }
+  // TL8: the setup goes with the lap (checked: it must unpack to a sane size); a lap sent again keeps its first one
+  if (c.setup && row) {
+    let ok = true, bytes = null;
+    if (c.setup.data) { try { const raw = await gunzip(fromBase64(c.setup.data), LIMIT.setupRaw); bytes = raw.length; ok = bytes > 0; } catch { ok = false; } }
+    if (ok) await db.prepare('INSERT OR IGNORE INTO lap_setups (lap_id, name, stock, data, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)').bind(row.id, c.setup.name, c.setup.stock, c.setup.data, bytes, now).run();
+  }
   if (stored && row) {
     const flags = await anomalies(db, l, { telError, now });
     if (flags.length) {
@@ -280,13 +299,13 @@ async function bestPerDriver(db, f, limit) {
     if (hi != null) { where.push(`${col} <= ?`); args.push(hi); }
   }
   // the name shown is the driver's Steam name at their latest sign-in
-  const { results } = await db.prepare(`SELECT l.*, p.name AS steam_name FROM (
+  const { results } = await db.prepare(`SELECT l.*, p.name AS steam_name, EXISTS (SELECT 1 FROM lap_setups s WHERE s.lap_id = l.id) AS has_setup FROM (
       SELECT *, ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY lap_ms, received_at) AS rn FROM laps WHERE ${where.join(' AND ')}
     ) l LEFT JOIN players p ON p.steam_id = l.player_id WHERE l.rn = 1 ORDER BY l.lap_ms, l.received_at LIMIT ?`).bind(...args, limit).all();
   return results.map((r) => ({
     lapId: r.id, driver: r.player_id, name: r.steam_name ?? r.player_name, car: r.car, carClass: r.car_class ?? null,
     lapMs: r.lap_ms, sectors: JSON.parse(r.sectors), airC: r.air_c, roadC: r.road_c,
-    weather: r.weather, grip: r.grip, game: r.game, app: r.app, drivenAt: r.driven_at, tel: !!r.has_tel, tier: r.tier ?? 'legacy',
+    weather: r.weather, grip: r.grip, game: r.game, app: r.app, drivenAt: r.driven_at, tel: !!r.has_tel, tier: r.tier ?? 'legacy', setup: !!r.has_setup,
   }));
 }
 
@@ -362,6 +381,67 @@ async function telemetry(url, env) {
   // a lap never changes: browsers and Paddock may keep it a day
   return json({ ok: true, lapId: id, lapMs: r.lap_ms, track: r.track, layout: r.layout, car: r.car, driver: r.player_id, name: r.name, tel: r.data }, 200,
     { 'cache-control': 'public, max-age=86400' });
+}
+
+// ---------------------------------------------------------------- TL8: shared setups and weekly challenges
+async function lapSetup(url, env) {
+  const id = Number(url.searchParams.get('lap'));
+  if (!Number.isInteger(id) || id <= 0) return bad('bad lap id');
+  const r = await env.DB.prepare(`SELECT s.name, s.stock, s.data, l.track, l.layout, l.car, l.lap_ms, p.name AS driver FROM lap_setups s JOIN laps l ON l.id = s.lap_id
+    LEFT JOIN players p ON p.steam_id = l.player_id WHERE s.lap_id = ? AND l.hidden = 0`).bind(id).first();
+  if (!r) return bad('no setup shared with this lap', 404);
+  return json({ ok: true, lapId: id, name: r.name, stock: !!r.stock, data: r.data, track: r.track, layout: r.layout, car: r.car, lapMs: r.lap_ms, driver: r.driver });
+}
+/** ISO week of a time: {week: '2026-W49', start, end} (Monday 00:00 UTC to the next Monday). */
+export function isoWeek(t) {
+  const d = new Date(t), day = (d.getUTCDay() + 6) % 7; // Monday = 0
+  const start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day);
+  const th = new Date(start + 3 * 86_400_000); // the week's Thursday decides its year
+  const y = th.getUTCFullYear(), jan4 = Date.UTC(y, 0, 4), w1 = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * 86_400_000;
+  const n = Math.round((start - w1) / (7 * 86_400_000)) + 1;
+  return { week: `${y}-W${String(n).padStart(2, '0')}`, start, end: start + 7 * 86_400_000, n };
+}
+export const ROTATION = 8; // the rotation picks among the most driven boards of the last 30 days
+async function challenge(url, env, now) {
+  const db = env.DB, asked = url.searchParams.get('week');
+  const w = isoWeek(now);
+  if (asked && asked !== w.week && !/^\d{4}-W\d{2}$/.test(asked)) return bad('bad week');
+  let c = await db.prepare('SELECT * FROM challenges WHERE week = ?').bind(asked || w.week).first();
+  if (!c && (!asked || asked === w.week)) {
+    // the rotation (decision TD6): the most driven boards of the last 30 days by drivers, the week number picks one
+    const { results } = await db.prepare(`SELECT MIN(track) AS track, MIN(layout) AS layout, MIN(car) AS car, COUNT(DISTINCT player_id) AS drivers FROM laps
+      WHERE hidden = 0 AND received_at > ? GROUP BY track_key, layout_key, car_key ORDER BY drivers DESC, MIN(track), MIN(car) LIMIT ?`).bind(now - 30 * 86_400_000, ROTATION).all();
+    if (!results.length) return json({ ok: true, challenge: null });
+    const pick = results[w.n % results.length];
+    await db.prepare("INSERT OR IGNORE INTO challenges (week, track, layout, car, starts_at, ends_at, source, created_at) VALUES (?, ?, ?, ?, ?, ?, 'auto', ?)")
+      .bind(w.week, pick.track, pick.layout, pick.car, w.start, w.end, now).run();
+    c = await db.prepare('SELECT * FROM challenges WHERE week = ?').bind(w.week).first();
+  }
+  if (!c) return json({ ok: true, challenge: null });
+  // the week's board: each driver's best lap received during the week
+  const { results: rows } = await db.prepare(`SELECT l.id, l.player_id, l.lap_ms, l.has_tel, l.tier, p.name, EXISTS (SELECT 1 FROM lap_setups s WHERE s.lap_id = l.id) AS has_setup FROM (
+      SELECT *, ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY lap_ms, received_at) AS rn FROM laps
+      WHERE hidden = 0 AND track_key = ${KEY} AND layout_key = ${KEY} AND car_key = ${KEY} AND received_at >= ? AND received_at < ?
+    ) l LEFT JOIN players p ON p.steam_id = l.player_id WHERE l.rn = 1 ORDER BY l.lap_ms, l.received_at LIMIT 100`)
+    .bind(c.track, c.layout, c.car, c.starts_at, c.ends_at).all();
+  const me = url.searchParams.get('me');
+  return json({ ok: true, challenge: { week: c.week, track: c.track, layout: c.layout, car: c.car, startsAt: c.starts_at, endsAt: c.ends_at, source: c.source, current: c.week === w.week },
+    rows: rows.map((r) => ({ lapId: r.id, driver: r.player_id, name: r.name, lapMs: r.lap_ms, tel: !!r.has_tel, setup: !!r.has_setup, tier: r.tier ?? 'basic', me: me != null && me === r.player_id })) });
+}
+async function adminChallenge(req, env, now) {
+  const who = await authed(req, env, now);
+  if (!who || !isAdmin(env, who.steamId)) return bad('moderators only', 403);
+  const { body, error } = await readJson(req, LIMIT.smallBody);
+  if (error) return error;
+  const track = optStr(body.track, LIMIT.str), layout = optStr(body.layout, LIMIT.str) ?? '', car = optStr(body.car, LIMIT.str);
+  const week = typeof body.week === 'string' && /^\d{4}-W\d{2}$/.test(body.week) ? body.week : isoWeek(now).week;
+  if (!track || !car) return bad('track and car are needed');
+  const [y, n] = week.split('-W').map(Number);
+  const jan4 = Date.UTC(y, 0, 4), start = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * 86_400_000 + (n - 1) * 7 * 86_400_000;
+  await env.DB.prepare(`INSERT INTO challenges (week, track, layout, car, starts_at, ends_at, source, created_at) VALUES (?, ?, ?, ?, ?, ?, 'admin', ?)
+    ON CONFLICT (week) DO UPDATE SET track = excluded.track, layout = excluded.layout, car = excluded.car, source = 'admin'`).bind(week, track, layout, car, start, start + 7 * 86_400_000, now).run();
+  await log(env, now, { actor: who.steamId, action: 'challenge', subject: week, reason: optStr(body.reason, LIMIT.reason), detail: { track, layout, car } });
+  return json({ ok: true, week });
 }
 
 // ---------------------------------------------------------------- reports and hiding
@@ -526,6 +606,7 @@ async function deleteOwnLap(req, env, now) {
   const l = await env.DB.prepare('SELECT id, player_id, track, layout, car, lap_ms, hidden FROM laps WHERE id = ?').bind(lapId).first();
   if (!l || l.player_id !== who.steamId) return bad('no such lap of yours', 404);
   await env.DB.prepare('DELETE FROM telemetry WHERE lap_id = ?').bind(lapId).run();
+  await env.DB.prepare('DELETE FROM lap_setups WHERE lap_id = ?').bind(lapId).run();
   await env.DB.prepare('DELETE FROM reports WHERE lap_id = ?').bind(lapId).run();
   await env.DB.prepare('DELETE FROM laps WHERE id = ?').bind(lapId).run();
   // the trail keeps that the lap existed and went (a hidden lap deleted by its driver stays explainable)
@@ -543,6 +624,7 @@ async function deleteAccount(req, env, now) {
   const id = who.steamId, db = env.DB;
   const n = await db.prepare('SELECT COUNT(*) AS n FROM laps WHERE player_id = ?').bind(id).first();
   await db.prepare('DELETE FROM telemetry WHERE lap_id IN (SELECT id FROM laps WHERE player_id = ?)').bind(id).run();
+  await db.prepare('DELETE FROM lap_setups WHERE lap_id IN (SELECT id FROM laps WHERE player_id = ?)').bind(id).run();
   await db.prepare('DELETE FROM reports WHERE lap_id IN (SELECT id FROM laps WHERE player_id = ?) OR reporter = ?').bind(id, id).run();
   await db.prepare('DELETE FROM laps WHERE player_id = ?').bind(id).run();
   await db.prepare('DELETE FROM tokens WHERE steam_id = ?').bind(id).run();
@@ -688,6 +770,7 @@ export default {
         if (p === '/v1/admin/hide') return await adminHide(req, env, now);
         if (p === '/v1/admin/moderate') return await adminModerate(req, env, now);
         if (p === '/v1/admin/suspend') return await adminSuspend(req, env, now);
+        if (p === '/v1/admin/challenge') return await adminChallenge(req, env, now);
         if (p === '/v1/auth/token') return await authToken(req, env, now);
         if (p === '/v1/logout') return await logout(req, env);
         return bad('not found', 404);
@@ -701,6 +784,8 @@ export default {
       if (p === '/v1/versions') return await versions(url, env);
       if (p === '/v1/driver') return await driver(url, env);
       if (p === '/v1/telemetry') return await telemetry(url, env);
+      if (p === '/v1/setup') return await lapSetup(url, env);
+      if (p === '/v1/challenge') return await challenge(url, env, now);
       if (p === '/v1/admin/reports') return await adminReports(req, env, now);
       if (p === '/v1/admin/lap') return await adminLap(url, env, req, now);
       if (p === '/v1/admin/log') return await adminLog(url, env, req, now);

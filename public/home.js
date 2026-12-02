@@ -2,6 +2,7 @@
 // (src/service.js dashboard): what needs attention, totals, recent sessions, open practice targets, the best lap per
 // driving day for your most driven cars and tracks, and your records. Every number links to where it comes from.
 import { esc, api, post, fmt, fmtGap, prettyName, emptyHtml, info, getMirror } from './util.js';
+import { mountChallenge } from './challenge.js';
 import { thumbUrl } from './garage.js';
 
 const when = (t) => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -108,7 +109,9 @@ export async function viewHome(view, cleanup) {
 
   view.innerHTML = `<div class="race-head"><div><h1>Home</h1></div><span class="spacer"></span><a href="#/race"><button>Set up a session</button></a></div>
     ${hero}<div class="home-next-row${warnings && next ? '' : ' one'}">${next}${warnings}</div>${tiles}
+    <div class="card ch-card" id="homeChallenge" hidden></div>
     <div class="grid-2"><div>${sessions}${boardCard(board)}</div><div>${goals}${targets}</div></div>${trends}${records}`;
+  mountChallenge(view.querySelector('#homeChallenge'), { compact: true }); // TL8: the week's challenge (hidden when the board has none)
   bindSparks(view, d.trends, cleanup);
   // the car render is optional: no render (a mod car, or the game's files can't be read) leaves the track alone
   view.querySelector('.hero-car-img')?.addEventListener('error', (e) => e.target.remove());

@@ -1716,3 +1716,8 @@ button.mini:hover:not(:disabled) { background: var(--card-bg); border-color: var
 .fb-range { display: inline-block; position: relative; width: 90px; height: 8px; background: var(--surface-3); border-radius: 4px; vertical-align: middle; margin-right: 6px; }
 .fb-range i { position: absolute; top: -2px; width: 3px; height: 12px; background: var(--accent); border-radius: 2px; }
 .fb-says { white-space: normal !important; min-width: 220px; }
+
+/* TL8 weekly challenge */
+.ch-head { gap: 10px; align-items: center; }
+.ch-tag { display: inline-block; font: 700 11px/1 var(--font-body, inherit); text-transform: uppercase; letter-spacing: .06em; padding: 4px 7px; border-radius: 5px; background: var(--accent); color: var(--on-accent); margin-right: 4px; }
+.ch-table { margin-top: 8px; font-size: 13px; }

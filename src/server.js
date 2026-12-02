@@ -1156,6 +1156,7 @@ async function route(req, res) {
     if (typeof b.share === 'boolean') patch.boardShare = b.share;
     if (typeof b.auto === 'boolean') patch.boardAuto = b.auto;
     if (typeof b.tel === 'boolean') patch.boardTel = b.tel;
+    if (typeof b.setup === 'boolean') patch.boardSetup = b.setup; // TL8
     if (['next', 'p1', 'off'].includes(b.target)) patch.boardTarget = b.target;
     if (['next', 'p1', 'off'].includes(b.ref)) { patch.boardRef = b.ref; hud.refsKey = null; } // TL7: a board lap as the HUD reference
     if (typeof b.url === 'string') patch.boardUrl = b.url.trim();
@@ -1181,6 +1182,12 @@ async function route(req, res) {
   }
   if (p === '/api/board/profile') { const r = await board.checkRanks().catch(() => null); return send(res, 200, { profile: r, status: board.status() }); }
   if (p === '/api/board/driver') { const r = await board.driver(url.searchParams.get('id') || ''); return send(res, r.body?.ok ? 200 : 502, r.body ?? { ok: false }); }
+  // TL8: the weekly challenge, and a board lap's shared setup into the Setups library
+  if (p === '/api/board/challenge') { try { return send(res, 200, await board.challenge({ auto: url.searchParams.get('auto') === '1' })); } catch (e) { return send(res, 502, { error: e.message }); } }
+  if (p === '/api/board/setup' && m === 'POST') {
+    try { const { lapId } = await readJson(req); return send(res, 200, await board.importSetup(Number(lapId))); }
+    catch (e) { if (e.needsTrack) return send(res, 409, { error: e.message, needsTrack: true }); return send(res, 502, { error: e.message }); }
+  }
   if (p === '/api/board/compare' && m === 'POST') {
     // another driver's lap: downloaded once, then opened next to your own best on that track (same car if you have it)
     try {

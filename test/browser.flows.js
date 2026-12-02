@@ -437,9 +437,9 @@ test('compare: a lap of another car waits behind "Compare anyway" (PL4.2)', { sk
 });
 
 test('integration health on the Game page: every part with its state in words, steps open from the keyboard; palette finds it (PL4.3)', { skip }, async () => {
-  await go('#/game', "document.querySelectorAll('#gHealth .health-item').length === 6");
+  await go('#/game', "document.querySelectorAll('#gHealth .health-item').length === 7");
   const rows = await js("[...document.querySelectorAll('#gHealth .health-item')].map((li) => [li.dataset.check, li.querySelector('.hstate').textContent])");
-  assert.deepEqual(rows.map((r) => r[0]), ['game', 'freshness', 'recording', 'hud', 'channels', 'online']);
+  assert.deepEqual(rows.map((r) => r[0]), ['game', 'freshness', 'recording', 'hud', 'channels', 'data', 'online']);
   for (const [, s] of rows) assert.ok(['OK', 'Needs a look', 'Not working', 'Off', 'Not known'].includes(s), s);
   // the telemetry checks row: closed or open, Enter on its summary toggles it and it has a link to Setups
   const was = await js("document.querySelector('#gHealth [data-check=channels] details').open");
@@ -513,7 +513,7 @@ test('setup guide: a new driver opens it from Home (never by itself); every step
     await tabTo('[data-next]');
     await press('Enter');
     await waitFor("document.querySelector('#wzTitle').textContent === 'Check the connections' && document.activeElement === document.querySelector('#wzTitle')", 'step 2, title focused');
-    await waitFor("document.querySelectorAll('#wzHealth .health-item').length === 6", 'the health checks (reused from the Game page)');
+    await waitFor("document.querySelectorAll('#wzHealth .health-item').length === 7", 'the health checks (reused from the Game page)');
     await tabTo('[data-next]');
     await press('Enter');
     await waitFor("document.querySelector('#wzTitle').textContent === 'Privacy and optional services'", 'step 3');

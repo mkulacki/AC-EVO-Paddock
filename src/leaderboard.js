@@ -29,6 +29,7 @@ import { STATUS } from './shm.js';
 import { PARSER_REV } from './channels.js';
 import { encodeTel, decodeTel, toBase64, fromBase64, TEL_STEP, telBytes } from './telcodec.js';
 import * as benchmarks from './benchmarks.js';
+import * as setups from './setups.js';
 import { gunzipLimited, LIMITS } from './lapfile.js';
 
 // the largest light telemetry a lap can have: a 100 km lap on the 2 m grid (a real one is under 1 MB)
@@ -113,7 +114,21 @@ export function lapTel(lap) {
 }
 
 /** What the server is sent for a lap row (with data), or null when it cannot go. */
-export function payload(lap, { tel = true } = {}) {
+/** TL8: the setup a lap was driven on, for the board: {stock: true, name} for the game's own setup, the file gzip +
+ *  base64 for a saved setup, or undefined (not recognised: Standard, or an unconfirmed match is still sent as recognised). */
+export function lapSetup(lap) {
+  let info = null; try { info = lap.setup_info ? JSON.parse(lap.setup_info) : null; } catch { return undefined; }
+  if (!info) return undefined;
+  if (info.stock?.state === 'stock') return { stock: true, name: info.stock.name ?? lap.setup_name ?? null };
+  if (!info.id || !lap.setup_name || lap.setup_name === 'Standard') return undefined;
+  try {
+    const { buf } = setups.exportFile(info.id);
+    if (!buf?.length || buf.length > setups.MAX_SETUP_BYTES) return undefined;
+    return { stock: false, name: lap.setup_name, data: toBase64(zlib.gzipSync(buf, { level: 9 })) };
+  } catch { return undefined; } // the file was deleted or renamed since: the lap goes without it
+}
+
+export function payload(lap, { tel = true, setup = false } = {}) {
   const c = lap.cond ? JSON.parse(lap.cond) : null;
   if (!c || !lap.valid) return null;
   const sectors = lapSectors(lap);
@@ -122,6 +137,7 @@ export function payload(lap, { tel = true } = {}) {
     ref: `${lap.id}-${lap.recorded_at}`, track: lap.track, layout: lap.layout ?? '', car: lap.car, carClass: carClass(lap.car),
     valid: true, lapMs: lap.lap_time_ms, sectors, airC: c.airC ?? null, roadC: c.roadC ?? null, weather: c.weather ?? null,
     grip: c.grip ?? null, game: c.game ?? null, app: c.app ?? null, drivenAt: lap.recorded_at, tel: tel ? lapTel(lap) : null,
+    ...(setup ? { setup: lapSetup(lap) } : {}),
   };
 }
 
@@ -153,7 +169,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
     const url = String(s.boardUrl || DEFAULT_URL).replace(/\/+$/, '');
     // a login belongs to the server it was made on: with another address it is not used (nor sent there)
     const mine = !!s.boardToken && s.boardSteam?.url === url;
-    return { share: !!s.boardShare, auto: s.boardAuto !== false, tel: s.boardTel !== false, target: s.boardTarget || 'next', ref: s.boardRef || 'off',
+    return { share: !!s.boardShare, auto: s.boardAuto !== false, tel: s.boardTel !== false, setup: s.boardSetup === true, target: s.boardTarget || 'next', ref: s.boardRef || 'off',
       url, token: mine ? s.boardToken : '', steam: mine ? s.boardSteam : null };
   };
   const pending = new Map(); // sign-ins started here: state -> started at (only these may finish)
@@ -224,7 +240,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
         if (b && (sentByMe || (!b.ok && !b.retry)) && !force) continue;
         if (b?.removed) continue; // removed from the server by the driver: not sent again by itself, not even by Send all again
         const lap = db.getLap(row.id);
-        const p = lap && payload(lap, { tel: c.tel });
+        const p = lap && payload(lap, { tel: c.tel, setup: cfg().setup });
         if (!p) { db.setLapBoard(row.id, { at: Date.now(), ok: false, error: 'no sector times for this lap', retry: false }); continue; }
         const r = await call('/v1/laps', { method: 'POST', body: JSON.stringify(p) }, { auth: true });
         if (r.status === 401) { signedOut(); failed++; break; } // the login ended: the lap waits for a new sign-in
@@ -435,8 +451,33 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
     return { lapId, label: `P${rank} ${String(r.name || 'Online').toUpperCase().slice(0, 16)}`, name: r.name, lapMs: r.lapMs, rank };
   }
 
+  // ------------------------------------------------------------ TL8: weekly challenge, shared setups
+  // auto: asked by Home, which must not go online for a driver who never switched the leaderboards on; kept 10 minutes
+  let chCache = { at: 0, body: null };
+  async function challenge({ auto = false } = {}) {
+    if (auto && !cfg().share && !cfg().token) return { ok: true, challenge: null, off: true };
+    if (chCache.body && Date.now() - chCache.at < 600e3) return chCache.body;
+    const q = new URLSearchParams(); if (cfg().steam) q.set('me', cfg().steam.steamId);
+    const r = await call(`/v1/challenge?${q}`);
+    if (!r.body?.ok) throw new Error(r.body?.error || `HTTP ${r.status}`);
+    chCache = { at: Date.now(), body: r.body };
+    return r.body;
+  }
+  /** Puts a board lap's shared setup into the Setups library (checked like any imported file); never loads it in game. */
+  async function importSetup(remoteId) {
+    const r = await call(`/v1/setup?lap=${Number(remoteId)}`);
+    if (!r.body?.ok) throw new Error(r.body?.error || `HTTP ${r.status}`);
+    const b = r.body;
+    if (b.stock || !b.data) return { stock: true, name: b.name ?? null };
+    let buf;
+    try { buf = gunzipLimited(fromBase64(b.data), setups.MAX_SETUP_BYTES); } catch { throw new Error('the shared setup cannot be read'); }
+    const clean = (s) => String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60);
+    const name = `${clean(b.name) || 'Shared'} (${clean(b.driver) || 'board'})`;
+    return setups.importFile(buf, { filename: `x - ${clean(b.track)} - ${name}.carsetup` });
+  }
+
   return {
-    onFrame, onLap, sync, call, checkRanks, target, boardWindow, loadTarget, fetchOnline, refLap,
+    onFrame, onLap, sync, call, checkRanks, target, boardWindow, loadTarget, fetchOnline, refLap, challenge, importSetup,
     /** For the integration health panel (PL4.3): what is known already, no request to the server and no database scan. */
     health() {
       const c = cfg();
@@ -450,7 +491,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
       const c = cfg();
       const bests = db.boardBests().map((l) => ({ id: l.id, track: l.track, layout: l.layout, car: l.car, carClass: carClass(l.car), lapMs: l.lap_time_ms, recordedAt: l.recorded_at,
         cond: l.cond ? JSON.parse(l.cond) : null, board: l.board ? JSON.parse(l.board) : null }));
-      return { share: c.share, auto: c.auto, tel: c.tel, target: c.target, ref: c.ref, url: c.url, secure: safeUrl(c.url), defaultUrl: DEFAULT_URL,
+      return { share: c.share, auto: c.auto, tel: c.tel, setup: c.setup, target: c.target, ref: c.ref, url: c.url, secure: safeUrl(c.url), defaultUrl: DEFAULT_URL,
         signedIn: !!c.token, steam: c.token ? c.steam : null, admin: !!(c.token && c.steam?.admin),
         syncing: state.syncing, lastSync: state.lastSync, lastError: state.lastError, bests, notices,
         // TL7: the driver's rating per class (from the last profile read) and its history; shown to the driver only (TD5)
