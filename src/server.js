@@ -55,6 +55,8 @@ import * as lapfile from './lapfile.js';
 import { limitBytes } from './zip.js';
 import * as updates from './updates.js';
 import { perf } from './perf.js';
+import { createRateProbe, ENOUGH_S as RATE_ENOUGH_S } from './rateprobe.js';
+import * as dataquality from './dataquality.js';
 import { pipeline } from 'node:stream/promises';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -339,6 +341,16 @@ setInterval(() => {
 }, 2000).unref?.();
 
 let lastPacket = null, lastPacketChange = Date.now(), stale = false;
+// TL1: how often the game updates its shared memory (src/rateprobe.js); remembered once a minute after 30 s of driving
+const rateProbe = createRateProbe();
+let ratesSavedAt = 0;
+function rememberRates() {
+  const r = rateProbe.summary();
+  if (r.seconds < RATE_ENOUGH_S || Date.now() - ratesSavedAt < 60e3 || mockIdx >= 0) return;
+  ratesSavedAt = Date.now();
+  try { settings.update({ telemetryRates: { ...r, game: channels.currentGame() ?? null, at: Date.now() } }); } catch { /* remembered next minute */ }
+}
+const dataQuality = () => dataquality.build({ liveRates: rateProbe.summary(), savedRates: settings.get().telemetryRates, conds: db.recentConds() });
 perf.start(); // bounded timing of this loop and of the event loop (src/perf.js, Settings → Diagnostics)
 setInterval(() => {
   const t0 = perf.tickStart();
@@ -360,6 +372,8 @@ setInterval(() => {
     setupTracker.onFrame(f);
     board.onFrame(f);
     hud.onFrame(f);
+    rateProbe.onFrame(f);
+    rememberRates();
     marker.onFrame(f);
     spotter.tick(hud.nextBrake());
   } catch (e) { console.error('telemetry error', e); }
@@ -548,8 +562,12 @@ async function route(req, res) {
       telemetry: { ...recorder.state, source: source.name, packetAgeMs: lastPacket == null ? null : Date.now() - lastPacketChange, stale },
       perf: perf.summary(), hud: safe(() => hudInstall.status({ quick: true })), channels: channels.list({ car: liveCar() }), checkContext: channels.context(),
       bridge: bridge ? bridge.stats() : null, assistOff: assist.isOff(),
-      board: safe(() => board.health()), updates: safe(() => updates.status()), dbBlocked: db.blocked,
+      board: safe(() => board.health()), updates: safe(() => updates.status()), dbBlocked: db.blocked, dataQuality: safe(dataQuality),
     }));
+  }
+  // TL1 data quality: update rates, lap timing and G checks (src/dataquality.js); the check drive page
+  if (p === '/api/dataquality' && m === 'GET') {
+    try { return send(res, 200, dataQuality()); } catch (e) { return send(res, 500, { error: e.message }); }
   }
   // the setup guide (PL5, src/onboarding.js): what it shows, and the driver's choices in it (skips change nothing else)
   if (p === '/api/onboarding') {
@@ -870,6 +888,7 @@ async function route(req, res) {
       loader: (() => { try { return loaderInstall.status(); } catch (e) { return { error: e.message }; } })(),
       hud: (() => { try { return hudInstall.status(); } catch (e) { return { error: e.message }; } })(),
       bridge: bridge ? bridge.stats() : null, assistOff: assist.isOff(),
+      dataQuality: (() => { try { const q = dataQuality(); return { rates: q.rates, timing: { ...q.timing, text: undefined }, g: { ...q.g, text: undefined } }; } catch (e) { return { error: e.message }; } })(),
       paths: { gameFiles: ACE, gameFilesExists: fs.existsSync(ACE), contentArchive: (() => { try { return trackdata.archive()?.file ?? 'not found'; } catch (e) { return `not found (${e.message})`; } })() },
     });
     return send(res, 200, url.searchParams.get('format') === 'text' ? { text: d.text } : d.data);
@@ -900,9 +919,10 @@ async function route(req, res) {
     const unchecked = channels.list().filter((g) => g.confirmable && g.status !== 'verified');
     const wrong = unchecked.filter((g) => g.status === 'mismatch');
     const again = unchecked.filter((g) => g.status === 'unverified' && g.needsRecheck);
-    if (wrong.length) add('warning', `${wrong.length} telemetry reading group${wrong.length === 1 ? '' : 's'} marked as not matching the game: their hints are left out.`, '#/setups', 'Setups → Setup recognition');
-    else if (again.length) add('info', `${again.length} telemetry reading group${again.length === 1 ? ' was' : 's were'} checked on another game version or with an older reader: check ${again.length === 1 ? 'it' : 'them'} again. Until then their hints are shown as unconfirmed.`, '#/setups', 'Setups → Setup recognition');
-    else if (unchecked.length) add('info', `${unchecked.length} of ${channels.CONFIRMABLE.length} telemetry reading groups are not checked against the game yet, so tyre, brake and suspension hints are shown as unconfirmed.`, '#/setups', 'Setups → Setup recognition');
+    const doneOf = `check drive: ${channels.CONFIRMABLE.length - unchecked.length} of ${channels.CONFIRMABLE.length} done`; // TL1
+    if (wrong.length) add('warning', `${wrong.length} telemetry reading group${wrong.length === 1 ? '' : 's'} marked as not matching the game: their hints are left out.`, '#/checkdrive', `Check drive (${doneOf.slice(13)})`);
+    else if (again.length) add('info', `${again.length} telemetry reading group${again.length === 1 ? ' was' : 's were'} checked on another game version or with an older reader: check ${again.length === 1 ? 'it' : 'them'} again. Until then their hints are shown as unconfirmed.`, '#/checkdrive', `Check drive (${doneOf.slice(13)})`);
+    else if (unchecked.length) add('info', `${unchecked.length} of ${channels.CONFIRMABLE.length} telemetry reading groups are not checked against the game yet, so tyre, brake and suspension hints are shown as unconfirmed. The check drive walks you through them in one go.`, '#/checkdrive', `Check drive (${doneOf.slice(13)})`);
     const up = updates.status();
     if (up.enabled && up.latest) add('info', `AC EVO Paddock ${up.latest.version} is out.`, '#/settings', 'Settings → Updates');
     if (!settings.get().geminiApiKey) add('info', 'The AI coach, debrief and setup engineer need a free Gemini API key.', '#/settings', 'Settings');

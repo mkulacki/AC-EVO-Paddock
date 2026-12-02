@@ -85,6 +85,8 @@ export function build(parts) {
     ...(parts.bridge ? { bridge: parts.bridge } : {}), ...(parts.assistOff !== undefined ? { assistOff: parts.assistOff } : {}),
     // telemetry loop timing, slow jobs and requests since start (src/perf.js): numbers only
     ...(parts.performance ? { performance: parts.performance } : {}),
+    // TL1: update rates, lap timing and G checks (numbers only, src/dataquality.js)
+    ...(parts.dataQuality ? { dataQuality: parts.dataQuality } : {}),
   };
   const priv = privateValues();
   // value by value (in a JSON string the path separators are escaped and would slip through)

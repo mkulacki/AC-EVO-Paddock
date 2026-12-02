@@ -231,6 +231,9 @@ export const getSnapshot = (hash) => { const r = db.prepare('SELECT data FROM se
 const setupInfo = (su) => ({ rel: su.rel ?? null, id: su.id ?? null, match: su.match, snap: su.snap ?? null, probe: su.probe ?? null, stock: su.stock ?? null });
 export function setLapAids(id, aids) { db.prepare('UPDATE laps SET aids = ? WHERE id = ?').run(aids ? JSON.stringify(aids) : null, id); }
 export function setLapCond(id, c) { db.prepare('UPDATE laps SET cond = ? WHERE id = ?').run(c ? JSON.stringify(c) : null, id); }
+/** TL1: the conditions of the newest own laps (laps.cond: game version, timing and G checks), newest first. */
+export const recentConds = (limit = 200) => db.prepare("SELECT cond FROM laps WHERE source = 'local' AND cond IS NOT NULL ORDER BY recorded_at DESC LIMIT ?").all(limit)
+  .map((r) => { try { return JSON.parse(r.cond); } catch { return null; } }).filter(Boolean);
 export function setLapBoard(id, b) { db.prepare('UPDATE laps SET board = ? WHERE id = ?').run(b ? JSON.stringify(b) : null, id); }
 /** The fastest valid own lap per track / layout / car / game version, among laps that carry their conditions (leaderboard). */
 export const boardBests = () => db.prepare(`SELECT ${LAP_COLS} FROM laps l WHERE source = 'local' AND valid = 1 AND cond IS NOT NULL

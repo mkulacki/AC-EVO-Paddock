@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import * as db from './db.js';
 import { STATUS } from './shm.js';
 import { perf } from './perf.js';
+import { checkLap } from './gcalc.js';
 
 const CH = ['t', 'd', 'spd', 'thr', 'brk', 'str', 'gear', 'rpm', 'x', 'z', 'glat', 'glon',
   // track-limit data from EVO: tyres beyond limits, lap still valid, kerb vibration, tyre contact points (FL, FR, RL, RR)
@@ -96,7 +97,22 @@ export class Recorder extends EventEmitter {
     lap.acc = null;
   }
 
-  finalize(lap, lapTimeMs, f) {
+  /**
+   * TL1 timing check of a saved lap: src 'game' (the game's official lap time arrived) or 'estimate' (it did not: the
+   * game's running timer at the line is used); gapMs = official time minus that running timer (should be within a
+   * frame); endMs = lap time minus the last recorded sample (time at the end not covered by the trace); distPct = speed
+   * integrated over the trace against the distance it covers, in % (speed and distance channels agree when near 0).
+   */
+  static timing(b, lapTimeMs, official, candidate) {
+    const n = b.t.length;
+    let dist = 0;
+    for (let i = 1; i < n; i++) dist += ((b.spd[i] + b.spd[i - 1]) / 2 / 3.6) * ((b.t[i] - b.t[i - 1]) / 1000);
+    const span = n ? b.d[n - 1] - b.d[0] : 0;
+    return { src: official ? 'game' : 'estimate', gapMs: official && Number.isFinite(candidate) ? lapTimeMs - candidate : null,
+      endMs: n ? lapTimeMs - b.t[n - 1] : null, distPct: span > 0 ? Math.round(((dist - span) / span) * 10000) / 100 : null };
+  }
+
+  finalize(lap, lapTimeMs, f, official = false, candidate = null) {
     const b = lap.buf;
     const L = f.trackLength || Math.max(...b.d);
     const coverage = b.d.length ? (b.d[b.d.length - 1] - b.d[0]) / L : 0;
@@ -115,10 +131,13 @@ export class Recorder extends EventEmitter {
       lapNumber: lap.lapNumber, lapTimeMs, valid: !lap.invalid, driver: this.session.driver,
       recordedAt: Date.now(), trackLength: L, data: b, setup: lap.setup ?? this.getSetup(),
     };
+    let timing = null, gcheck = null;
+    try { timing = Recorder.timing(b, lapTimeMs, official, candidate); } catch { /* a check only */ }
+    try { gcheck = checkLap(b); } catch { /* a check only */ }
     const id = perf.time('lapSave', () => db.insertLap(meta));
     this.state.savedLaps++;
     this.state.lastLap = { id, lapTimeMs, valid: meta.valid };
-    perf.time('lapEvents', () => this.emit('lap', { id, ...meta, data: undefined }));
+    perf.time('lapEvents', () => this.emit('lap', { id, ...meta, data: undefined, timing, gcheck }));
   }
 
   onFrame(f) {
@@ -146,7 +165,7 @@ export class Recorder extends EventEmitter {
       const p = this.pending;
       p.frames++;
       if (f.lastLapMs > 0 && f.lastLapMs !== p.prevLast && Math.abs(f.lastLapMs - p.candidate) < 1500) {
-        this.finalize(p.lap, f.lastLapMs, f); this.pending = null;
+        this.finalize(p.lap, f.lastLapMs, f, true, p.candidate); this.pending = null;
       } else if (p.frames > 60) { this.finalize(p.lap, p.candidate, f); this.pending = null; }
     }
 

@@ -296,7 +296,7 @@ test('unknown files and paths outside public/ are refused', async () => {
 
 test('integration health (PL4.3): every part answered; a mock run says so; checks are counted against the game log version', async () => {
   const h = await json('/api/health');
-  assert.deepEqual(h.checks.map((c) => c.id), ['game', 'freshness', 'recording', 'hud', 'channels', 'online']);
+  assert.deepEqual(h.checks.map((c) => c.id), ['game', 'freshness', 'recording', 'hud', 'channels', 'data', 'online']);
   for (const c of h.checks) { assert.ok(['ok', 'warn', 'bad', 'off', 'unknown'].includes(c.state), c.id); assert.ok(c.summary); }
   assert.match(h.checks[0].summary, /mock telemetry/);
   assert.match(h.checks.find((c) => c.id === 'channels').summary, /AC EVO 0\.6\.1/);
@@ -383,4 +383,10 @@ test('PL11 report file: one offline HTML download, no driver name, key or Steam 
   assert.ok(named.includes('Mock Driver') || named.includes('Test Driver'), 'the name only when ticked');
   assert.ok(!named.includes(FAKE_KEY));
   assert.equal((await fetch(`${base}/api/report/export?session=999`)).status, 404);
+});
+
+test('data quality (TL1): rates, lap timing and G checks of the seeded mock laps', async () => {
+  const q = await json('/api/dataquality');
+  for (const k of ['rates', 'timing', 'g']) { assert.ok(q[k], k); assert.ok(typeof q[k].text === 'string' && q[k].text, k); }
+  assert.ok(['ok', 'warn', 'unknown', 'faster'].includes(q.rates.state));
 });

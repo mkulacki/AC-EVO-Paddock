@@ -1619,3 +1619,13 @@ button.mini:hover:not(:disabled) { background: var(--card-bg); border-color: var
 .lb-pos.p1 { background: linear-gradient(180deg, #ffe680, #dcaa22); color: #2a1d00; box-shadow: 0 0 16px -2px rgba(255, 205, 60, .55); }
 .lb-pos.p2 { background: linear-gradient(180deg, #f4f6f8, #a9b1b9); color: #16191c; }
 .lb-pos.p3 { background: linear-gradient(180deg, #f2b583, #b46a2e); color: #2a1300; }
+
+/* TL1 check drive (#/checkdrive) */
+.cd-progress .row { align-items: center; gap: 8px; }
+.cd-bar { height: 8px; border-radius: 4px; background: var(--surface-3); margin-top: 8px; overflow: hidden; }
+.cd-bar span { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.cd-step { border-top: 1px solid var(--border); padding: 8px 0; }
+.cd-step > summary { cursor: pointer; font-size: 13px; }
+.cd-body { padding: 6px 0 2px 4px; }
+.cd-vals { font-size: 12px; margin: 6px 0; }
+.cd-line { font-size: 12px; margin: 4px 0; }

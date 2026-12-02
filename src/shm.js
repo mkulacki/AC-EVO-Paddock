@@ -152,7 +152,7 @@ export class ShmSource {
     };
     const frame = {
       carData,
-      packetId: p.readInt32LE(P.packetId),
+      packetId: p.readInt32LE(P.packetId), gPacketId: g.readInt32LE(G.packetId),
       status: g.readInt32LE(G.status),
       gas: p.readFloatLE(P.gas), brake: p.readFloatLE(P.brake), clutch: p.readFloatLE(P.clutch), fuel: p.readFloatLE(P.fuel),
       gear: p.readInt32LE(P.gear) - 1, // AC convention 0=R,1=N -> -1=R,0=N,1..=gears

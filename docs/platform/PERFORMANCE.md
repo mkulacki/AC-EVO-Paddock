@@ -131,3 +131,10 @@ unverified against real shared memory (whether the game's own update rate makes 
 - Lap save in the tick (OD-PL-10) for long laps; the first Laps/Home open with a long history (OD-PL-11).
 - Session report ~80 ms at once (above).
 - Real shared-memory timing, the game's own frame rate and slower PCs: not measured.
+
+## Game update rate (TL1)
+
+Paddock reads shared memory 60 times a second. The game's physics `packetId` counts its own physics steps, so `src/rateprobe.js` works out the game's real update rate from the counter's climb per second (and the graphics block's from its own counter), plus the share of the game's steps a 60 Hz read sees. After 30 s of driving the measurement is shown in Integration health, the check drive and Diagnostics, and remembered in `settings.json` (`telemetryRates`, with the game version).
+
+- **Measured:** not yet on a real AC EVO run (needs a drive). The mock car counts 1 step per read × its speed-up.
+- **Decision TD1:** record faster than 60 Hz only if the probe shows ≥ 100 Hz and a 60 Hz read sees under 80 % of the steps; then only pedals, steering, speed and G (TL1b). Until it is measured, recording stays at 60 Hz.

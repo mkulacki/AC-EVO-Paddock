@@ -130,6 +130,17 @@ export function build(x) {
     steps: wrong.length || again.length || open.length ? ['Open Setups → Setup recognition while you drive or stand in the pit box, compare each group with the game and say whether it matches.'] : [],
     href: '#/setups', hrefLabel: 'Setups → Setup recognition' });
 
+  // 5b. data quality (TL1): update rates, lap timing, G readings (src/dataquality.js)
+  const q = x.dataQuality;
+  if (q && !q.error) {
+    const parts = [q.rates, q.timing, q.g];
+    const state = parts.some((p) => p.state === 'warn' || p.state === 'faster') ? 'warn' : parts.every((p) => p.state === 'unknown') ? 'unknown' : 'ok';
+    add({ id: 'data', label: 'Data quality', state,
+      summary: state === 'warn' ? 'Some recorded data needs a look.' : state === 'unknown' ? 'Not measured yet: drive a few laps.' : 'Update rate, lap timing and G readings check out.',
+      details: [`Update rate: ${q.rates.text}`, `Lap timing: ${q.timing.text}`, `G readings: ${q.g.text}`],
+      steps: state === 'ok' ? [] : ['Open the check drive (Ctrl+K "check drive") and drive a few laps: these three are measured by themselves.'], href: '#/checkdrive', hrefLabel: 'Check drive' });
+  }
+
   // 6. online services: only what Paddock already knows from its own last requests
   const b = x.board ? { ...x.board, lastError: noPaths(x.board.lastError) } : x.board, u = x.updates ? { ...x.updates, error: noPaths(x.updates.error) } : x.updates;
   if (b) {

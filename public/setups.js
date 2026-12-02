@@ -402,7 +402,7 @@ function stockText(st) {
 const AID_NAMES = { tc: 'Traction control (TC)', tcc: 'TC cut', abs: 'ABS', esc: 'Stability control (ESC)' };
 const CLASS_TEXT = { pro: '<b class="neg">PRO</b>', 'pro-fixed': '<b class="neg">PRO</b> <span class="muted">(with aids this car cannot switch off)</span>',
   assisted: '<b>Assisted</b>', unknown: '<span class="muted">Not known</span>' };
-function aidsCheck(a) {
+export function aidsCheck(a) {
   if (!a) return '';
   const L = a.levels, n = (v) => (v == null ? '–' : esc(String(v)));
   const level = (k) => (L?.lv?.[k] == null ? '–' : `${n(L.lv[k])}${L.max?.[k] > 0 ? ` <span class="muted">/ ${n(L.max[k])}</span>` : ''}`);

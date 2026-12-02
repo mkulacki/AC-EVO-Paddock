@@ -198,6 +198,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
       airC: acc.nA ? round1(acc.air / acc.nA) : null, roadC: acc.nR ? round1(acc.road / acc.nR) : null,
       weather: w.weather ?? null, grip: w.grip ?? null, game: gameVersion() ?? null, app: appVersion,
       reader: `shm r${PARSER_REV}`, // the shared-memory layout revision it was read with (PL4: comparison provenance; not sent online)
+      ...(l.timing ? { timing: l.timing } : {}), ...(l.gcheck ? { gcheck: l.gcheck } : {}), // TL1 data checks (src/recorder.js timing, src/gcalc.js): not sent online
     };
     reset();
     try { db.setLapCond(l.id, c); } catch (e) { console.log(`[board] conditions not saved: ${e.message}`); return; }
