@@ -2,6 +2,35 @@
 
 All notable changes to AC EVO Paddock. Newest first.
 
+## Unreleased (telemetry roadmap TL1–TL8)
+
+### Analysis workbench
+- **Workbench** (Ctrl+K "workbench", or *Open in workbench* next to the telemetry charts): up to 8 laps of a track from any session, on **distance or time**, with any recorded channel, including the 10 Hz tyre, brake, suspension and slip data. Every channel shows its badge (Measured, Unconfirmed, Calculated). One cursor and zoom across every chart and the map; the map can be coloured by any channel and shows every lap's car at the cursor.
+- **Worksheets:** Overview, Braking, Traction and Tyres, plus your own, edited on the page. Panels: line charts, **XY scatter**, the **g-g diagram** (with the car's grip envelope), **histograms** (share of time) and a **sector or corner table** with the best of your laps and their spread. The zoomed range, or a chosen corner, is what scatter, g-g and histograms use.
+- **Math channels:** your own formulas, for example `brk > 10 && abs(str) > 0.05` for trail braking, with `d()`, `integral()`, `smooth()` and `lag()`. They are worked out on the page (never run as code) and kept in `dataworkbench.json`. **Export CSV** of what you see.
+
+### What the car can do (Lap analysis)
+- **Grip use:** the car's grip envelope from your own laps (the most combined G it has shown at each speed, in each direction), and how much of it each corner's entry, middle and exit use: your typical pass against your fastest.
+- **Simulated car limit:** a lap at the car's limit on the game's own racing line, and how much time your typical pass leaves in each corner. Shown only when it beats your best (otherwise the envelope is still too small). An estimate: kerbs, weight transfer, tyre temperature and fuel are not modelled.
+- **Understeer** per corner phase, from how much steering the car needs for a curve compared with gentle cornering (no slip angles needed).
+- **Upshift points:** the speed and revs where the next gear pulls harder, against where you shift, with a rough cost a lap.
+- **Track width left** at turn-in, apex and exit, against the game's track edges.
+
+### Learning from other drivers
+- **Drive against a board lap** (Leaderboards → Settings, off by default): P1 or the driver just ahead becomes the HUD's reference: the delta, the brake cues and the spotter count to their lap, even on a track you have never driven. F8 switches between it and your own references. Needs their light telemetry; it is downloaded once.
+- **How the field drives it** (Lap analysis): download up to 20 board laps with telemetry, then see your typical pass of every corner against the field (percentiles) and what faster drivers do differently there ("carry 5 km/h more to the apex"). Names stay on the board's own page.
+- **Your rating** (Leaderboards → My best laps): your average place per car class as a percentile, with its history. Only you see it.
+- **Weekly challenge** (Home and Leaderboards): one car and track a week with its own board, and *Drive it*. **Shared setups:** *With my setup* (off by default) sends the setup each shared lap was driven on (the game's own as *Stock*); a **Setup** button on board rows puts it in your Setups library. *These two need the updated leaderboard server, which is not live yet.*
+
+### Corners and sessions
+- **Corner names:** name corners on each track's page ("Druids" instead of "T2"); the names show in telemetry, reports, Lap analysis, drills, the AI coach and the HUD (short names). Brands Hatch Indy comes named.
+- **Session timeline** (session page → Timeline): the whole session in clock time: laps, untimed gaps (pits, out laps), lap times, setup changes, track temperature, tyre and brake temperatures per lap, notes and goals.
+
+### Data quality
+- **Check drive** (Ctrl+K "check drive"): every telemetry reading group to check against the game in one drive, in drive order, with the live values.
+- Paddock now measures **how often AC EVO updates its telemetry**, checks **every lap's timing** (the game's official time against its running timer, speed against distance) and checks **the game's G readings** against G worked out from speed and the driven line. All three are in Integration health and Diagnostics.
+- The Paddock HUD is now 0.16.0 (board lap label, corner names).
+
 ## 0.8.0-beta.1
 
 ### Look and feel

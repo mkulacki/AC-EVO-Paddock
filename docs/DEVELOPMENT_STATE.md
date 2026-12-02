@@ -1,6 +1,6 @@
 # Development state
 
-_Last updated: 2026-11-26 (release 0.8.0-beta.1)_
+_Last updated: 2026-12-02 (telemetry roadmap TL1–TL8 built, unreleased)_
 
 **Status:** All phases done (P0–P10, PL0–PL11, RB); **0.8.0-beta.1 released 2026-11-26** (PL1–PL11, visual pass and overhaul, leaderboard subpages; PL10 server migration still not deployed). 0.7.0-beta.1 released 2026-11-23. Platform plan PL0–PL11 (the local operator plan, not in the repo; phase scopes are summarised in `docs/platform/BACKLOG.md`) started.
 **Current phase:** none; RB (research backlog) done on `platform/rb-research` (reports only). Before that: PL11 (data ownership) done on `platform/pl11-data-ownership` (2026-11-25); operator defaults OD-PL-74 … 82 await the user's review. PL10 is merged locally (`d97a278`); its D1 migration 0003 and Worker deploy are still prepared, **not executed**.
@@ -81,7 +81,7 @@ None in progress. RB wrote nine feasibility reports (no code). PL11 is committed
 
 ## Next action
 
-- **New (2026-12-02):** telemetry roadmap TL1–TL8 proposed in `docs/TELEMETRY_ROADMAP.md` (data foundation, corner names + session timeline, analysis workbench, grip/gears, simulated target lap, board references, weekly challenges + shared setups). Waiting for the user's approval and phase order; decisions TD0–TD7 are asked when their phase starts. Plan on branch `docs/telemetry-roadmap` (from `main`).
+- **TL1–TL8 built 2026-12-02** (user: "do them all"): stacked branches `phase/tl1-data-foundation` … `phase/tl8-challenges-setups` (from `main`); TD0–TD7 applied as defaults (table in `docs/TELEMETRY_ROADMAP.md`), left-open items listed there. Tests: `npm run check` 187/187, `npm test` 496/496, `npm run test:browser` 28/28. Needs: the user's review in the app, one drive (rate probe → TD1, check drive, HUD 0.16.0), approval for PL10 + migration 0005 + Worker deploy, push/merge.
 - User reviews PL9 in the app (OD-PL-54 … 63), ideally with one drive on HUD 0.15.0 (kill switch, labels, Integration health bridge counters; aids / assists checks need confirming again), then merge.
 - User reviews PL10 (OD-PL-64 … 73) and decides on the D1 migration and Worker deploy (order in `docs/platform/LEADERBOARD_TRUST.md` §9).
 - User reviews PL11 in the app (OD-PL-74 … 82): Settings → Backup and restore (Scheduled backups, Verify, forecast), a session report → Save as HTML, Settings → Try the demo. Then the research reports (RB) or the local API design. Gate each step with `npm run verify`.

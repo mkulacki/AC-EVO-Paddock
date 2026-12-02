@@ -1,6 +1,29 @@
 # Telemetry roadmap (TL1–TL8)
 
-Status: **PROPOSED, waiting for user approval** (2026-12-02). Goal: make Paddock the best telemetry tool for AC EVO.
+Status: **BUILT 2026-12-02, awaiting the user's review** (the user said "do them all"). Each phase is a commit on a stacked branch: `phase/tl1-data-foundation` → `phase/tl2-corners-timeline` → `phase/tl3-workbench` (TL3 + TL4 together) → `phase/tl5-grip-gears` → `phase/tl6-lapsim` → `phase/tl7-board-refs` → `phase/tl8-challenges-setups` (from `main` via `docs/telemetry-roadmap`). Not pushed, not merged. Goal: make Paddock the best telemetry tool for AC EVO.
+
+## Decisions applied (defaults, for the user to confirm)
+
+| ID | Applied |
+| --- | --- |
+| TD0 | Default names for Brands Hatch Indy only (Paddock Hill Bend, Druids, Graham Hill Bend, Surtees, Clearways); every other layout starts empty |
+| TD1 | Not decided yet: the rate probe needs a real drive. Recording stays at 60 Hz (TL1b not built) |
+| TD2 | Own page `#/workbench`; "Open in workbench" on the telemetry charts (session page and Compare) |
+| TD3 | `dataworkbench.json`, a backup part ("Workbench sheets and math channels") |
+| TD4 | Percentiles and "drivers faster here" only; no names on Lap analysis |
+| TD5 | Rating shown to the driver only (Leaderboards → My best laps), history in `dataating-history.json` |
+| TD6 | Automatic rotation: the week number picks among the 8 boards with the most drivers in the last 30 days; moderators can set a week (logged) |
+| TD7 | Every board; one switch "With my setup" (off by default); the game's own setups are sent as Stock |
+
+## Left open or changed from the plan
+
+- **TL1b** (faster recording) waits for TD1, i.e. a drive with the rate probe.
+- **TL2:** the spotter still says only its countdown (the clips can't say names); lap exports don't carry names.
+- **TL5:** shift points are on Lap analysis, not on the Cars page; the envelope is per car + game version across tracks.
+- **TL6:** the car limit is on Lap analysis and the workbench, not on the Telemetry and Compare pages (their reference must be a real lap with pedals); the line's height is not used.
+- **TL7:** the AI coach does not get the field benchmarks yet. The HUD's board-reference label (HUD 0.16.0) is unchecked in game.
+- **TL8:** migration 0005 and the Worker are tested on the local board only, **not applied or deployed**: PL10 (0003, `RATE_SALT`, deploy, 0004) must go first, then a backup, 0005, deploy. Until then the challenge card stays hidden and setup sharing does nothing visible (the live board ignores the field).
+- Everything that reads the game (rates, G check, timing, corner names in the HUD, the board reference) is tested on the mock car only.
 The user picked these on 2026-12-02: **(1) analysis workbench**, **(2) targets from what the car can do**, **(3) learning from other drivers**, **(7) data quality**, plus **corner names per track** and a **session timeline**. Not picked, for now: live voice coaching, teams and pit wall, outside exports (MoTeC, SimHub, local API).
 
 ## Strategy
