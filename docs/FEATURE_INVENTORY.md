@@ -48,11 +48,11 @@ Race tab (Content-Manager-style launcher: practice, hotlap, quick race, race wee
 | Driver performance score | Partial | consistency score only; no overall score |
 | Driving style analysis | Missing | channels exist (thr/brk/str at 60 Hz) to measure trail braking, release, throttle pickup and steering corrections |
 | Corner-by-corner rankings | Done (PL6) | best/weakest 3 per session, focus corners on Consistency; Lap analysis page (`#/analysis`) ranks every corner by its repeatable gain |
-| Session timeline | Partial | lap list, trend chart, invalid-lap locations; no single timeline view |
+| Session timeline | Done (TL2) | session page → Timeline: laps in clock time, untimed gaps, setup changes, conditions, tyre/brake per lap, notes, goals, stints |
 | Speed & braking analysis | Done | corner table, charts |
 | Throttle & steering analysis | Done | charts + corner metrics (throttle-on, coasting) |
 | Telemetry comparison | Done | Compare (up to 3 laps vs best/ideal/any) |
-| Driving heatmaps | Partial | map coloured by delta; replay can colour the line by inputs; no brake/throttle heatmap layer on the map |
+| Driving heatmaps | Done (TL3) | map coloured by delta or inputs on Telemetry; the workbench map is coloured by any channel |
 | Performance progression | Done | Progress page |
 | Ghost & replay | Done (desktop) | racing-line replay with same-time ghost mode. An in-game ghost car is **not feasible**: the game has no API to draw one |
 
@@ -115,13 +115,14 @@ Race tab (Content-Manager-style launcher: practice, hotlap, quick race, race wee
 
 | Item | Status |
 | --- | --- |
-| Automated tests | Done (P1, extended PL1/PL2/PL3): `npm test` 236/236 in 23 files, `npm run check` 119/119, `npm run test:browser` 13/13; one command `npm run verify` (PL2, 2026-11-24) |
+| Automated tests | Done (P1, extended PL1–PL3, TL1–TL8): `npm test` 500/500, `npm run check` 188/188, `npm run test:browser` 28/28, `npm run test:electron` 498+/498+ (2026-12-03); one command `npm run verify` |
 | Lint / type checks | `node --check` only; TypeScript evaluated and not adopted (D-PL2-1). CI workflow `.github/workflows/ci.yml` added in PL2, not yet run on GitHub |
 | `src/server.js` router + loop + orchestration in one file | Refactor (gradual) |
-| Shared-memory offsets for car data and setup fingerprint | **Unverified in game** |
+| Shared-memory offsets for car data and setup fingerprint | **Unverified in game** (check drive `#/checkdrive`, TL1). Exception: **lateral and longitudinal G are checked by calculation** on the driver's real laps (49 of 49 agree with G worked out from speed and the driven line on AC EVO 0.9.1, 2026-12-03; lateral sign mirrored) |
 | Broken features found in the baseline | None. All main endpoints return 200 with seeded mock data |
 | Recording performance | PL3 (2026-11-24): bounded timing in Diagnostics (`src/perf.js`), long-history work in slices, `npm run bench` + `docs/platform/PERFORMANCE.md`; real shared-memory timing unverified |
 | Tested runtime = shipped runtime | Yes since PL2: `npm run test:electron` runs the suite on Electron 44 / Node 24.22.2 (214/214); `npm run smoke:packaged` starts the built app |
+| Data quality (TL1) | Done: game update-rate probe (not measured on a real drive yet: TD1 open), per-lap timing check, G check by calculation (`src/gcalc.js`, `src/rateprobe.js`, `src/dataquality.js`), check drive page |
 
 ## Platform baseline (PL0, 2026-11-24)
 
@@ -142,3 +143,15 @@ How the platform plan PL1–PL11 (a local operator plan, not in the repo; phase 
 | PL9 HUD and live assistance | `src/live.js`, `src/gamebridge.js`, `mod/trainerhud` 0.15.0, `src/spotter.js`, `src/assist.js`, `src/hudlayouts.js` | Done 2026-11-25: layouts and context profiles, freshness / invalid-data labels, spotter quiet time, cue result time, post-lap summary and lap-time spread (off by default), kill switch, bridge counters and back-off; audit and stress results in `docs/platform/HUD_BRIDGE.md`. Not verified in game |
 | PL10 leaderboard integrity | `leaderboard/worker.js` `checkLap`, rate limit, reports + moderator hide | Partial: no written trust model, no verification tiers or audit trail |
 | PL11 data ownership | P3 backups (manual + before-restore), CSV/`.lap.gz` export | Done in PL11 (2026-11-25): scheduled verified backups, retention, forecast, crash recovery, report file, demo; local API, plugins, sync, signed updates and animation export are design only (`docs/platform/EXTENSIBILITY_DESIGN.md`) |
+
+## Telemetry roadmap (TL1–TL8, 2026-12-02/03)
+
+| Capability | Status | Where / note |
+| --- | --- | --- |
+| Analysis workbench (any channel, distance/time, up to 8 laps) | Done (TL3) | `#/workbench`, `src/workbench.js`, `public/workbench.js` |
+| Scatter, g-g, histograms, sector table, math channels, CSV | Done (TL4) | workbench panels; `public/mathchan.js` (no eval) |
+| Grip envelope, grip use, shift points, track width left | Done (TL5) | Lap analysis → What the car can do; checked on real Brands Hatch Indy laps (shift 3→4: best 147.5 km/h, driver 146.9) |
+| Simulated car limit, understeer per corner phase | Done (TL6) | Lap analysis + workbench; real laps: 48.70 s against a 50.97 s best |
+| Corner names, session timeline | Done (TL2) | Tracks → Corners; session page → Timeline; Brands Hatch Indy default names |
+| Board lap as HUD reference, field benchmarks, rating | Done (TL7) | Leaderboards → Settings; Lap analysis → How the field drives it; My best laps. HUD 0.16.0 label unchecked in game |
+| Weekly challenges, setups on board laps | Built, **server not deployed** (TL8) | migration 0005 + Worker, local board only; needs PL10 first |

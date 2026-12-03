@@ -127,7 +127,10 @@ const fmtWhen = (at) => (at ? new Date(at).toISOString().slice(0, 10) : 'an unkn
  */
 const autoChecks = new Map(); // TL1: id -> () => {ok, reason} | null (the G group, checked by calculation)
 /** A check Paddock makes by itself for a group the game shows nowhere (kept 60 s: evaluate runs often). */
-export function setAutoCheck(id, fn) { let at = 0, v = null; autoChecks.set(id, () => { if (Date.now() - at > 60e3) { at = Date.now(); try { v = fn(); } catch { v = null; } } return v; }); }
+const autoResets = new Map();
+export function setAutoCheck(id, fn) { let at = 0, v = null; autoResets.set(id, () => { at = 0; }); autoChecks.set(id, () => { if (Date.now() - at > 60e3) { at = Date.now(); try { v = fn(); } catch { v = null; } } return v; }); }
+/** Work the automatic checks out again at the next look (after a lap, or when earlier laps were checked). */
+export const refreshAutoChecks = () => { for (const r of autoResets.values()) r(); };
 export function evaluate(id, { car = null } = {}) {
   const g = GROUPS[id];
   if (!g) throw new Error(`Unknown telemetry group ${id}`);

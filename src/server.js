@@ -248,7 +248,8 @@ recorder.on('session', (s) => setImmediate(() => {
 }));
 
 // a new lap: only its track + car is worked out again (service.js invalidate)
-recorder.on('lap', (l) => { svc.invalidate(l); broadcast('lap', l); afterLap(l); setImmediate(() => recovery.opened({ ...l, startedAt: recorder.session?.id === l.sessionId ? recorder.session.startedAt : null })); console.log(`[lap] ${l.track}/${l.car} ${(l.lapTimeMs / 1000).toFixed(3)}s ${l.valid ? 'valid' : 'INVALID'} -> #${l.id}`); });
+// TL1: a lap's G check counts at once (channels.refreshAutoChecks)
+recorder.on('lap', (l) => { svc.invalidate(l); setTimeout(() => channels.refreshAutoChecks(), 2000); broadcast('lap', l); afterLap(l); setImmediate(() => recovery.opened({ ...l, startedAt: recorder.session?.id === l.sessionId ? recorder.session.startedAt : null })); console.log(`[lap] ${l.track}/${l.car} ${(l.lapTimeMs / 1000).toFixed(3)}s ${l.valid ? 'valid' : 'INVALID'} -> #${l.id}`); });
 // driver development (P9): goals met by this lap, achievements reached, sessions Paddock started (race weekends)
 game.onStarted((order) => { try { weekends.recordStart(order); devChanged(); } catch (e) { console.log(`[weekends] ${e.message}`); } });
 // a goal met for the first time, wherever it was noticed (after a lap, at the end of a session, on a page load)
@@ -374,7 +375,7 @@ setTimeout(function backfillG() {
   try { todo = db.listLaps().filter((l) => l.source === 'local' && l.cond && !JSON.parse(l.cond).gcheck).slice(0, 100); } catch { return; }
   const step = () => {
     const l = todo.shift();
-    if (!l) { if (todo.length === 0) console.log('[data] G check of earlier laps done'); return; }
+    if (!l) { if (todo.length === 0) { console.log('[data] G check of earlier laps done'); channels.refreshAutoChecks(); } return; }
     if (inSession()) { setTimeout(step, 30e3); todo.unshift(l); return; } // never while driving
     try { const c = JSON.parse(l.cond); const g = gcalc.checkLap(db.getLap(l.id)?.data); if (g) db.setLapCond(l.id, { ...c, gcheck: g }); } catch { /* the next one */ }
     setTimeout(step, 50);
