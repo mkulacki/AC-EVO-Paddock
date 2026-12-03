@@ -2,7 +2,7 @@
 
 All notable changes to AC EVO Paddock. Newest first.
 
-## Unreleased (telemetry roadmap TL1–TL8)
+## 0.9.0-beta.1
 
 ### Analysis workbench
 - **Workbench** (Ctrl+K "workbench", or *Open in workbench* next to the telemetry charts): up to 8 laps of a track from any session, on **distance or time**, with any recorded channel, including the 10 Hz tyre, brake, suspension and slip data. Every channel shows its badge (Measured, Unconfirmed, Calculated). One cursor and zoom across every chart and the map; the map can be coloured by any channel and shows every lap's car at the cursor.
@@ -20,7 +20,7 @@ All notable changes to AC EVO Paddock. Newest first.
 - **Drive against a board lap** (Leaderboards → Settings, off by default): P1 or the driver just ahead becomes the HUD's reference: the delta, the brake cues and the spotter count to their lap, even on a track you have never driven. F8 switches between it and your own references. Needs their light telemetry; it is downloaded once.
 - **How the field drives it** (Lap analysis): download up to 20 board laps with telemetry, then see your typical pass of every corner against the field (percentiles) and what faster drivers do differently there ("carry 5 km/h more to the apex"). Names stay on the board's own page.
 - **Your rating** (Leaderboards → My best laps): your average place per car class as a percentile, with its history. Only you see it.
-- **Weekly challenge** (Home and Leaderboards): one car and track a week with its own board, and *Drive it*. **Shared setups:** *With my setup* (off by default) sends the setup each shared lap was driven on (the game's own as *Stock*); a **Setup** button on board rows puts it in your Setups library. *These two need the updated leaderboard server, which is not live yet.*
+- **Weekly challenge** (Home and Leaderboards): one car and track a week with its own board, and *Drive it*. **Shared setups:** *With my setup* (off by default) sends the setup each shared lap was driven on (the game's own as *Stock*); a **Setup** button on board rows puts it in your Setups library. *These two need an update of the leaderboard server, which follows separately: until then the challenge card stays hidden and setups are not sent.*
 
 ### Corners and sessions
 - **Corner names:** name corners on each track's page ("Druids" instead of "T2"); the names show in telemetry, reports, Lap analysis, drills, the AI coach and the HUD (short names). Brands Hatch Indy comes named.
