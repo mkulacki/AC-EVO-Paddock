@@ -7,7 +7,7 @@ All notable changes to AC EVO Paddock. Newest first.
 ### Analysis workbench
 - **Workbench** (Ctrl+K "workbench", or *Open in workbench* next to the telemetry charts): up to 8 laps of a track from any session, on **distance or time**, with any recorded channel, including the 10 Hz tyre, brake, suspension and slip data. Every channel shows its badge (Measured, Unconfirmed, Calculated). One cursor and zoom across every chart and the map; the map can be coloured by any channel and shows every lap's car at the cursor.
 - **Worksheets:** Overview, Braking, Traction and Tyres, plus your own, edited on the page. Panels: line charts, **XY scatter**, the **g-g diagram** (with the car's grip envelope), **histograms** (share of time) and a **sector or corner table** with the best of your laps and their spread. The zoomed range, or a chosen corner, is what scatter, g-g and histograms use.
-- **Math channels:** your own formulas, for example `brk > 10 && abs(str) > 0.05` for trail braking, with `d()`, `integral()`, `smooth()` and `lag()`. They are worked out on the page (never run as code) and kept in `dataworkbench.json`. **Export CSV** of what you see.
+- **Math channels:** your own formulas, for example `brk > 10 && abs(str) > 0.05` for trail braking, with `d()`, `integral()`, `smooth()` and `lag()`. They are worked out on the page (never run as code) and kept in `data\workbench.json`. **Export CSV** of what you see.
 
 ### What the car can do (Lap analysis)
 - **Grip use:** the car's grip envelope from your own laps (the most combined G it has shown at each speed, in each direction), and how much of it each corner's entry, middle and exit use: your typical pass against your fastest.

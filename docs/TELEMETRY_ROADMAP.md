@@ -9,9 +9,9 @@ Status: **BUILT 2026-12-02, awaiting the user's review** (the user said "do them
 | TD0 | Default names for Brands Hatch Indy only (Paddock Hill Bend, Druids, Graham Hill Bend, Surtees, Clearways); every other layout starts empty |
 | TD1 | Not decided yet: the rate probe needs a real drive. Recording stays at 60 Hz (TL1b not built) |
 | TD2 | Own page `#/workbench`; "Open in workbench" on the telemetry charts (session page and Compare) |
-| TD3 | `dataworkbench.json`, a backup part ("Workbench sheets and math channels") |
+| TD3 | `data\workbench.json`, a backup part ("Workbench sheets and math channels") |
 | TD4 | Percentiles and "drivers faster here" only; no names on Lap analysis |
-| TD5 | Rating shown to the driver only (Leaderboards → My best laps), history in `dataating-history.json` |
+| TD5 | Rating shown to the driver only (Leaderboards → My best laps), history in `data\rating-history.json` |
 | TD6 | Automatic rotation: the week number picks among the 8 boards with the most drivers in the last 30 days; moderators can set a week (logged) |
 | TD7 | Every board; one switch "With my setup" (off by default); the game's own setups are sent as Stock |
 
