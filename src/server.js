@@ -57,6 +57,7 @@ import * as updates from './updates.js';
 import { perf } from './perf.js';
 import { createRateProbe, ENOUGH_S as RATE_ENOUGH_S } from './rateprobe.js';
 import * as dataquality from './dataquality.js';
+import * as gcalc from './gcalc.js';
 import * as cornernames from './cornernames.js';
 import * as timeline from './timeline.js';
 import * as workbench from './workbench.js';
@@ -366,6 +367,20 @@ function rememberRates(f) {
   const v = ratesSaved;
   setImmediate(() => { try { settings.update({ telemetryRates: v }); } catch { /* tried again when they change */ } });
 }
+channels.setAutoCheck('gforce', () => gcalc.autoCheck(db.recentConds(200), channels.currentGame()));
+// laps recorded before TL1 carry no G check: the newest 100 are checked once, in the background, a lap at a time
+setTimeout(function backfillG() {
+  let todo;
+  try { todo = db.listLaps().filter((l) => l.source === 'local' && l.cond && !JSON.parse(l.cond).gcheck).slice(0, 100); } catch { return; }
+  const step = () => {
+    const l = todo.shift();
+    if (!l) { if (todo.length === 0) console.log('[data] G check of earlier laps done'); return; }
+    if (inSession()) { setTimeout(step, 30e3); todo.unshift(l); return; } // never while driving
+    try { const c = JSON.parse(l.cond); const g = gcalc.checkLap(db.getLap(l.id)?.data); if (g) db.setLapCond(l.id, { ...c, gcheck: g }); } catch { /* the next one */ }
+    setTimeout(step, 50);
+  };
+  step();
+}, 20e3).unref?.();
 const dataQuality = () => dataquality.build({ liveRates: rateProbe.summary(), savedRates: settings.get().telemetryRates, conds: db.recentConds() });
 perf.start(); // bounded timing of this loop and of the event loop (src/perf.js, Settings → Diagnostics)
 setInterval(() => {

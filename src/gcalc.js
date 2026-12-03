@@ -3,7 +3,8 @@
 // (group 'gforce', which the game shows nowhere, so it cannot be checked by eye) against them.
 //
 //   longitudinal G = change of speed over time (±100 ms around each sample) / g
-//   lateral G      = speed² × curvature of the driven line (heading change over ±5 m of path) / g
+//   lateral G      = speed² × curvature of the driven line (heading change over ±5 m of path) / g, with AC EVO's own
+//                    sign (checked on real laps 2026-12-03: the game's lateral G is the x/z curvature mirrored)
 //
 // Both are smoothed a little (the line is noisy at 1 cm, speed at 0.01 km/h). Kerbs and slow samples are left out of
 // the check: on kerbs the car jumps and the recorded G spikes; below 40 km/h curvature from positions is too noisy.
@@ -36,7 +37,7 @@ export function pathLength(x, z) {
 
 /**
  * Calculated G of a lap's channels {t (ms), spd (km/h), x, z}: {glat, glon} arrays (in g), NaN where it cannot be worked
- * out (the first and last few samples). Lateral sign: + = turning towards +heading (counter-clockwise in x/z).
+ * out (the first and last few samples). Lateral sign: the game's (+ = clockwise in raw x/z).
  */
 export function calcG(data) {
   const { t, spd, x, z } = data;
@@ -69,7 +70,7 @@ export function calcG(data) {
     if (b < i) b = i;
     while (b < n - 1 && s[b + 1] - s[i] <= LAT_WIN_M) b++;
     const ds = s[b] - s[a];
-    if (ds > LAT_WIN_M && Number.isFinite(head[a]) && Number.isFinite(head[b])) glat[i] = (v[i] * v[i] * wrap(head[b] - head[a])) / ds / G;
+    if (ds > LAT_WIN_M && Number.isFinite(head[a]) && Number.isFinite(head[b])) glat[i] = -(v[i] * v[i] * wrap(head[b] - head[a])) / ds / G;
   }
   return { glat: smooth(glat), glon: smooth(glon) };
 }
@@ -111,6 +112,18 @@ export function checkLap(data) {
   const lon = corr(pick(data.glon), pick(c.glon));
   const ok = (k) => k && k.r != null && k.r >= AGREE.r && k.rmse <= AGREE.rmse;
   return { n: keep.length, lat: { r: r3(lat?.r), rmse: r3(lat?.rmse), sign }, lon: { r: r3(lon?.r), rmse: r3(lon?.rmse) }, agrees: !!(ok(lat) && ok(lon)) };
+}
+
+export const AUTO_MIN_LAPS = 10;
+/**
+ * The G group checked by calculation: {ok, reason} when the game's G agreed with the worked-out G on at least
+ * AUTO_MIN_LAPS laps of this game version (80 % of them), else null. conds = laps.cond of own laps, newest first.
+ */
+export function autoCheck(conds, game) {
+  if (!game) return null;
+  const s = summarise(conds.filter((c) => c?.game === game).map((c) => c.gcheck));
+  if (s.laps < AUTO_MIN_LAPS || s.verdict !== 'agrees') return null;
+  return { ok: true, reason: `Checked by calculation on AC EVO ${game}: agrees with G worked out from speed and the driven line on ${s.agree} of ${s.laps} laps.` };
 }
 
 /** Summary of the checks of many laps (laps.cond.gcheck): {laps, agree, latSign, verdict: 'agrees' | 'differs' | 'mixed' | 'none'}. */

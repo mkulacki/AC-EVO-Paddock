@@ -92,3 +92,18 @@ test('data quality summary: timing jump after a game update, G verdict, remember
   assert.equal(calm.rates.state, 'unknown');
   assert.equal(dq.build({}).timing.state, 'unknown');
 });
+
+test('G group checked by calculation: 10+ agreeing laps of this game version, never another version', async () => {
+  const { autoCheck } = await import('../src/gcalc.js');
+  const ok = { agrees: true, lat: { sign: 1 } }, bad = { agrees: false, lat: { sign: 1 } };
+  const conds = (n, game, g = ok) => Array.from({ length: n }, () => ({ game, gcheck: g }));
+  assert.equal(autoCheck(conds(9, '1.0'), '1.0'), null, 'too few laps');
+  assert.match(autoCheck(conds(12, '1.0'), '1.0').reason, /12 of 12 laps/);
+  assert.equal(autoCheck(conds(12, '0.9'), '1.0'), null, 'another game version does not count');
+  assert.equal(autoCheck([...conds(6, '1.0'), ...conds(6, '1.0', bad)], '1.0'), null, 'half of them disagree');
+  assert.equal(autoCheck(conds(12, '1.0'), null), null, 'game version not known');
+  const channels = await import('../src/channels.js');
+  assert.equal(channels.status('gforce'), 'unverified');
+  channels.setAutoCheck('gforce', () => ({ ok: true, reason: 'test' }));
+  assert.equal(channels.status('gforce'), 'verified');
+});

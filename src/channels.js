@@ -36,7 +36,7 @@ export const GROUPS = {
   trackLimits: { label: 'Track limits (lap valid flag, tyres off track)', builtIn: 'verified', via: 'shm',
     note: 'Checked in game: invalid laps match the game.' },
   gforce: { label: 'Lateral and longitudinal G', builtIn: 'unverified', via: 'shm',
-    note: 'The game shows no G values to compare with. Used only for the replay G circle and to pick cornering samples.' },
+    note: 'The game shows no G values to compare with, so Paddock checks them by itself against G worked out from speed and the driven line (counted as checked after 10 agreeing laps of a game version).' },
   setupProbe: { label: 'Pit-box readings: tyre pressures, camber, brake bias, fuel', confirmable: true, via: 'shm',
     note: 'Used to recognise the setup of every lap.', check: 'Load a saved setup, stand in the pit box and compare the values with that setup.' },
   conditions: { label: 'Air and track temperature', confirmable: true, via: 'shm',
@@ -125,10 +125,15 @@ const fmtWhen = (at) => (at ? new Date(at).toISOString().slice(0, 10) : 'an unkn
  * Everything about one group now: {status, state, reason, needsRecheck, record}. car: the car the readings are about
  * (only matters for perCar groups); without one, a perCar check counts for the car it was made with.
  */
+const autoChecks = new Map(); // TL1: id -> () => {ok, reason} | null (the G group, checked by calculation)
+/** A check Paddock makes by itself for a group the game shows nowhere (kept 60 s: evaluate runs often). */
+export function setAutoCheck(id, fn) { let at = 0, v = null; autoChecks.set(id, () => { if (Date.now() - at > 60e3) { at = Date.now(); try { v = fn(); } catch { v = null; } } return v; }); }
 export function evaluate(id, { car = null } = {}) {
   const g = GROUPS[id];
   if (!g) throw new Error(`Unknown telemetry group ${id}`);
   const out = (status, reason, extra = {}) => ({ status, state: status === 'mismatch' ? 'unsupported' : status, reason, needsRecheck: false, record: null, ...extra });
+  const auto = g.builtIn === 'unverified' && autoChecks.get(id)?.();
+  if (auto?.ok) return out('verified', auto.reason, { builtIn: true, auto: true });
   if (g.builtIn) return out(g.builtIn, g.builtIn === 'verified' ? 'Checked in game during development.' : 'Cannot be checked against the game.', { builtIn: true });
   const r = records()[id];
   if (!r) return out('unverified', 'Not checked against the game yet.');

@@ -112,7 +112,7 @@ export class MockSource {
     return { wheels, tyresOut: 0, kerb: 0, probe, carData,
       packetId: this.packet, gPacketId: Math.floor(this.packet / 2), status: 2, gas: thr[lo], brake: brk[lo], clutch: 0, gear, rpm: Math.round(4000 + ((kmh % 45) / 45) * 4000),
       fuel: Math.max(0, 60 - (this.lapCount + lo / n) * 2.3), // litres: 2.3 a lap from a 60 L tank
-      steer: Math.max(-1, Math.min(1, p.curv * 30)), speed: kmh, glat: (v[lo] ** 2) * p.curv / G,
+      steer: Math.max(-1, Math.min(1, p.curv * 30)), speed: kmh, glat: -(v[lo] ** 2) * p.curv / G, // the game's lateral sign (see src/gcalc.js)
       glon: (v[(lo + 1) % n] ** 2 - v[lo] ** 2) / 2 / G, // track points are 1 m apart: dv/dt = d(v²/2)/ds
       tc: 0, abs: 0,
       lapTimeMs, lastLapMs: this.lastLapMs, bestLapMs: this.bestLapMs, lapCount: this.lapCount,
