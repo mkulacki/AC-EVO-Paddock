@@ -125,11 +125,20 @@ export function upshifts(traces) {
   const out = [];
   for (const tr of traces) {
     const { R } = tr;
+    // AC EVO reports neutral (0) for a moment during every shift (3 → 0 → 4 on real laps): a short neutral between
+    // two gears is one shift; the speed and revs are the last sample in the old gear
+    let lastG = 0, lastI = -1;
     for (let i = 1; i < R.n; i++) {
-      if (R.gear[i] === R.gear[i - 1] + 1 && R.gear[i - 1] >= 1 && R.thr[i - 1] > 0.9) {
-        const j = Math.max(0, i - 2);
-        out.push({ from: R.gear[i - 1], to: R.gear[i], kmh: R.spd[j], rpm: R.rpm[j], lap: tr.meta?.id ?? null });
+      const g = R.gear[i];
+      if (g >= 1 && R.gear[i - 1] !== g && lastG >= 1 && g === lastG + 1 && (i - lastI) * R.step <= 20) {
+        // the game cuts the throttle for the shift itself: full throttle somewhere in the 15 m before it counts
+        const back = Math.max(0, lastI - Math.round(15 / R.step));
+        let j = -1; for (let q = lastI; q >= back; q--) if (R.thr[q] > 0.9) { j = q; break; }
+        if (j < 0) { lastG = g; lastI = i; continue; }
+        j = lastI;
+        out.push({ from: lastG, to: g, kmh: R.spd[j], rpm: R.rpm[j], lap: tr.meta?.id ?? null });
       }
+      if (g >= 1) { lastG = g; lastI = i; }
     }
   }
   return out;
@@ -202,17 +211,19 @@ function distToPolyline(px, pz, xs, zs) {
  * Space left to the track edge per corner, for one pass: at turn-in and exit to the outside edge, at the apex to the
  * inside edge (inside = the edge nearer at the apex). halfWidth = half the car's width (m).
  */
+export const WIDTH_SPAN_M = 150, WIDTH_APEX_M = 30;
 export function passWidth(R, c, model, halfWidth = 1.0) {
   const step = R.step, win = Math.round(100 / step);
   let apex = Math.max(c.a, c.apexIdx - win);
   for (let i = apex; i <= Math.min(c.b, c.apexIdx + win); i++) if (R.spd[i] < R.spd[apex]) apex = i;
-  let maxS = 0; for (let i = c.a; i <= c.b; i++) maxS = Math.max(maxS, Math.abs(R.str[i]));
-  let tin = apex; for (let i = apex; i >= c.a; i--) { if (Math.abs(R.str[i]) < 0.15 * maxS) break; tin = i; }
-  let tout = apex; for (let i = apex; i <= c.b; i++) { if (Math.abs(R.str[i]) < 0.15 * maxS) break; tout = i; }
   const edge = (i) => ({ l: distToPolyline(R.x[i], R.z[i], model.left.x, model.left.z), r: distToPolyline(R.x[i], R.z[i], model.right.x, model.right.z) });
   const ea = edge(apex), inside = ea.l < ea.r ? 'l' : 'r', outside = inside === 'l' ? 'r' : 'l';
-  const m = (e, side) => r2(e[side] - halfWidth);
-  return { turnIn: m(edge(tin), outside), apex: m(ea, inside), exit: m(edge(tout), outside), turnInAt: Math.round(R.d[tin]), exitAt: Math.round(R.d[tout]) };
+  const span = Math.round(WIDTH_SPAN_M / step), near = Math.round(WIDTH_APEX_M / step);
+  // the point of a window closest to one edge (sampled every ~2 m: the polyline search is the costly part)
+  const closest = (from, to, side) => { let best = null; const st = Math.max(1, Math.round(2 / step)); for (let i = from; i <= to; i += st) { const e = edge(i)[side]; if (!best || e < best.e) best = { i, e }; } return best; };
+  const tin = closest(Math.max(c.a, apex - span), apex, outside), ap = closest(Math.max(c.a, apex - near), Math.min(c.b, apex + near), inside), tout = closest(apex, Math.min(c.b, apex + span), outside);
+  const m = (p) => (p ? r2(p.e - halfWidth) : null);
+  return { turnIn: m(tin), apex: m(ap), exit: m(tout), turnInAt: tin ? Math.round(R.d[tin.i]) : null, exitAt: tout ? Math.round(R.d[tout.i]) : null };
 }
 
 // ---------------------------------------------------------------- the page's view

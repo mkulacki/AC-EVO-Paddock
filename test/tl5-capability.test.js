@@ -68,3 +68,15 @@ test('the page view on mock laps: envelope, grip per corner, shift table; no tra
   assert.equal(v.width, null);
   assert.ok(Array.isArray(v.shift.pairs));
 });
+
+test('real-data fix: a short neutral during the shift (3 → 0 → 4) is one upshift; the throttle cut does not hide it', () => {
+  const gears = [...Array(50).fill(3), 0, 0, 0, ...Array(50).fill(4)];
+  const tr = trace(gears.length, (i) => ({ gear: gears[i], spd: 100 + i, rpm: gears[i] === 3 ? 7000 + i * 10 : 5500, thr: i >= 48 && i <= 54 ? 0.2 : 1 }), 1);
+  const s = cap.upshifts([tr]);
+  assert.equal(s.length, 1);
+  assert.deepEqual([s[0].from, s[0].to, s[0].kmh, s[0].rpm], [3, 4, 149, 7490]);
+  // a downshift through neutral is not an upshift; a long neutral (stopped in the pits) is not a shift
+  const down = trace(60, (i) => ({ gear: i < 30 ? 4 : i < 32 ? 0 : 3, spd: 100, thr: 1 }), 1);
+  const long = trace(80, (i) => ({ gear: i < 20 ? 2 : i < 60 ? 0 : 3, spd: 100, thr: 1 }), 1);
+  assert.equal(cap.upshifts([down, long]).length, 0);
+});

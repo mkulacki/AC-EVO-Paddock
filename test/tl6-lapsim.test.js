@@ -58,13 +58,17 @@ test('carLimit: a target when the simulation beats your best; "too small" when i
   assert.equal(sim.carLimit({ model, env: { bands: [] }, grid, corners, bestMs: 15000, vMaxKmh: 300 }).state, 'none');
 });
 
-test('understeer: more steering for the same curve at high grip reads above 100 %', () => {
-  // gentle cornering: str = 0.1 at 0.4 g; hard: the car needs 30 % more steering per curve at 1.2 g
-  const mk = (ay, extra) => { const v = 25, kappa = (ay * 9.81) / (v * v), base = 0.1 / ((0.4 * 9.81) / (v * v)); return { spd: v * 3.6, str: base * kappa * extra, glat: ay }; };
-  const n = 400, R = { n, step: 1, spd: [], str: [] }, glat = [];
-  for (let i = 0; i < n; i++) { const s = i < 200 ? mk(0.4, 1) : mk(1.2, 1.3); R.spd.push(s.spd); R.str.push(s.str); glat.push(s.glat); }
+test('understeer: speed taken out; a hairpin driven in the linear range reads 100 %, past the grip limit more', () => {
+  // a car with steer = a·curvature + k·lateralG (a = 3, k = 0.04 per g) at many speeds; at 1.2 g it needs 30 % more
+  const A = 3, K = 0.04, R = { n: 0, step: 1, spd: [], str: [] }, glat = [];
+  const add = (kmh, ay, extra = 1) => { const v = kmh / 3.6, kappa = (ay * 9.81) / (v * v); R.spd.push(kmh); R.str.push((A * kappa + K * ay) * extra); glat.push(ay); R.n++; };
+  for (let i = 0; i < 400; i++) add(50 + (i % 20) * 8, 0.2 + (i % 7) * 0.05);
+  add(60, 1.0); add(220, 1.0); add(180, 1.2, 1.3);
   const m = sim.understeerModel([{ R, glat }]);
   assert.ok(m);
-  assert.ok(near(m.at(R, glat, 300), 1.3, 0.01), String(m.at(R, glat, 300)));
-  assert.equal(m.at(R, glat, 100), null, 'gentle samples are the baseline, not measured');
+  assert.ok(near(m.a, A, 0.01) && near(m.k, K, 0.001), `a ${m.a} k ${m.k}`);
+  assert.ok(near(m.at(R, glat, 400), 1, 0.01), 'slow hairpin, linear: 100 %');
+  assert.ok(near(m.at(R, glat, 401), 1, 0.01), 'fast corner, linear: 100 % (the old ratio read this as understeer)');
+  assert.ok(near(m.at(R, glat, 402), 1.3, 0.01), 'past the limit: 130 %');
+  assert.equal(m.at(R, glat, 10), null, 'gentle samples are the baseline, not measured');
 });

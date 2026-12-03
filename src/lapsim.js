@@ -129,14 +129,26 @@ export function carLimit({ model, env, grid, corners, bestMs, vMaxKmh }) {
  * traces: [{R, glat}] of the car; returns {baseline, at(R, glat, i) -> ratio or null}.
  */
 export function understeerModel(traces) {
-  const base = [];
+  // Steering needed for a curve: steer = a·curvature + k·lateralG (the geometric part, plus the car's own understeer
+  // gradient), fitted by least squares on gentle cornering (0.15 … 0.6 g), where tyres behave linearly. A ratio of steer
+  // per curvature alone rises with speed even on a neutral car (the k·v² part), which made fast corners look like
+  // understeer and hairpins like oversteer on real laps: the fit takes speed out. (Real-data fix, 2026-12-03.)
+  let sxx = 0, sxy = 0, syy = 0, sxs = 0, sys = 0, n = 0;
   for (const tr of traces) for (let i = 0; i < tr.R.n; i++) {
     const v = tr.R.spd[i] / 3.6, ay = Math.abs(tr.glat[i]), s = Math.abs(tr.R.str[i]);
-    if (tr.R.spd[i] < MIN_KMH || !(ay > 0.25 && ay < 0.6) || s < 0.02) continue;
-    base.push((s * v * v) / (ay * G));
+    if (tr.R.spd[i] < MIN_KMH || !(ay > 0.15 && ay < 0.6) || s < 0.01) continue;
+    const kappa = (ay * G) / (v * v);
+    sxx += kappa * kappa; sxy += kappa * ay; syy += ay * ay; sxs += kappa * s; sys += ay * s; n++;
   }
-  if (base.length < 50) return null;
-  base.sort((a, b) => a - b);
-  const baseline = base[base.length >> 1];
-  return { baseline, at: (R, glat, i) => { const v = R.spd[i] / 3.6, ay = Math.abs(glat[i]), s = Math.abs(R.str[i]); if (R.spd[i] < MIN_KMH || ay < 0.8 || s < 0.02) return null; return (s * v * v) / (ay * G) / baseline; } };
+  if (n < 50) return null;
+  const det = sxx * syy - sxy * sxy;
+  let a, k;
+  if (Math.abs(det) > 1e-6 * sxx * syy) { a = (sxs * syy - sys * sxy) / det; k = (sys * sxx - sxs * sxy) / det; }
+  if (!(a > 0)) { a = sxs / sxx; k = 0; } // curvature and G moved together (one speed): geometry only
+  return { a, k, samples: n, at: (R, glat, i) => {
+    const v = R.spd[i] / 3.6, ay = Math.abs(glat[i]), s = Math.abs(R.str[i]);
+    if (R.spd[i] < MIN_KMH || ay < 0.8 || s < 0.01) return null;
+    const need = a * ((ay * G) / (v * v)) + k * ay;
+    return need > 0 ? s / need : null;
+  } };
 }
