@@ -349,8 +349,23 @@ export async function viewLeaderboard(view, cleanup, params) {
       <div class="cbx"><input id="${id}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}List" autocomplete="off" spellcheck="false"
         data-value="${esc(v)}" value="${esc(items.find((x) => x.v === v)?.label ?? '')}"><ul id="${id}List" role="listbox" aria-label="${label}" hidden></ul></div></div>`;
     pick.innerHTML = `${field('lbTrack', 'Track', tracks, trackKey(c))}${field('lbCar', 'Car', cars, comboKey(c))}
+      <div class="lb-field lb-drive"><button class="primary go small" id="lbRace" title="${c.cls
+        ? 'Open the Race tab with this track picked (a class board: your car stays as it is there)' : 'Open the Race tab with this track and car picked'}">Drive it</button></div>
       <div class="lb-field"><label for="lbGame" class="muted">Game version</label><select id="lbGame"></select></div>`;
     drawGame();
+    // Drive it: the board's track (and car) in the Race tab; the game's names are looked up in its catalogue
+    $('#lbRace').addEventListener('click', async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      try {
+        const q = new URLSearchParams({ track: c.track, layout: c.layout ?? '', car: c.cls ? '' : c.car });
+        const r = await api(`/api/race/resolve?${q}`);
+        if (!r.track) { alert(`${trackLabel(c)} is not in your game's track list.`); return; }
+        const to = new URLSearchParams({ track: r.track.id, layout: r.track.layout });
+        if (r.car) to.set('car', r.car.id);
+        location.hash = `#/race?${to}`;
+      } catch (err) { alert(`Could not open the Race tab: ${err.message}`); }
+      finally { b.disabled = false; }
+    });
     combobox($('#lbTrack'), tracks, (v) => {
       // the same car (or class) on the new track if it has laps there, else your own car there, else its first board
       const on = state.combos.filter((x) => trackKey(x) === v);

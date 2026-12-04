@@ -379,6 +379,20 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
   asShow(assistOff() ?? s.assistOff);
   const onAssist = (e) => { if (document.body.contains($('#asOff'))) asShow(e.detail.off); else window.removeEventListener('paddock:assist', onAssist); };
   window.addEventListener('paddock:assist', onAssist);
+  // the sidebar's Live switches: the spotter and the HUD look on this page follow them, so a save made here (which
+  // sends the whole spotter / HUD) never undoes a switch flipped in the sidebar, the game or another tab
+  let swLayout;
+  const onSwitches = async (e) => {
+    if (!document.body.contains($('#spOn'))) { window.removeEventListener('paddock:switches', onSwitches); return; }
+    const x = e.detail;
+    sp = { ...sp, on: x.spotter, points: x.spotterPoints };
+    $('#spOn').checked = x.spotter; $('#spPoints').value = x.spotterPoints;
+    if (swLayout !== undefined && x.layout.current !== swLayout) {
+      try { hudCfg = (await api('/api/settings')).hud; hudShow(); } catch { /* shown again the next time the page opens */ }
+    }
+    swLayout = x.layout.current;
+  };
+  window.addEventListener('paddock:switches', onSwitches);
   $('#asOff').onchange = async (e) => {
     try { const r = await setAssist(e.target.checked); asShow(r.off); if (!r.saved) $('#akState').textContent = `Switched, but not saved: ${r.error}`; }
     catch (err) { e.target.checked = !e.target.checked; $('#akState').textContent = err.message; }

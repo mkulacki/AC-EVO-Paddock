@@ -15,6 +15,7 @@ import { viewLeaderboard } from './leaderboard.js';
 import { viewSetups } from './setups.js';
 import { initSpotter } from './spotter.js';
 import { initAssist } from './assist.js';
+import { initSwitches } from './switches.js';
 import { viewSessions } from './sessions.js';
 import { viewHome } from './home.js';
 import { viewWelcome } from './welcome.js';
@@ -37,17 +38,20 @@ const statusEl = $('#status');
 const events = location.search.includes('noevents') ? new EventTarget() : new EventSource('/api/events');
 initSpotter(events); // audio brake cues play from this page
 initAssist(events); // PL9: the switch for the HUD and every cue (sidebar, Alt+Q, Ctrl+K)
+initSwitches(events); // the sidebar's Live switches: HUD, overlay, spotter, marking, recording, sharing, target, layout
 // brake points marked in the game: the track page listens for these
 events.addEventListener('brakemarks', (e) => window.dispatchEvent(new CustomEvent('paddock:brakemarks', { detail: JSON.parse(e.data) })));
 events.addEventListener('status', (e) => {
   const { state, live } = JSON.parse(e.data);
   const recording = state.status === 'live' && live;
-  statusEl.className = `status ${recording ? 'live' : state.connected ? 'idle' : ''}`;
+  // "Record laps" switched off in the sidebar: on track, nothing is saved, and the status says so in amber
+  const paused = !!state.paused;
+  statusEl.className = `status ${recording ? (paused ? 'paused' : 'live') : state.connected ? 'idle' : ''}`;
   statusEl.querySelector('.txt').textContent = recording
-    ? `Recording ${prettyName(live.car)} at ${prettyName(live.track)}, ${fmt(live.lapTimeMs)}`
-    : STATUS_TEXT[state.status] || `AC EVO: ${state.status}`;
+    ? `${paused ? 'Not recording (paused)' : 'Recording'} ${prettyName(live.car)} at ${prettyName(live.track)}, ${fmt(live.lapTimeMs)}`
+    : `${STATUS_TEXT[state.status] || `AC EVO: ${state.status}`}${paused ? ' · recording paused' : ''}`;
   // the title also carries the text in the collapsed sidebar, where only the dot shows
-  statusEl.title = `${statusEl.querySelector('.txt').textContent}${recording ? '. Every lap you finish is saved.' : ''}`;
+  statusEl.title = `${statusEl.querySelector('.txt').textContent}${recording ? (paused ? '. Laps you finish are NOT saved.' : '. Every lap you finish is saved.') : ''}`;
 });
 events.addEventListener('lap', () => { if (currentRoute === 'laps' || currentRoute === 'home') clearTimeout(reloadT), (reloadT = setTimeout(render, 500)); });
 // a session report was just made: a dot on the Sessions tab until it is opened (the desktop app also notifies)
@@ -96,27 +100,40 @@ api('/api/status').then((s) => {
   }
 });
 
-// A red strip on every page while you are not signed in with Steam: laps don't reach the online leaderboards until
-// you are. × hides it until Paddock restarts (sessionStorage); it goes away by itself once you sign in. Not in the demo.
-const STEAM_BAR_OFF = 'steamBar.closed';
+// A big red banner across every page while you are not signed in with Steam: laps don't reach the online leaderboards
+// until you are. "Sign in with Steam" starts the sign-in at once; "Dismiss" hides it only until Paddock starts again
+// (kept against the server's start time, so it comes back at every start, also in a browser tab left open). It goes
+// away by itself once you sign in. Not in the demo.
+const STEAM_BAR_OFF = 'steamBar.dismissed';
 async function steamBar() {
   let st, b;
   try { [st, b] = await Promise.all([api('/api/status'), api('/api/board/status')]); } catch { return; } // unknown: say nothing
-  let closed = false; try { closed = sessionStorage.getItem(STEAM_BAR_OFF) === '1'; } catch { /* private mode */ }
-  const show = !st.demo && !b.signedIn && !closed;
+  let dismissed = null; try { dismissed = localStorage.getItem(STEAM_BAR_OFF); } catch { /* private mode */ }
+  const show = !st.demo && !b.signedIn && dismissed !== String(st.startedAt);
   const bar = document.getElementById('steamBar');
   if (!show) { bar?.remove(); return; }
   if (bar) return;
   document.body.insertAdjacentHTML('beforeend', `<div class="steam-bar" id="steamBar" role="alert">
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 18 17H2z"/><path d="M10 8v4M10 14.4v.1"/></svg>
-    <span><b>Not signed in with Steam.</b> Your laps are not saved to the online leaderboards until you sign in.</span>
-    <a href="#/leaderboard?tab=settings">Sign in with Steam</a>
-    <button type="button" class="steam-bar-x" aria-label="Close until Paddock restarts" title="Close until Paddock restarts">×</button></div>`);
-  document.querySelector('#steamBar .steam-bar-x').addEventListener('click', () => {
-    try { sessionStorage.setItem(STEAM_BAR_OFF, '1'); } catch { /* private mode: closed for this page only */ }
+    <div class="steam-bar-txt"><b>You are not signed in with Steam</b>
+      <span id="steamBarMsg">Your laps are NOT saved to the online leaderboards. Sign in once and your best laps count.</span></div>
+    <button type="button" class="steam-bar-in" id="steamIn">Sign in with Steam</button>
+    <button type="button" class="steam-bar-x" id="steamDismiss" title="Hide this until Paddock starts again">Dismiss</button></div>`);
+  document.getElementById('steamIn').addEventListener('click', async (e) => {
+    const btn = e.currentTarget; btn.disabled = true;
+    try {
+      const r = await post('/api/board/login', {});
+      window.open(r.url, '_blank'); // the desktop app opens it in the normal browser
+      document.getElementById('steamBarMsg').textContent = 'Finish the sign-in in your browser. This banner goes away by itself once you are signed in.';
+    } catch (err) { document.getElementById('steamBarMsg').textContent = `Sign-in could not start: ${err.message}`; }
+    btn.disabled = false;
+  });
+  document.getElementById('steamDismiss').addEventListener('click', () => {
+    try { localStorage.setItem(STEAM_BAR_OFF, String(st.startedAt)); } catch { /* private mode: hidden for this page only */ }
     document.getElementById('steamBar')?.remove();
   });
 }
+events.addEventListener('board', steamBar); // the sign-in finished (src/server.js /api/board/callback)
 steamBar();
 window.addEventListener('hashchange', steamBar);
 window.addEventListener('focus', steamBar);

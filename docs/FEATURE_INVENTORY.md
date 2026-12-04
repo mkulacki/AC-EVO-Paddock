@@ -155,3 +155,14 @@ How the platform plan PL1–PL11 (a local operator plan, not in the repo; phase 
 | Corner names, session timeline | Done (TL2) | Tracks → Corners; session page → Timeline; Brands Hatch Indy default names |
 | Board lap as HUD reference, field benchmarks, rating | Done (TL7) | Leaderboards → Settings; Lap analysis → How the field drives it; My best laps. HUD 0.16.0 label unchecked in game |
 | Weekly challenges, setups on board laps | Built, **server not deployed** (TL8) | migration 0005 + Worker, local board only; needs PL10 first |
+
+## Sidebar Live switches and sign-in banner (2026-12-04, unreleased)
+
+| Capability | Status | Where / note |
+| --- | --- | --- |
+| Live switches in the sidebar: in-game HUD, desktop overlay (desktop app only), brake spotter + Best lap / My marks | Built | `public/switches.js`, `src/switches.js`, `GET/POST /api/switches`; in-game HUD off = `settings.hudGameOff` (the bridge sends `{off: true}`; the overlay keeps its data) |
+| More switches: mark brake points, record laps (pause), share laps online, HUD target, HUD layout | Built, to be trimmed by the user | the "More/Less" fold is remembered per browser; a pause is memory only (every start records again) and shows amber in the status line |
+| "All off" (the PL9 kill switch) under the Live switches | Built | holds HUD, overlay data and every cue off whatever the switches say; switches show as held |
+| Icon rail: switches as lit / dim icons | Built | choices (target, layout, spotter points) hidden in the rail |
+| Leaderboards → **Drive it** next to Track and Car | Built | `GET /api/race/resolve` (game names → catalogue ids), `#/race?track=&layout=&car=`; class boards pass the track only |
+| Steam sign-in banner: big, red, every page, *Sign in with Steam* starts the sign-in, *Dismiss* until Paddock starts again | Built | `public/app.js` `steamBar`; dismissal kept against `/api/status` `startedAt` |

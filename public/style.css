@@ -1208,23 +1208,26 @@ a.card.stat:hover { transform: translateY(-1px); }
 body:has(#demoBar) main { padding-bottom: 104px; }
 body:has(#demoBar) .actionbar { bottom: 88px; }
 
-/* not signed in with Steam: a red strip across the top of the page (app.js steamBar) */
-.steam-bar { position: fixed; top: 0; left: var(--side-w); right: 0; z-index: 40; display: flex; align-items: center; gap: 12px;
-  min-height: 44px; padding: 8px 12px 8px 20px; background: #c0262f; color: #fff; font-size: var(--fs-sm); box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
+/* not signed in with Steam: a big red banner across the top of every page (app.js steamBar) */
+.steam-bar { position: fixed; top: 0; left: var(--side-w); right: 0; z-index: 40; display: flex; align-items: center; gap: 16px;
+  min-height: 68px; box-sizing: border-box; padding: 10px 16px 10px 22px; background: #c0262f; color: #fff; font-size: var(--fs-md); box-shadow: 0 6px 20px rgba(0, 0, 0, .25);
   animation: steam-in .25s ease-out; }
-.steam-bar svg { width: 18px; height: 18px; flex: none; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-.steam-bar span { flex: 1; min-width: 0; }
-.steam-bar a { color: #fff; font-weight: 700; white-space: nowrap; }
-.steam-bar a:hover { color: #fff; text-decoration-thickness: 2px; }
-.steam-bar-x { flex: none; width: 30px; height: 30px; padding: 0; display: grid; place-items: center; font-size: 20px; line-height: 1;
-  background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, .35); }
-.steam-bar-x:hover:not(:disabled) { background: rgba(255, 255, 255, .16); color: #fff; border-color: #fff; }
+.steam-bar svg { width: 28px; height: 28px; flex: none; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.steam-bar-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.3; }
+.steam-bar-txt b { font-size: 17px; font-weight: 800; letter-spacing: .01em; }
+.steam-bar-txt span { opacity: .95; }
+.steam-bar button { flex: none; white-space: nowrap; font-weight: 700; }
+.steam-bar .steam-bar-in { padding: 9px 18px; font-size: var(--fs-md); background: #fff; color: #a81b27; border: 1px solid #fff; }
+.steam-bar .steam-bar-in:hover:not(:disabled) { background: #ffe9ea; color: #8e1520; border-color: #fff; }
+.steam-bar .steam-bar-x { padding: 8px 14px; background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, .5); }
+.steam-bar .steam-bar-x:hover:not(:disabled) { background: rgba(255, 255, 255, .16); color: #fff; border-color: #fff; }
 .steam-bar :focus-visible { outline-color: #fff; }
-body:has(#steamBar) main { padding-top: 72px; }
-body:has(#steamBar) main.busy::before { top: 44px; }
+body:has(#steamBar) main { padding-top: 96px; }
+body:has(#steamBar) main.busy::before { top: 68px; }
 @keyframes steam-in { from { transform: translateY(-100%); } }
 @media (prefers-reduced-motion: reduce) { .steam-bar { animation: none; } }
-body:has(#steamBar) .tele-side, body:has(#steamBar) .hud-preview { top: 60px; }
+body:has(#steamBar) .tele-side, body:has(#steamBar) .hud-preview { top: 84px; }
+
 
 /* ======================================================================== visual overhaul (2026-11-26, feature/visual-overhaul)
    From flat square monitor panels to a lit, layered cockpit: an ambient-lit page, glass sidebar and bars, rounded
@@ -1580,9 +1583,9 @@ table.setups tbody tr.on td:first-child { box-shadow: inset 3px 0 0 var(--accent
 
 /* ---- the Steam strip: still red and impossible to miss, now a lit band */
 .steam-bar { background: linear-gradient(90deg, #a81b27, #d02f39 60%, #b8222d); box-shadow: 0 10px 30px -8px rgba(192, 38, 47, .55); }
-.steam-bar a { padding: 5px 12px; border-radius: 8px; background: rgba(255, 255, 255, .16); text-decoration: none; }
-.steam-bar a:hover { background: rgba(255, 255, 255, .26); }
-.steam-bar-x { border-radius: 8px; box-shadow: none; }
+.steam-bar button { border-radius: 8px; }
+.steam-bar .steam-bar-in { box-shadow: 0 4px 14px -4px rgba(0, 0, 0, .45); }
+.steam-bar .steam-bar-x { box-shadow: none; }
 
 /* ---- loading: a lit bar, and a shimmer over placeholders */
 main.busy::before { height: 3px; background: linear-gradient(90deg, transparent, var(--accent), transparent); box-shadow: var(--glow-accent); }
@@ -1722,3 +1725,46 @@ button.mini:hover:not(:disabled) { background: var(--card-bg); border-color: var
 .ch-head { gap: 10px; align-items: center; }
 .ch-tag { display: inline-block; font: 700 11px/1 var(--font-body, inherit); text-transform: uppercase; letter-spacing: .06em; padding: 4px 7px; border-radius: 5px; background: var(--accent); color: var(--on-accent); margin-right: 4px; }
 .ch-table { margin-top: 8px; font-size: 13px; }
+
+/* sidebar Live switches (public/switches.js): compact rows with a pill toggle; the icon lights up while on */
+.live-sw, .lsw-more { display: flex; flex-direction: column; gap: 1px; }
+.live-sw[hidden], .lsw-more[hidden] { display: none; }
+.lsw-head { display: flex; align-items: center; padding: 0 4px 2px 10px; font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); }
+.lsw-head .spacer { flex: 1; }
+button.lsw-more-btn { padding: 1px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-muted); background: transparent; border: 0; box-shadow: none; }
+button.lsw-more-btn:hover:not(:disabled) { color: var(--text-primary); background: transparent; }
+.lsw { display: flex; align-items: center; gap: 10px; width: 100%; height: 27px; min-height: 0; margin: 0; box-sizing: border-box; padding: 0 6px 0 10px; font-size: var(--fs-xs); font-weight: 600; line-height: 1.2;
+  color: var(--text-secondary); background: transparent; border: 0; border-radius: var(--radius-ctl); box-shadow: none; text-align: left; cursor: pointer; }
+button.lsw:hover:not(:disabled), label.lsw:hover { color: var(--text-primary); background: var(--surface-2); border-color: transparent; }
+.side .lsw svg { width: 16px; height: 16px; color: var(--text-muted); transition: color .15s; }
+.side .lsw.on svg { color: var(--accent-text); }
+.lsw .lbl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lsw .tog { flex: none; position: relative; width: 26px; height: 14px; box-sizing: border-box; border-radius: 7px; background: var(--surface-3); border: 1px solid var(--border-strong); transition: background .15s, border-color .15s; }
+.lsw .tog::after { content: ''; position: absolute; top: 1px; left: 1px; width: 10px; height: 10px; border-radius: 50%; background: var(--text-muted); transition: transform .15s, background .15s; }
+.lsw.on .tog { background: var(--accent); border-color: var(--accent); }
+.lsw.on .tog::after { transform: translateX(12px); background: var(--on-accent); }
+.lsw.held { opacity: .5; }
+.lsw.warn, .side .lsw.warn svg { color: var(--warning); }
+.lsw.warn:not(.on) .tog { border-color: var(--warning); }
+.lsw.hint:not(.on) .lbl { color: var(--text-muted); }
+.lsw-choice { cursor: default; }
+.lsw-choice { gap: 8px; }
+.lsw-choice select { flex: none; width: 72px; height: 22px; min-height: 0; padding: 0 4px; font-size: 11px; }
+.lsw-sub { padding: 0 6px 4px 36px; }
+.lsw-seg { display: flex; width: 100%; box-sizing: border-box; }
+.lsw-seg button { flex: 1; padding: 2px 6px; font-size: 11px; }
+.assist-btn .lbl { flex: 1; }
+.assist-btn kbd { font-size: 10px; }
+.assist-btn.off kbd { color: #14120a; border-color: rgba(20, 18, 10, .5); }
+.status.paused { color: var(--warning); }
+.status.paused .dot { background: var(--warning); box-shadow: 0 0 0 3px rgba(245, 197, 24, .2); }
+/* the icon rail: only the on/off switches, as icons (lit = on, dim = off) */
+html.side-collapsed .lsw-head, html.side-collapsed .lsw-sub, html.side-collapsed .lsw-choice, html.side-collapsed .lsw .tog, html.side-collapsed .assist-btn kbd { display: none; }
+html.side-collapsed .lsw-more[hidden] { display: flex; }
+html.side-collapsed .lsw { justify-content: center; padding: 6px; width: auto; height: auto; }
+html.side-collapsed .side .lsw svg { width: 18px; height: 18px; }
+html.side-collapsed .lsw:not(.on) svg { opacity: .45; }
+html.side-collapsed .lsw.on { background: var(--accent-soft); }
+/* Leaderboards: Drive it next to the track and car (opens the Race tab with them picked) */
+.lb-drive button { height: 34px; }
+.lsw-choice select[data-pick=target] { width: 58px; }
