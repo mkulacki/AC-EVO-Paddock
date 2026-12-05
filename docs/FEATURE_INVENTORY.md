@@ -118,7 +118,7 @@ Race tab (Content-Manager-style launcher: practice, hotlap, quick race, race wee
 | Automated tests | Done (P1, extended PL1–PL3, TL1–TL8): `npm test` 500/500, `npm run check` 188/188, `npm run test:browser` 28/28, `npm run test:electron` 498+/498+ (2026-12-03); one command `npm run verify` |
 | Lint / type checks | `node --check` only; TypeScript evaluated and not adopted (D-PL2-1). CI workflow `.github/workflows/ci.yml` added in PL2, not yet run on GitHub |
 | `src/server.js` router + loop + orchestration in one file | Refactor (gradual) |
-| Shared-memory offsets for car data and setup fingerprint | **Unverified in game** (check drive `#/checkdrive`, TL1). Exception: **lateral and longitudinal G are checked by calculation** on the driver's real laps (49 of 49 agree with G worked out from speed and the driven line on AC EVO 0.9.1, 2026-12-03; lateral sign mirrored) |
+| Shared-memory offsets for car data and setup fingerprint | **Unverified in game** (check drive, now the telemetry section of Tests `#/tests`, TL1). Exception: **lateral and longitudinal G are checked by calculation** on the driver's real laps (49 of 49 agree with G worked out from speed and the driven line on AC EVO 0.9.1, 2026-12-03; lateral sign mirrored) |
 | Broken features found in the baseline | None. All main endpoints return 200 with seeded mock data |
 | Recording performance | PL3 (2026-11-24): bounded timing in Diagnostics (`src/perf.js`), long-history work in slices, `npm run bench` + `docs/platform/PERFORMANCE.md`; real shared-memory timing unverified |
 | Tested runtime = shipped runtime | Yes since PL2: `npm run test:electron` runs the suite on Electron 44 / Node 24.22.2 (214/214); `npm run smoke:packaged` starts the built app |
@@ -167,3 +167,12 @@ How the platform plan PL1–PL11 (a local operator plan, not in the repo; phase 
 | Leaderboards → **Beat it!** next to Track and Car (and on the weekly challenge) | Built | `GET /api/race/resolve` (game names → catalogue ids), `#/race?track=&layout=&car=`; class boards pass the track only |
 | Leaderboards → Boards: "Recent changes on your boards" and **Recent laps** (the 8 latest laps any driver sent) side by side | Built, server deployed 2026-12-05 | `GET /v1/recent` (worker, by id, cached 60 s), `GET /api/board/recent` (Paddock keeps it 60 s; read on opening the page and after own laps were sent, no polling); an older server shows "does not have this list yet" |
 | Steam sign-in banner: big, red, every page, *Sign in with Steam* starts the sign-in, *Dismiss* until Paddock starts again | Built | `public/app.js` `steamBar`; dismissal kept against `/api/status` `startedAt` |
+
+## UI cleanup and Tests page (2026-12-05, unreleased)
+
+| Capability | Status | Where / note |
+| --- | --- | --- |
+| Tests page: in-game checklist, Works / Doesn't work / Skip + note, per game / Paddock / HUD version, filters, Copy results | Built | `public/tests.js`, `src/ingametests.js`, `GET/POST /api/ingametests`, `dataingame-tests.json` (backup part); embeds the check drive (`public/checkdrive.js` `mountCheckDrive`); `#/checkdrive` redirects |
+| Sidebar: status under the logo, Live switches folded to an icon row (`side.liveOpen`), Ko-fi as an icon | Built | `public/index.html`, `public/switches.js` |
+| Combo bar across Analysis, Consistency, Progress, Setup history (+ experiments), Coach; Sessions takes `?track=&car=` | Built | `public/app.js` `comboBar` |
+| Sessions ⋯ menu (remove invalid laps); board Beat it! as `button.go` | Built | `public/sessions.js`, `public/leaderboard.js` |

@@ -46,7 +46,6 @@ export async function viewConsistency(view, params, cleanup) {
 
   view.innerHTML = `
     <div class="cmp-head">
-      <a href="#/"><button class="ghost">Back to laps</button></a>
       <div><h1>Consistency at ${esc(prettyName(track))} <span class="muted">${esc(prettyName(layout))}</span></h1>
         <div class="secondary">${esc(prettyName(car))}</div></div>
       <span class="spacer"></span>

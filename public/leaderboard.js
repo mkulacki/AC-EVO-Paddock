@@ -379,7 +379,7 @@ export async function viewLeaderboard(view, cleanup, params) {
       <div class="cbx"><input id="${id}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}List" autocomplete="off" spellcheck="false"
         data-value="${esc(v)}" value="${esc(items.find((x) => x.v === v)?.label ?? '')}"><ul id="${id}List" role="listbox" aria-label="${label}" hidden></ul></div></div>`;
     pick.innerHTML = `${field('lbTrack', 'Track', tracks, trackKey(c))}${field('lbCar', 'Car', cars, comboKey(c))}
-      <div class="lb-field lb-drive"><button class="primary go small" id="lbRace" title="${c.cls
+      <div class="lb-field lb-drive"><button class="go small" id="lbRace" title="${c.cls
         ? 'Open the Race tab with this track picked (a class board: your car stays as it is there)' : 'Open the Race tab with this track and car picked'}">Beat it!</button></div>
       <div class="lb-field"><label for="lbGame" class="muted">Game version</label><select id="lbGame"></select></div>`;
     drawGame();

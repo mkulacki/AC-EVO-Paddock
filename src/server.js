@@ -62,6 +62,7 @@ import * as gcalc from './gcalc.js';
 import * as cornernames from './cornernames.js';
 import * as timeline from './timeline.js';
 import * as workbench from './workbench.js';
+import * as ingameTests from './ingametests.js';
 import * as capability from './capability.js';
 import * as lapsim from './lapsim.js';
 import * as benchmarks from './benchmarks.js';
@@ -874,6 +875,21 @@ async function route(req, res) {
     db.saveReportAi(Number(session), out.text, out.model);
     return send(res, 200, { ...out, ...ai.splitConfidence(out.text), at: Date.now() });
   }
+  // ---- in-game tests (Tests page): the driver's own answers, with the versions they were given on (src/ingametests.js)
+  if (p === '/api/ingametests') {
+    const safe = (f, d = null) => { try { return f(); } catch { return d; } };
+    const ctx = () => ({ game: safe(() => game.gameVersion()), paddock: VERSION, hud: safe(() => hudInstall.installedVersion()), running: safe(() => game.status().running, false) });
+    try {
+      if (m === 'POST') {
+        const b = await readJson(req, 4096);
+        const c = ctx();
+        const v = b.clear === true ? ingameTests.clear() : b.state === undefined && typeof b.note === 'string' ? ingameTests.setNote(b.id, b.note)
+          : ingameTests.set(b.id, b.state ?? null, b.note ?? '', c);
+        return send(res, 200, { ...v, ...c });
+      }
+      return send(res, 200, { ...ingameTests.view(), ...ctx() });
+    } catch (e) { return send(res, e.code >= 400 && e.code < 600 ? e.code : 500, { error: e.message }); }
+  }
   // ---- setup fingerprint check (Setups tab): what Paddock reads in the pits against the saved setups
   if (p === '/api/setupcheck' && m === 'GET') {
     return send(res, 200, { live: setupTracker.live(), current: setupTracker.current(), conditions: setupTracker.conditions(),
@@ -1040,9 +1056,9 @@ async function route(req, res) {
     const wrong = unchecked.filter((g) => g.status === 'mismatch');
     const again = unchecked.filter((g) => g.status === 'unverified' && g.needsRecheck);
     const doneOf = `check drive: ${channels.CONFIRMABLE.length - unchecked.length} of ${channels.CONFIRMABLE.length} done`; // TL1
-    if (wrong.length) add('warning', `${wrong.length} telemetry reading group${wrong.length === 1 ? '' : 's'} marked as not matching the game: their hints are left out.`, '#/checkdrive', `Check drive (${doneOf.slice(13)})`);
-    else if (again.length) add('info', `${again.length} telemetry reading group${again.length === 1 ? ' was' : 's were'} checked on another game version or with an older reader: check ${again.length === 1 ? 'it' : 'them'} again. Until then their hints are shown as unconfirmed.`, '#/checkdrive', `Check drive (${doneOf.slice(13)})`);
-    else if (unchecked.length) add('info', `${unchecked.length} of ${channels.CONFIRMABLE.length} telemetry reading groups are not checked against the game yet, so tyre, brake and suspension hints are shown as unconfirmed. The check drive walks you through them in one go.`, '#/checkdrive', `Check drive (${doneOf.slice(13)})`);
+    if (wrong.length) add('warning', `${wrong.length} telemetry reading group${wrong.length === 1 ? '' : 's'} marked as not matching the game: their hints are left out.`, '#/tests', `Tests (${doneOf.slice(13)})`);
+    else if (again.length) add('info', `${again.length} telemetry reading group${again.length === 1 ? ' was' : 's were'} checked on another game version or with an older reader: check ${again.length === 1 ? 'it' : 'them'} again. Until then their hints are shown as unconfirmed.`, '#/tests', `Tests (${doneOf.slice(13)})`);
+    else if (unchecked.length) add('info', `${unchecked.length} of ${channels.CONFIRMABLE.length} telemetry reading groups are not checked against the game yet, so tyre, brake and suspension hints are shown as unconfirmed. The Tests page walks you through them in one go.`, '#/tests', `Tests (${doneOf.slice(13)})`);
     const up = updates.status();
     if (up.enabled && up.latest) add('info', `AC EVO Paddock ${up.latest.version} is out.`, '#/settings', 'Settings → Updates');
     if (!settings.get().geminiApiKey) add('info', 'The AI coach, debrief and setup engineer need a free Gemini API key.', '#/settings', 'Settings');

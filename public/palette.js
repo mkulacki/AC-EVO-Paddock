@@ -9,7 +9,7 @@ const PAGES = [
   ['Tracks', '#/tracks', 'Maps, corners and brake points'], ['Cars', '#/cars', 'Every car, with your distance, records and driving style per car'], ['Coach', '#/coach', 'AI coach, training plan and braking points per track and car'], ['Setups', '#/setups', 'Your saved setups and the AI engineer'], ['Setup experiments', '#/experiments', 'A/B stints of two setups on one car and track'],
   ['Game', '#/game', 'AC EVO, App Loader and HUD status'], ['Mods', '#/mods', 'Install, disable and remove mods'], ['Settings', '#/settings', 'Driver, Gemini, folders'],
   ['Workbench', '#/workbench', 'Any channel, any lap, distance or time; scatter, g-g, histograms, sector table, math channels'],
-  ['Check drive', '#/checkdrive', 'Check every telemetry reading against the game in one drive; update rate, lap timing and G checks'],
+  ['Tests', '#/tests', 'What to check in AC EVO: Race tab starts, HUD, spotter, recording; telemetry readings (check drive), update rate, lap timing and G checks'],
   ['Setup guide', '#/welcome', 'Find the game, check the connections, optional services, first session, first comparison'],
 ];
 // Settings sections: [label, element id or heading text on the Settings page]
@@ -25,7 +25,7 @@ export const SHORTCUTS = [
   ['← / →', 'Telemetry: previous or next lap of the session; Replay: step (Shift: 10 samples)'], ['Space', 'Replay: play or pause'], ['[ / ]', 'Replay: previous or next corner'],
   ['F8', 'In game: switch the HUD reference (best, ideal, session best)'], ['F5 · F11 · F12', 'Desktop app: reload, full screen, developer tools'],
 ];
-export const NAV_ORDER = ['#/home', '#/race', '#/', '#/development', '#/leaderboard', '#/tracks', '#/cars', '#/setups', '#/game', '#/mods', '#/settings'];
+export const NAV_ORDER = ['#/home', '#/race', '#/', '#/development', '#/leaderboard', '#/tracks', '#/cars', '#/setups', '#/game', '#/mods', '#/tests', '#/settings'];
 
 // subsequence match with bonuses for word starts and runs; -1 = no match
 export function score(query, text) {

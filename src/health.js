@@ -138,7 +138,7 @@ export function build(x) {
     add({ id: 'data', label: 'Data quality', state,
       summary: state === 'warn' ? 'Some recorded data needs a look.' : state === 'unknown' ? 'Not measured yet: drive a few laps.' : 'Update rate, lap timing and G readings check out.',
       details: [`Update rate: ${q.rates.text}`, `Lap timing: ${q.timing.text}`, `G readings: ${q.g.text}`],
-      steps: state === 'ok' ? [] : ['Open the check drive (Ctrl+K "check drive") and drive a few laps: these three are measured by themselves.'], href: '#/checkdrive', hrefLabel: 'Check drive' });
+      steps: state === 'ok' ? [] : ['Open Tests in the sidebar and drive a few laps: these three are measured by themselves.'], href: '#/tests', hrefLabel: 'Tests' });
   }
 
   // 6. online services: only what Paddock already knows from its own last requests

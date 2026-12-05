@@ -13,6 +13,7 @@ export async function viewProgress(view, params, cleanup) {
   const combos = overview.combos.sort((a, b) => b.lastAt - a.lastAt);
   if (!combos.length) { view.innerHTML = emptyHtml('No laps yet', 'Drive some laps first: progress is drawn per car and track, one point per day.', '<a href="#/race"><button class="primary">Set up a session</button></a><a href="#/welcome"><button>Setup guide</button></a>'); return; }
   const key = combos.some((c) => c.key === params.get('combo')) ? params.get('combo') : combos[0].key;
+  view.dataset.combo = key; // for the combo bar (public/app.js)
   const [track, layout, car] = key.split('|');
   const data = await api(`/api/progress?${new URLSearchParams({ track, layout, car })}`);
   const days = data.days;
@@ -24,7 +25,6 @@ export async function viewProgress(view, params, cleanup) {
 
   view.innerHTML = `
     <div class="cmp-head">
-      <a href="#/"><button class="ghost">Back to laps</button></a>
       <div><h1>Progress at ${esc(prettyName(track))} <span class="muted">${esc(prettyName(layout))}</span></h1>
         <div class="secondary">${esc(prettyName(car))}</div></div>
       <span class="spacer"></span>

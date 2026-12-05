@@ -100,6 +100,9 @@ export async function viewSessions(view, params, shell) {
     <div class="tabs"><a href="#/?by=combo" class="${sessBy === 'combo' ? 'on' : ''}">By track &amp; car</a><a href="#/?by=date" class="${sessBy === 'date' ? 'on' : ''}">By date</a></div></div>`;
   const o = await api('/api/overview');
   if (params.get('tag') != null) lapView.tag = params.get('tag'); // PL5: #/?tag=wet (command palette)
+  // #/?track=…&car=…: the combo bar's "‹ Sessions" opens this list on that track and car
+  if (params.get('track') != null) lapView.track = params.get('track');
+  if (params.get('car') != null) lapView.car = params.get('car');
   if (!o.combos.length) {
     view.innerHTML = `${head}<div class="card empty">
       <h2>No laps yet</h2>
@@ -225,7 +228,8 @@ function comboCard(c, laps, summaries) {
       <a href="#/coach?combo=${encodeURIComponent(c.key)}"><button title="Ask the AI coach about your driving here, follow a training plan, get braking points">Coach</button></a>
       ${c.bestLapId && c.idealMs ? `<a href="#/compare?laps=${c.bestLapId}&ref=ideal"><button>Best lap against ideal</button></a>` : ''}
       <span class="spacer"></span>
-      ${invalidIds.length ? `<button class="danger-ghost" data-rm-invalid="${invalidIds.join(',')}" title="Delete the invalid laps of this car and track">Remove invalid laps (${invalidIds.length})</button>` : ''}
+      ${invalidIds.length ? `<details class="more-menu"><summary title="More for this car and track" aria-label="More for this car and track">⋯</summary>
+        <div class="more-menu-list"><button class="danger-ghost" data-rm-invalid="${invalidIds.join(',')}" title="Delete the invalid laps of this car and track">Remove invalid laps (${invalidIds.length})</button></div></details>` : ''}
     </div>
     </div></div>
     ${ms.length ? `<div class="sess-list">${ms.map((m) => sessionRow(m)).join('')}</div>` : ''}

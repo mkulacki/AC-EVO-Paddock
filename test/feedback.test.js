@@ -20,7 +20,7 @@ await seedLaps(3);
 // ---------------------------------------------------------------- backup parts
 test('backup parts: sizes listed; the laps database has a breakdown and lap counts', () => {
   const parts = backup.parts();
-  assert.deepEqual(parts.map((p) => p.id), ['laps', 'settings', 'race', 'setupNotes', 'workbench']);
+  assert.deepEqual(parts.map((p) => p.id), ['laps', 'settings', 'race', 'setupNotes', 'workbench', 'ingameTests']);
   const laps = parts.find((p) => p.id === 'laps');
   assert.ok(laps.exists && laps.size > 0);
   assert.equal(laps.counts.laps, 3);

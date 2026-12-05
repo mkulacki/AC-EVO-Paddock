@@ -15,7 +15,6 @@ export async function viewSetupHistory(view, params, cleanup) {
   const data = await api(`/api/setuphistory?${q}`);
   const E = data.entries;
   const head = `<div class="cmp-head">
-      <a href="#/"><button class="ghost">Back to laps</button></a>
       <div><h1>Setup history at ${esc(prettyName(track))} <span class="muted">${esc(prettyName(layout))}</span></h1>
         <div class="secondary">${esc(prettyName(car))}</div></div><span class="spacer"></span>
       <a href="#/setups"><button>Setups</button></a></div>`;

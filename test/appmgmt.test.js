@@ -310,3 +310,21 @@ test('check: stubbed GitHub; failures are recorded, never thrown', async () => {
   updates.setCurrent('0.6.0-beta.1');
   assert.equal(updates.status().latest, null, 'not offered once installed');
 });
+
+test('every backup part goes into the zip and comes back on restore (workbench sheets, in-game test results)', async () => {
+  for (const p of backup.PARTS) assert.ok(['telemetry.db', ...backup.JSON_FILES].includes(p.file), `${p.id} (${p.file}) is backed up and restorable`);
+  fs.writeFileSync(path.join(ACEVO_DATA, 'workbench.json'), JSON.stringify({ sheets: [{ name: 'Mine' }] }));
+  fs.writeFileSync(path.join(ACEVO_DATA, 'ingame-tests.json'), JSON.stringify({ results: { 'race-online': { state: 'works', note: 'ok' } } }));
+  const b = await backup.create({ parts: ['workbench', 'ingameTests'] });
+  assert.ok(b.ok, b.error);
+  const f = backup.fileOf(b.name);
+  assert.deepEqual(zip.list(f).map((e) => e.name).sort(), ['ingame-tests.json', 'manifest.json', 'workbench.json']);
+  await backup.stageRestore(b.name);
+  const other = fs.mkdtempSync(path.join(dir, 'parts-'));
+  fs.cpSync(path.join(ACEVO_DATA, PENDING), path.join(other, PENDING), { recursive: true });
+  const r = applyPendingRestore(other);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(other, 'ingame-tests.json'), 'utf8')).results['race-online'].state, 'works');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(other, 'workbench.json'), 'utf8')).sheets[0].name, 'Mine');
+  backup.cancelRestore();
+});

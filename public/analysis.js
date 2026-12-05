@@ -18,6 +18,7 @@ export async function viewAnalysis(view, params) {
   const combos = overview.combos.filter((c) => c.validLaps > 0).sort((a, b) => b.lastAt - a.lastAt);
   if (!combos.length) { view.innerHTML = emptyHtml('No valid laps yet', 'The lap analysis looks for where your time goes, corner by corner. Drive a few valid laps first: it needs 5 or more passes of a corner.', '<a href="#/race"><button class="primary">Set up a session</button></a>'); return; }
   const key = combos.some((c) => c.key === params.get('combo')) ? params.get('combo') : combos[0].key;
+  view.dataset.combo = key; // for the combo bar (public/app.js)
   const [track, layout, car] = key.split('|');
   const window = params.get('window') === 'all' ? 'all' : 'recent';
   const match = ['game', 'setup'].includes(params.get('match')) ? params.get('match') : 'any';
@@ -31,7 +32,6 @@ export async function viewAnalysis(view, params) {
   }
 
   const head = `<div class="cmp-head">
-      <a href="#/"><button class="ghost">Back to laps</button></a>
       <div><h1>Lap analysis at ${esc(prettyName(track))} <span class="muted">${esc(prettyName(layout))}</span></h1>
         <div class="secondary">${esc(prettyName(car))} · ${prov('calculated', 'From your valid laps: speed, pedals, steering and gear, which are checked against the game. No AI.')}</div></div>
       <span class="spacer"></span>

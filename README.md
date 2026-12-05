@@ -152,7 +152,7 @@ The setups you save in AC EVO's own setup screen are the library. They are files
 - **Weekly challenge and shared setups:** one car and track per week with its own board (Home shows it only when sharing is on or you are signed in), and setups sent with shared laps when *With my setup* is on (a **Setup** button on board rows imports one into your library; Paddock never loads it into the game). These need leaderboard server migration 0005, which is not live yet.
 - **Corner names** (Tracks → track → Corners): a name per corner, stored by its position on the lap, so a game update that renumbers corners keeps the names (a name that no longer matches is listed to fix). Brands Hatch Indy ships named.
 - **Session timeline** (session page → Timeline): laps in clock time with untimed gaps, lap times, setup changes, track temperature, tyre core and brake peaks per lap, notes, bookmarks, goals and experiment stints.
-- **Check drive** (`#/checkdrive`): every reading group to check against the game, in drive order, with live values; plus three checks Paddock makes by itself: how often the game updates its telemetry, every lap's timing, and the game's G readings against G worked out from speed and the line.
+- **Tests** (sidebar, `#/tests`): a checklist of what to check in AC EVO (Race tab starts, HUD, spotter and brake marks, recording, reports), answered Works / Doesn't work / Skip and kept per game version. Its telemetry section is the **check drive**: every reading group to check against the game, in drive order, with live values; plus three checks Paddock makes by itself: how often the game updates its telemetry, every lap's timing, and the game's G readings against G worked out from speed and the line.
 
 ## Development (goals, challenges, achievements)
 

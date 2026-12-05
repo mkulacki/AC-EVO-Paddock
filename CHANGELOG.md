@@ -2,6 +2,20 @@
 
 All notable changes to AC EVO Paddock. Newest first.
 
+## Unreleased
+
+### Tests page
+- **Tests** in the sidebar: what to check in AC EVO that Paddock's features work there, in the order a drive goes (before you drive, starting a session, telemetry readings, the in-game HUD, spotter and brake marks, recording, after the session). Each test says what to do and what you should see; answer **Works / Doesn't work / Skip** with an optional note. Answers are kept in `dataingame-tests.json` (a backup part) with the game, Paddock and HUD version, so after an update a test asks to be checked again. Filters (All / To check / Not working) and **Copy results** for a bug report.
+- The **Check drive** is now the telemetry section of Tests; old `#/checkdrive` links open Tests.
+
+### Tidier screens
+- The **live status** ("Recording … at …") moved to the top of the sidebar, under the logo.
+- The **Live switches** fold into one row of icons (lit = on, each still one click); **All** shows them with their names, the spotter points, HUD target and layout.
+- Ko-fi is a small icon at the bottom of the sidebar.
+- **One bar across the pages of a track and car**: Analysis, Consistency, Progress, Setup history and Coach, plus *‹ Sessions*, which opens Sessions on that track and car.
+- Sessions: *Remove invalid laps* moved into a **⋯** menu on the card.
+- Leaderboards: the board's *Beat it!* is a quieter button; the weekly challenge keeps the main one.
+
 ## 0.10.0-beta.1
 
 ### Live switches in the sidebar

@@ -1,7 +1,9 @@
 // Sidebar "Live" switches (src/switches.js): in-game HUD, desktop overlay, brake spotter (and what it counts down to),
 // marking brake points, recording laps, sharing laps online, the HUD's leaderboard target and its layout.
 // Every change, wherever it was made (Settings, the game, the tray, another tab), arrives as a "switches" event.
-// In the collapsed sidebar only the on/off switches show, as icons: lit = on, dim = off.
+// Folded (the default, 2026-12 UI cleanup): one row of icon switches, lit = on, dim = off, each still one click;
+// "All" unfolds the labelled list with the choices (spotter points, HUD target, layout). The collapsed sidebar always
+// shows the icon row, upright.
 import { esc, api, post } from './util.js';
 
 const ICON = {
@@ -15,11 +17,13 @@ const ICON = {
   layout: '<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="14" height="6" rx="1"/>',
 };
 const svg = (k) => `<svg viewBox="0 0 20 20" aria-hidden="true">${ICON[k]}</svg>`;
-const MORE = 'side.liveMore'; // the extra switches folded away (per browser)
+const OPEN = 'side.liveOpen'; // the labelled list unfolded (per browser); folded by default
 
 let v = null; // the server's view (src/switches.js)
 const box = () => document.getElementById('liveSw');
-const moreOpen = () => { try { return localStorage.getItem(MORE) !== '0'; } catch { return true; } };
+const listOpen = () => { try { return localStorage.getItem(OPEN) === '1'; } catch { return false; } };
+/** One icon switch of the folded row: same key, state and tooltip as its row in the list. */
+const icon = (key, ic, label, on, tip, cls = '') => `<button type="button" class="lsw-ico ${on ? 'on' : ''} ${cls}" aria-pressed="${on}" data-sw="${key}" aria-label="${esc(label)}" title="${esc(`${label}: ${on ? 'on' : 'off'}. ${tip}`)}">${svg(ic)}</button>`;
 
 /** One on/off row. key: the server's switch; on: shown state; tip: the tooltip; cls: extra classes (held, warn). */
 const toggle = (key, icon, label, on, tip, cls = '') => `<button type="button" class="lsw ${on ? 'on' : ''} ${cls}" role="switch" aria-checked="${on}" data-sw="${key}" title="${esc(tip)}">
@@ -30,30 +34,33 @@ function draw() {
   if (!el || !v) return;
   const held = v.assistOff ? ' held' : '';
   const heldTip = v.assistOff ? ' Held off by “All off” (Alt+Q) for now.' : '';
-  const rows = [
-    toggle('hud', 'hud', 'In-game HUD', v.hud, `${v.hud ? 'The Paddock HUD shows in the game. Click to hide it there.' : 'The Paddock HUD is hidden in the game. Click to show it.'}${heldTip}`, held),
-    v.overlay === null ? '' : toggle('overlay', 'overlay', 'Desktop overlay', v.overlay, `${v.overlay ? 'The HUD shows over the game window (borderless or windowed only). Click to close it.' : 'Show the HUD in a window over the game (borderless or windowed only; not in exclusive full screen or VR). Ctrl+Shift+H hides it for a moment.'}${heldTip}`, held),
-    toggle('spotter', 'spotter', 'Brake spotter', v.spotter, `${v.spotter ? 'The spotter counts down to each braking point. Click to silence it.' : 'Switch on the voice or beeps that count down to each braking point.'} Sound and timing: Settings → Brake spotter.${heldTip}`, held),
-    v.spotter ? `<div class="lsw-sub"><span class="seg lsw-seg" role="group" aria-label="The spotter counts down to">
+  // the on/off switches: [key, icon, label, on, tooltip, classes]; each shows as a row (list) and as an icon (folded row)
+  const sw = [
+    ['hud', 'hud', 'In-game HUD', v.hud, `${v.hud ? 'The Paddock HUD shows in the game. Click to hide it there.' : 'The Paddock HUD is hidden in the game. Click to show it.'}${heldTip}`, held],
+    v.overlay === null ? null : ['overlay', 'overlay', 'Desktop overlay', v.overlay, `${v.overlay ? 'The HUD shows over the game window (borderless or windowed only). Click to close it.' : 'Show the HUD in a window over the game (borderless or windowed only; not in exclusive full screen or VR). Ctrl+Shift+H hides it for a moment.'}${heldTip}`, held],
+    ['spotter', 'spotter', 'Brake spotter', v.spotter, `${v.spotter ? `The spotter counts down to each braking point of ${v.spotterPoints === 'mine' ? 'your own marks' : 'your best lap'}. Click to silence it.` : 'Switch on the voice or beeps that count down to each braking point.'} Sound and timing: Settings → Brake spotter.${heldTip}`, held],
+    ['mark', 'mark', 'Mark brake points', v.mark, v.mark ? 'Each press of your mark button or key marks a brake point where the car is. Click to stop.'
+      : `Arm your wheel button or keyboard shortcut to mark brake points while driving.${v.markBound ? '' : ' No button or key is set yet: Settings → Brake spotter.'}`, v.markBound ? '' : 'hint'],
+    ['paused', 'record', 'Record laps', !v.paused, v.paused ? 'Paused: laps you finish are NOT saved. Click to record again. Every start of Paddock records again.'
+      : 'Every lap you finish is saved. Click to pause, e.g. while someone else drives or for a warm-up.', v.paused ? 'warn' : ''],
+    ['share', 'share', 'Share laps online', v.share, v.share ? (v.signedIn ? 'Your best laps go to the online leaderboards. Click to stop sharing.' : 'Sharing is on, but nothing is sent until you sign in with Steam (Leaderboards → Settings).')
+      : 'Send your best lap per track and car to the online leaderboards.', v.share && !v.signedIn ? 'warn' : ''],
+  ].filter(Boolean);
+  const spotterPick = v.spotter ? `<div class="lsw-sub"><span class="seg lsw-seg" role="group" aria-label="The spotter counts down to">
       <button type="button" class="${v.spotterPoints === 'best' ? 'on' : ''}" data-pick="spotterPoints" data-v="best" title="Your best lap's braking points (the HUD's reference lap)">Best lap</button>
-      <button type="button" class="${v.spotterPoints === 'mine' ? 'on' : ''}" data-pick="spotterPoints" data-v="mine" title="Only the brake points you marked yourself (per track and car)">My marks</button></span></div>` : '',
-  ];
-  const more = [
-    toggle('mark', 'mark', 'Mark brake points', v.mark, v.mark ? 'Each press of your mark button or key marks a brake point where the car is. Click to stop.'
-      : `Arm your wheel button or keyboard shortcut to mark brake points while driving.${v.markBound ? '' : ' No button or key is set yet: Settings → Brake spotter.'}`, v.markBound ? '' : 'hint'),
-    toggle('paused', 'record', 'Record laps', !v.paused, v.paused ? 'Paused: laps you finish are NOT saved. Click to record again. Every start of Paddock records again.'
-      : 'Every lap you finish is saved. Click to pause, e.g. while someone else drives or for a warm-up.', v.paused ? 'warn' : ''),
-    toggle('share', 'share', 'Share laps online', v.share, v.share ? (v.signedIn ? 'Your best laps go to the online leaderboards. Click to stop sharing.' : 'Sharing is on, but nothing is sent until you sign in with Steam (Leaderboards → Settings).')
-      : 'Send your best lap per track and car to the online leaderboards.', v.share && !v.signedIn ? 'warn' : ''),
+      <button type="button" class="${v.spotterPoints === 'mine' ? 'on' : ''}" data-pick="spotterPoints" data-v="mine" title="Only the brake points you marked yourself (per track and car)">My marks</button></span></div>` : '';
+  const list = sw.map((x) => toggle(...x) + (x[0] === 'spotter' ? spotterPick : '')).join('') + [
     `<label class="lsw lsw-choice" title="Whose lap the HUD shows you as a target, from the online leaderboard">${svg('target')}<span class="lbl">HUD target</span>
       <select data-pick="target" aria-label="HUD leaderboard target"><option value="next">Next</option><option value="p1">P1</option><option value="off">Off</option></select></label>`,
     `<label class="lsw lsw-choice" title="The HUD look: built-in and your saved layouts (Settings → Paddock HUD)">${svg('layout')}<span class="lbl">Layout</span>
       <select data-pick="layout" aria-label="HUD layout">${v.layout.current === 'custom' ? '<option value="custom" disabled>Custom</option>' : ''}${v.layout.names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>`,
-  ];
-  const open = moreOpen();
+  ].join('');
+  const open = listOpen();
+  el.classList.toggle('open', open);
   el.innerHTML = `<div class="lsw-head"><span class="lbl">Live</span><span class="spacer"></span>
-      <button type="button" class="lsw-more-btn" aria-expanded="${open}" aria-controls="liveSwMore" title="${open ? 'Show fewer switches' : 'Show more switches'}"><span class="lbl">${open ? 'Less' : 'More'}</span></button></div>
-    ${rows.join('')}<div id="liveSwMore" class="lsw-more" ${open ? '' : 'hidden'}>${more.join('')}</div>`;
+      <button type="button" class="lsw-more-btn" aria-expanded="${open}" aria-controls="liveSwList" title="${open ? 'Fold the switches into one row of icons' : 'Show every switch with its name, the spotter points, HUD target and layout'}"><span class="lbl">${open ? 'Fold' : 'All'}</span></button></div>
+    <div class="lsw-strip" role="group" aria-label="Live switches">${sw.map((x) => icon(...x)).join('')}</div>
+    <div id="liveSwList" class="lsw-list">${list}</div>`;
   el.hidden = false;
   el.querySelector('select[data-pick=target]').value = v.target;
   el.querySelector('select[data-pick=layout]').value = v.layout.current;
@@ -79,7 +86,7 @@ export function initSwitches(events) {
     const b = e.target.closest('button');
     if (!b || !v) return;
     if (b.classList.contains('lsw-more-btn')) {
-      try { localStorage.setItem(MORE, moreOpen() ? '0' : '1'); } catch { /* private mode */ }
+      try { localStorage.setItem(OPEN, listOpen() ? '0' : '1'); } catch { /* private mode */ }
       draw(); return;
     }
     if (b.dataset.sw) {

@@ -1,4 +1,5 @@
-// Check drive (#/checkdrive, TL1): one page that walks through every telemetry check in one drive.
+// Check drive (TL1): every telemetry check in one drive. Since 2026-12 the telemetry section of the Tests page (#/tests;
+// the old #/checkdrive address opens it).
 // Three are measured by Paddock itself while you drive (update rate, lap timing, G readings: src/dataquality.js); the
 // others need your eyes on the game (Setups → Setup recognition, src/channels.js): for each, the live values Paddock
 // reads, what to compare in the game, and Matches / Doesn't match. Nothing is sent anywhere.
@@ -32,10 +33,10 @@ const AUTO = [
 ];
 const AUTO_STATE = { ok: ['verified', 'Checks out'], faster: ['unverified', 'Measured'], warn: ['mismatch', 'Needs a look'], unknown: ['missing', 'Not measured yet'] };
 
-export async function viewCheckDrive(view, cleanup) {
-  view.innerHTML = `<div class="race-head"><div><h1>Check drive</h1><div class="sub">Check every telemetry reading against the game in one drive. Until a group is checked, what rests on it is shown as unconfirmed.</div></div></div>
-    <div id="cdBody"><div class="card state-loading"><span class="spinner"></span> Loading…</div></div>`;
-  const body = view.querySelector('#cdBody');
+// Draws the checks into body (a section of the Tests page, public/tests.js) and keeps them fresh every 3 s.
+// onProgress({finished, total, problems}) after each draw, for the page's overall count.
+export async function mountCheckDrive(body, cleanup, onProgress = () => {}) {
+  body.innerHTML = '<div class="card state-loading"><span class="spinner"></span> Loading…</div>';
   let busy = false, open = new Set();
   async function draw() {
     if (busy || !body.isConnected) return;
@@ -43,20 +44,21 @@ export async function viewCheckDrive(view, cleanup) {
     let c, q;
     try { [c, q] = await Promise.all([api('/api/setupcheck'), api('/api/dataquality')]); } catch (e) { busy = false; body.innerHTML = `<div class="card state-error">${esc(e.message)}</div>`; return; }
     busy = false;
+    if (!body.isConnected) return;
     body.querySelectorAll('details[data-id]').forEach((d) => (d.open ? open.add(d.dataset.id) : open.delete(d.dataset.id)));
     const groups = ORDER.map((id) => (c.channels || []).find((g) => g.id === id && g.confirmable)).filter(Boolean);
     const done = (g) => g.status === 'verified' || (g.status === 'mismatch' && !g.needsRecheck);
     const autoDone = AUTO.filter(([k]) => q[k]?.state && q[k].state !== 'unknown').length;
     const total = groups.length + AUTO.length, finished = groups.filter(done).length + autoDone;
     const first = groups.find((g) => !done(g));
+    onProgress({ finished, total, problems: groups.filter((g) => g.status === 'mismatch' && !g.needsRecheck).length });
     body.innerHTML = `
-      <div class="card cd-progress"><div class="row"><b>${finished} of ${total} done</b><span class="spacer"></span><span class="muted">${c.inSession ? 'AC EVO: on track or in the pits' : 'Start a session in AC EVO to see live values'}${c.checkContext?.game ? ` · game ${esc(c.checkContext.game)}` : ''}</span></div>
-        <div class="cd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${finished}"><span style="width:${Math.round((finished / total) * 100)}%"></span></div></div>
-      <div class="card"><h2 style="margin-top:0">Measured by Paddock</h2>
+      <div class="card"><h2 style="margin-top:0">Telemetry: measured by Paddock</h2>
+        <p class="muted tst-where">${c.inSession ? 'AC EVO: on track or in the pits' : 'Start a session in AC EVO to see live values'}${c.checkContext?.game ? ` · game ${esc(c.checkContext.game)}` : ''} · ${finished} of ${total} telemetry checks done</p>
         ${AUTO.map(([k, label, what]) => { const s = q[k] || {}; const [pk, word] = AUTO_STATE[s.state] || AUTO_STATE.unknown;
           return `<div class="chan"><div class="chan-head">${s.state && s.state !== 'unknown' ? prov(pk) : ''} <b>${esc(label)}</b> <span class="muted">${esc(word)}</span></div>
             <div class="muted chan-hint">${esc(what)}</div><div class="chan-reason">${esc(s.text || '')}</div></div>`; }).join('')}</div>
-      <div class="card"><h2 style="margin-top:0">Compare with the game</h2>
+      <div class="card"><h2 style="margin-top:0">Telemetry: compare with the game</h2>
         <p class="muted" style="margin-top:0">For each group: get to where it says, compare Paddock's live values with what the game shows, then say whether they match. A check counts for this game version.</p>
         ${groups.map((g) => `<details class="cd-step" data-id="${esc(g.id)}" ${open.has(g.id) || (!open.size && g === first) ? 'open' : ''}>
           <summary>${prov(g.status)} <b>${esc(g.label)}</b> <span class="muted">· ${esc(WHERE[g.id] || '')}${done(g) ? ' · done' : g.needsRecheck ? ' · check again' : ''}</span></summary>

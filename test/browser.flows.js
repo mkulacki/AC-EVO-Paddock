@@ -1235,3 +1235,63 @@ test('sidebar Live switches: shown, flipped, and the Settings page follows them'
   await waitFor("!document.querySelector('#liveSw .lsw[data-sw=paused]').classList.contains('warn')", 'recording again');
   assert.deepEqual(errors, []);
 });
+
+test('UI cleanup: folded Live switches, the combo bar across a track + car, the ⋯ menu on Sessions (2026-12)', { skip }, async () => {
+  await js("localStorage.removeItem('side.liveOpen'); 1");
+  await go('#/home', "document.querySelector('#liveSw .lsw-ico[data-sw=hud]')");
+  // folded: the icon row shows, the labelled list does not; "All" unfolds it and is remembered
+  assert.equal(await js("getComputedStyle(document.querySelector('#liveSw .lsw-strip')).display"), 'flex');
+  assert.equal(await js("getComputedStyle(document.querySelector('#liveSw .lsw-list')).display"), 'none');
+  await js("document.querySelector('#liveSw .lsw-ico[data-sw=spotter]').click(); 1");
+  await waitFor("document.querySelector('#liveSw .lsw-ico[data-sw=spotter]').getAttribute('aria-pressed') === 'true'", 'spotter on from the icon');
+  await js("document.querySelector('#liveSw .lsw-ico[data-sw=spotter]').click(); 1");
+  await waitFor("document.querySelector('#liveSw .lsw-ico[data-sw=spotter]').getAttribute('aria-pressed') === 'false'", 'and off');
+  await js("document.querySelector('#liveSw .lsw-more-btn').click(); 1");
+  await waitFor("getComputedStyle(document.querySelector('#liveSw .lsw-list')).display === 'flex'", 'unfolded');
+  assert.equal(await js("localStorage.getItem('side.liveOpen')"), '1');
+  await js("document.querySelector('#liveSw .lsw-more-btn').click(); 1");
+  // the status sits under the logo
+  assert.equal(await js("document.querySelector('.side > .status') === document.querySelector('.side .brand').nextElementSibling"), true);
+  // combo bar: every page of one track + car has it, with the page marked and the others one click away
+  const key = await js("fetch('/api/overview').then((r) => r.json()).then((o) => o.combos[0].key)");
+  for (const r of ['analysis', 'consistency', 'progress', 'setuphistory', 'coach']) {
+    await go(`#/${r}?combo=${encodeURIComponent(key)}`, "document.querySelector('.combo-bar')");
+    assert.equal(await js("document.querySelector('.combo-bar a.on').getAttribute('href').split('?')[0]"), `#/${r}`, r);
+    assert.equal(await js("document.querySelectorAll('.combo-bar').length"), 1, `${r}: one bar`);
+  }
+  await go('#/analysis', "document.querySelector('.combo-bar a.on')"); // no combo= given: the page's own pick
+  await js("document.querySelector('.combo-bar .cb-back').click(); 1");
+  await waitFor("location.hash.startsWith('#/?') && document.querySelector('#f-track')", 'back to Sessions');
+  assert.equal(await js("document.querySelector('#f-track').value !== '' && document.querySelector('#f-car').value !== ''"), true, 'Sessions opens on that track and car');
+  await go('#/home');
+  assert.equal(await js("!!document.querySelector('.combo-bar')"), false, 'no bar elsewhere');
+  assert.deepEqual(errors, []);
+});
+
+test('Tests page: answer with a note, filter, undo, refused bad ids; the old Check drive address lands here (2026-12)', { skip }, async () => {
+  await api('/api/ingametests', { method: 'POST', body: JSON.stringify({ clear: true }) });
+  await js("localStorage.removeItem('tests.filter'); 1");
+  await go('#/checkdrive', "location.hash === '#/tests' && document.querySelector('details[data-test=race-online]')");
+  assert.equal(await js("document.querySelector('nav a.active').dataset.nav"), 'tests', 'the sidebar marks Tests');
+  await waitFor("document.querySelector('#tstTelemetry .cd-step')", 'the telemetry checks are a section');
+  assert.match(await js("document.querySelector('details[data-test=race-online] summary').textContent"), /Never tested/);
+  // answer with a note: saved with the versions, the badge says so, the next one opens
+  await js("{ const d = document.querySelector('details[data-test=race-online]'); d.open = true; d.querySelector('.tst-note').value = 'black screen'; d.querySelector('[data-ans=broken]').click(); } 1");
+  await waitFor("document.querySelector('details[data-test=race-online]').dataset.state === 'broken'", 'answered');
+  const saved = (await api('/api/ingametests')).body;
+  assert.equal(saved.results['race-online'].state, 'broken');
+  assert.equal(saved.results['race-online'].note, 'black screen');
+  assert.equal(saved.results['race-online'].paddock, saved.paddock);
+  assert.match(await js("document.querySelector('#tstTop').textContent"), /1 not working/);
+  // filter: Not working shows only that one; the choice is remembered
+  await js("document.querySelector('[data-filter=broken]').click(); 1");
+  await waitFor("document.querySelectorAll('details[data-test]').length === 1", 'filtered');
+  await js("document.querySelector('[data-filter=all]').click(); 1");
+  // undo forgets it
+  await js("{ const d = document.querySelector('details[data-test=race-online]'); d.open = true; d.querySelector('[data-ans=reset]').click(); } 1");
+  await waitFor("document.querySelector('details[data-test=race-online]').dataset.state === 'todo'", 'undone');
+  assert.equal((await api('/api/ingametests')).body.results['race-online'], undefined);
+  // bad answers are refused by the server
+  assert.equal((await api('/api/ingametests', { method: 'POST', body: JSON.stringify({ id: '../x', state: 'works' }) })).status, 400);
+  assert.deepEqual(errors, []);
+});
