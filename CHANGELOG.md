@@ -2,6 +2,21 @@
 
 All notable changes to AC EVO Paddock. Newest first.
 
+## 0.10.0-beta.1
+
+### Live switches in the sidebar
+- **On/off switches** in the left sidebar for what runs while you drive: the in-game HUD, the desktop overlay (desktop app) and the brake spotter with *Best lap* / *My marks*. Under **More**: mark brake points, **record laps** (a pause, new: off stops recording until you switch it on again or restart Paddock), share laps online, the HUD's leaderboard target and the HUD layout. Changes made in Settings, the game, the tray or another window show up there at once. With the sidebar folded they are lit or dim icons. *All off* (Alt+Q) stays below them.
+- Hiding the in-game HUD no longer stops the desktop overlay: each has its own switch.
+
+### Leaderboards
+- **Recent laps:** the Boards page shows the latest laps sent by any driver next to *Recent changes on your boards*. Click a name for their profile, or the car and track for the board. It is read when you open the page and after your own laps were sent (no polling).
+- **Beat it!** next to Track and Car opens the Race tab with that track and car picked (a class board picks the track only). The weekly challenge's start button is now *Beat it!* too.
+- **The leaderboard server was updated:** the **weekly challenge** and **shared setups** from 0.9 now work, and laps carry evidence labels (*Format checked*, *Telemetry consistent*, *Reviewed*; laps stored before are *Legacy*). Moderation now has a trail, and there are rate limits against abuse.
+- The Steam sign-in banner is bigger, its button starts the sign-in, and *Dismiss* hides it until Paddock starts again.
+
+### Fixed
+- Lap analysis → Biggest losses: a long corner name wrapped and overlapped the time.
+
 ## 0.9.0-beta.1
 
 ### Analysis workbench
