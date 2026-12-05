@@ -328,6 +328,19 @@ async function board(url, env) {
   return json({ ok: true, rows: rows.map((r) => ({ ...r, me: !!me && r.driver === me })) });
 }
 
+/** The latest laps received from any driver, newest first (the app sends only new personal bests). Ordered by id,
+ *  so it reads only the rows it returns (no scan); cached a minute, so opening the Leaderboards page costs little. */
+async function recent(url, env) {
+  const limit = Math.max(1, Math.min(50, num(url.searchParams.get('limit')) ?? 20));
+  const { results } = await env.DB.prepare(`SELECT l.id, l.player_id, COALESCE(p.name, l.player_name) AS name, l.track, l.layout, l.car, l.car_class,
+      l.lap_ms, l.game, l.driven_at, l.received_at, l.has_tel
+    FROM laps l LEFT JOIN players p ON p.steam_id = l.player_id WHERE l.hidden = 0 ORDER BY l.id DESC LIMIT ?`).bind(limit).all();
+  return json({ ok: true, laps: results.map((r) => ({
+    lapId: r.id, driver: r.player_id, name: r.name, track: r.track, layout: r.layout, car: r.car, carClass: r.car_class ?? null,
+    lapMs: r.lap_ms, game: r.game, drivenAt: r.driven_at, receivedAt: r.received_at, tel: !!r.has_tel,
+  })) }, 200, { 'cache-control': 'public, max-age=60' });
+}
+
 // Boards group by canonical keys; the names shown are the first spelling stored (MIN), so a board keeps its name.
 async function combos(env) {
   const { results } = await env.DB.prepare(`SELECT MIN(track) AS track, MIN(layout) AS layout, MIN(car) AS car, MAX(car_class) AS car_class,
@@ -781,6 +794,7 @@ export default {
       if (p === '/v1/me') { const w = await authed(req, env, now); return w ? json({ ok: true, ...w, admin: isAdmin(env, w.steamId), suspended: await suspended(env, w.steamId) }) : bad('not signed in', 401); }
       if (p === '/v1/board') return await board(url, env);
       if (p === '/v1/combos') return await combos(env);
+      if (p === '/v1/recent') return await recent(url, env);
       if (p === '/v1/versions') return await versions(url, env);
       if (p === '/v1/driver') return await driver(url, env);
       if (p === '/v1/telemetry') return await telemetry(url, env);

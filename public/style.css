@@ -1765,6 +1765,13 @@ html.side-collapsed .lsw { justify-content: center; padding: 6px; width: auto; h
 html.side-collapsed .side .lsw svg { width: 18px; height: 18px; }
 html.side-collapsed .lsw:not(.on) svg { opacity: .45; }
 html.side-collapsed .lsw.on { background: var(--accent-soft); }
-/* Leaderboards: Drive it next to the track and car (opens the Race tab with them picked) */
+/* Leaderboards: Beat it! next to the track and car (opens the Race tab with them picked) */
 .lb-drive button { height: 34px; }
 .lsw-choice select[data-pick=target] { width: 58px; }
+/* Leaderboards → Boards: "Recent changes on your boards" and "Recent laps" (all drivers) side by side */
+.lb-feeds { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.lb-feeds > div { min-width: 0; display: flex; }
+.lb-feeds .lb-feed { flex: 1; margin-bottom: 0; padding: 12px 16px; }
+.lb-feed-empty { margin: 6px 0 0; font-size: 13px; }
+ul.lb-recent li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) { .lb-feeds { grid-template-columns: 1fr; } }

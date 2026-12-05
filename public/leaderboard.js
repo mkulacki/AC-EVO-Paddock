@@ -110,10 +110,10 @@ export async function viewLeaderboard(view, cleanup, params) {
   const tab = SUBPAGES.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'boards';
   const state = { status: null, combos: [], versions: [], rows: null, error: null, loading: false,
     wanted: params.get('combo') || null, combo: null, game: '',
-    driver: params.get('driver') || null, reports: null, evidence: null, msg: '', sort: { k: 'date', dir: -1 } };
+    driver: params.get('driver') || null, reports: null, evidence: null, recent: null, msg: '', sort: { k: 'date', dir: -1 } };
 
   const body = {
-    boards: '<div id="lbNotices"></div><div class="card ch-card" id="lbChallenge" hidden></div><div class="card" id="lbBoard"></div><div id="lbProfile"></div><div id="lbAdmin"></div>',
+    boards: '<div class="lb-feeds"><div id="lbNotices"></div><div id="lbRecent"></div></div><div class="card ch-card" id="lbChallenge" hidden></div><div class="card" id="lbBoard"></div><div id="lbProfile"></div><div id="lbAdmin"></div>',
     mine: '<div id="lbNotices"></div><div class="card" id="lbRating" hidden></div><div class="card" id="lbMine"></div><div id="lbProfile"></div>',
     settings: '<div class="card" id="lbShare"></div><div id="lbProfile"></div>',
   }[tab];
@@ -124,14 +124,44 @@ export async function viewLeaderboard(view, cleanup, params) {
 
   const say = (m) => { state.msg = m; const el = $('#lbMsg'); if (el) el.textContent = m; };
   const reloadBoards = () => (tab === 'boards' ? loadCombos() : null);
-  const drawStatus = () => { noticesCard(); shareCard(); mineCard(); };
+  const drawStatus = () => {
+    noticesCard(); shareCard(); mineCard();
+    // Paddock sent laps since the recent laps were read: read them again (your own new lap shows)
+    if (state.recent && (state.status?.lastSync ?? null) !== recentSync) loadRecent(); else recentCard();
+  };
 
   // ------------------------------------------------------------ "you were beaten"
   function noticesCard() {
     const n = state.status?.notices || [], box = $('#lbNotices');
     if (!box) return;
-    box.innerHTML = n.length ? `<div class="card" style="padding:12px 16px"><b>Recent changes on your boards</b><ul class="lb-notes">${n.slice(0, 5).map((x) => `
-      <li><a href="${boardLink(x)}">${esc(x.title.replace('Leaderboard: ', ''))}</a> ${esc(x.text)} <span class="muted">${ago(x.at)}</span></li>`).join('')}</ul></div>` : '';
+    // Boards: always shown, beside the recent laps of all drivers; My best laps: only when there is something new
+    const empty = tab !== 'boards' ? '' : `<div class="card lb-feed"><b>Recent changes on your boards</b><p class="muted lb-feed-empty">${state.status?.signedIn
+      ? 'Nothing new on your boards.' : 'Sign in with Steam (Leaderboards → Settings) to follow your places here.'}</p></div>`;
+    box.innerHTML = n.length ? `<div class="card lb-feed"><b>Recent changes on your boards</b><ul class="lb-notes">${n.slice(0, 5).map((x) => `
+      <li><a href="${boardLink(x)}">${esc(x.title.replace('Leaderboard: ', ''))}</a> ${esc(x.text)} <span class="muted">${ago(x.at)}</span></li>`).join('')}</ul></div>` : empty;
+  }
+
+  // ------------------------------------------------------------ the latest laps of all drivers (Boards)
+  // read on opening the page and after your own lap was sent; Paddock and the server keep it a minute (no polling)
+  let recentSync = null;
+  async function loadRecent() {
+    if (!$('#lbRecent')) return;
+    recentSync = state.status?.lastSync ?? null;
+    try { state.recent = await api('/api/board/recent'); } catch (e) { state.recent = { ok: false, error: e.message }; }
+    recentCard();
+  }
+  function recentCard() {
+    const box = $('#lbRecent'), r = state.recent;
+    if (!box) return;
+    const me = state.status?.steam?.steamId, laps = (r?.laps || []).slice(0, 8);
+    const inner = !r ? '<p class="muted lb-feed-empty">Loading…</p>'
+      : r.oldServer ? '<p class="muted lb-feed-empty">The leaderboard server does not have this list yet (it needs the new server version).</p>'
+        : !r.ok ? `<p class="muted lb-feed-empty">Not available: ${esc(r.error || 'the leaderboard server did not answer')}</p>`
+          : !laps.length ? '<p class="muted lb-feed-empty">No laps yet.</p>'
+            : `<ul class="lb-notes lb-recent">${laps.map((x) => `
+      <li><a href="#" data-driver="${esc(x.driver)}">${esc(x.name || '?')}</a>${x.driver === me ? ' <span class="muted">(you)</span>' : ''}
+        <span class="mono">${fmt(x.lapMs)}</span> · <a href="${boardLink(x)}">${esc(prettyName(x.car))} · ${esc(trackLabel(x))}</a> <span class="muted">${ago(x.receivedAt)}</span></li>`).join('')}</ul>`;
+    box.innerHTML = `<div class="card lb-feed"><b>Recent laps</b> <span class="muted" style="font-size:12px">${info('New personal bests sent by any driver, newest first. Click a name for their profile, or the car and track for the board.')}</span>${inner}</div>`;
   }
 
   // ------------------------------------------------------------ Settings: sharing, sign-in, HUD target, server
@@ -350,10 +380,10 @@ export async function viewLeaderboard(view, cleanup, params) {
         data-value="${esc(v)}" value="${esc(items.find((x) => x.v === v)?.label ?? '')}"><ul id="${id}List" role="listbox" aria-label="${label}" hidden></ul></div></div>`;
     pick.innerHTML = `${field('lbTrack', 'Track', tracks, trackKey(c))}${field('lbCar', 'Car', cars, comboKey(c))}
       <div class="lb-field lb-drive"><button class="primary go small" id="lbRace" title="${c.cls
-        ? 'Open the Race tab with this track picked (a class board: your car stays as it is there)' : 'Open the Race tab with this track and car picked'}">Drive it</button></div>
+        ? 'Open the Race tab with this track picked (a class board: your car stays as it is there)' : 'Open the Race tab with this track and car picked'}">Beat it!</button></div>
       <div class="lb-field"><label for="lbGame" class="muted">Game version</label><select id="lbGame"></select></div>`;
     drawGame();
-    // Drive it: the board's track (and car) in the Race tab; the game's names are looked up in its catalogue
+    // Beat it!: the board's track (and car) in the Race tab; the game's names are looked up in its catalogue
     $('#lbRace').addEventListener('click', async (e) => {
       const b = e.currentTarget; b.disabled = true;
       try {
@@ -622,7 +652,7 @@ export async function viewLeaderboard(view, cleanup, params) {
   // the profile is read on opening the page: it also brings "you were beaten" up to date
   await refreshStatus();
   api('/api/board/profile').then((r) => { if (r?.status) { state.status = r.status; drawStatus(); } }).catch(() => {});
-  if (tab === 'boards') { mountChallenge($('#lbChallenge')); await loadCombos(); loadAdmin(); }
+  if (tab === 'boards') { loadRecent(); mountChallenge($('#lbChallenge')); await loadCombos(); loadAdmin(); }
   if (tab === 'mine') loadRanks();
   if (state.driver) loadProfile(state.driver);
   const t = setInterval(() => { if (!state.status?.syncing) refreshStatus().then(() => { if (tab === 'mine') loadRanks(); }).catch(() => {}); }, 15000);

@@ -1270,6 +1270,7 @@ async function route(req, res) {
   if (p === '/api/board/delete-lap' && m === 'POST') { const b = await readJson(req); return relay(await board.deleteOwnLap(Number(b.lapId))); }
   if (p === '/api/board/delete-account' && m === 'POST') { const r = await board.deleteAccount(); return send(res, r.body?.ok ? 200 : (r.status || 502), { ...(r.body ?? { ok: false }), status: board.status() }); }
   if (p === '/api/board/sync' && m === 'POST') { const r = await board.sync({ force: !!(await readJson(req)).force, manual: true }); return send(res, 200, { ...r, status: board.status() }); }
+  if (p === '/api/board/recent') { const r = await board.recent(); return send(res, r.body?.ok ? 200 : r.body?.oldServer ? 200 : 502, r.body ?? { ok: false }); }
   if (p === '/api/board/combos') { const r = await board.call('/v1/combos'); return send(res, r.body?.ok ? 200 : 502, r.body ?? { ok: false }); }
   if (p === '/api/board/versions') { const r = await board.call(`/v1/versions?${url.searchParams}`); return send(res, r.body?.ok ? 200 : 502, r.body ?? { ok: false }); }
   if (p === '/api/board/table') { const r = await board.table(Object.fromEntries(url.searchParams)); return send(res, r.body?.ok ? 200 : 502, r.body ?? { ok: false }); }

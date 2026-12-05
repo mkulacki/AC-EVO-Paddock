@@ -132,6 +132,13 @@ test('server: laps need a sign-in; each driver shows once with their best lap; f
   assert.equal(b.rows.length, 0);
   const c = await (await fetch(`${URL0}/v1/combos`)).json();
   assert.deepEqual(c.combos.map((x) => [x.track, x.drivers, x.best]), [['monza', 2, 107000]]);
+  // the recent laps of all drivers: newest first, Steam names, a limit
+  const rec = await fetch(`${URL0}/v1/recent?limit=2`);
+  assert.match(rec.headers.get('cache-control') || '', /max-age=60/);
+  const rj = await rec.json();
+  assert.deepEqual(rj.laps.map((x) => [x.name, x.lapMs]), [['Bob <b>', 107500], ['Alice', 107000]]);
+  assert.equal(rj.laps[0].playerId, undefined);
+  assert.ok(rj.laps[0].receivedAt > 0 && rj.laps[0].lapId > rj.laps[1].lapId);
 });
 
 test('server: bad input is refused', async () => {

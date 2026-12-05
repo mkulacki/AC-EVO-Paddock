@@ -53,6 +53,7 @@ const cleanText = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007
 /** A route the server does not have (a server older than PL10 answers 404 "not found"): says so in words. */
 export const OLD_SERVER = "The leaderboard server doesn't support this yet (it needs the new server version).";
 const newRoute = (r) => (r.status === 404 && r.body?.error === 'not found' ? { status: 404, oldServer: true, body: { ok: false, error: OLD_SERVER } } : r);
+const RECENT_MS = 60_000; // the recent-laps feed is read at most once a minute (the server caches it a minute too)
 const BOARD_ROWS = 8; // the in-game board window: P1-P3, then two above you, you, two below
 
 /** Login tokens only travel encrypted: https, or plain http to a server on this PC (local testing). */
@@ -160,6 +161,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
   const state = { syncing: false, lastSync: null, lastError: null, ranksAt: 0 };
   let profile = null;  // the driver's own profile, as last read (Leaderboards tab)
   let notices = [];    // "you were beaten", newest first
+  let recentCache = null; // {url, at, r}: the latest laps of all drivers, as last read
   let tgt = { key: null, at: 0, rows: null, loading: false, myBest: null }; // the HUD target's board
   const reset = () => { acc = { air: 0, road: 0, nA: 0, nR: 0 }; };
   reset();
@@ -263,7 +265,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
       }
       if (!failed) state.lastError = null;
       state.lastSync = Date.now();
-      if (sent) { tgt.at = 0; later(() => checkRanks().catch(() => {}), 500); }
+      if (sent) { tgt.at = 0; recentCache = null; later(() => checkRanks().catch(() => {}), 500); }
       return { sent, failed };
     } finally { state.syncing = false; }
   }
@@ -515,6 +517,15 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
       return call(`/v1/board?${p}`);
     },
     driver: (id) => call(`/v1/driver?id=${encodeURIComponent(id)}`),
+    /** The latest laps any driver sent (Leaderboards → Boards). Kept a minute per server: no polling, the page asks on opening. */
+    async recent() {
+      const url = cfg().url;
+      if (recentCache && recentCache.url === url && Date.now() - recentCache.at < RECENT_MS) return recentCache.r;
+      const r = newRoute(await call('/v1/recent?limit=20'));
+      if (r.oldServer) r.body.oldServer = true;
+      if (r.body?.ok || r.oldServer) recentCache = { url, at: Date.now(), r };
+      return r;
+    },
     report: (lapId, reason) => call('/v1/report', { method: 'POST', body: JSON.stringify({ lapId, reason }) }, { auth: true }),
     adminReports: () => call('/v1/admin/reports', {}, { auth: true }),
     adminHide: (lapId, hidden, reason = null) => call('/v1/admin/hide', { method: 'POST', body: JSON.stringify({ lapId, hidden, reason: cleanText(reason) }) }, { auth: true }),
