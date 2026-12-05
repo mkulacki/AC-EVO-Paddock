@@ -1196,20 +1196,42 @@ test('leaderboards: Boards, My best laps and Settings subpages; track then car; 
   }
 });
 
-test('not signed in with Steam: a red strip on every page, closed with × until Paddock restarts', { skip }, async () => {
+test('not signed in with Steam: a big red banner on every page with Sign in and Dismiss; Dismiss lasts until Paddock starts again', { skip }, async () => {
   assert.equal((await api('/api/board/status')).body.signedIn, false, 'scratch data is not signed in');
   {
-    await js("sessionStorage.removeItem('steamBar.closed'); 1");
+    await js("localStorage.removeItem('steamBar.dismissed'); 1");
     await go('#/home', "document.querySelector('#steamBar')");
-    assert.match(await js("document.querySelector('#steamBar').textContent"), /not saved to the online leaderboards/);
-    assert.equal(await js("document.querySelector('#steamBar a').getAttribute('href')"), '#/leaderboard?tab=settings');
+    assert.match(await js("document.querySelector('#steamBar').textContent"), /NOT saved to the online leaderboards/);
+    assert.equal(await js("document.querySelector('#steamBar #steamIn').textContent"), 'Sign in with Steam');
     await go('#/cars', "document.querySelector('#steamBar')"); // still there on another page
-    await js("document.querySelector('#steamBar .steam-bar-x').click(); 1");
-    await waitFor("!document.querySelector('#steamBar')", 'closed');
+    await js("document.querySelector('#steamDismiss').click(); 1");
+    await waitFor("!document.querySelector('#steamBar')", 'dismissed');
     await go('#/home');
     await sleep(300);
-    assert.equal(await js("!!document.querySelector('#steamBar')"), false, 'stays closed on the next page');
-    await js("sessionStorage.removeItem('steamBar.closed'); 1");
+    assert.equal(await js("!!document.querySelector('#steamBar')"), false, 'stays dismissed on the next page');
+    // a dismissal from an earlier start of Paddock does not count: the banner is back
+    await js("localStorage.setItem('steamBar.dismissed', '1'); 1");
+    await go('#/cars', "document.querySelector('#steamBar')");
+    await js("localStorage.removeItem('steamBar.dismissed'); 1");
   }
+  assert.deepEqual(errors, []);
+});
+
+test('sidebar Live switches: shown, flipped, and the Settings page follows them', { skip }, async () => {
+  await go('#/home', "document.querySelector('#liveSw .lsw[data-sw=hud]')");
+  assert.equal(await js("document.querySelector('#liveSw .lsw[data-sw=overlay]')"), null, 'no overlay switch outside the desktop app');
+  assert.equal(await js("document.querySelector('#liveSw .lsw[data-sw=spotter]').getAttribute('aria-checked')"), 'false');
+  await js("document.querySelector('#liveSw .lsw[data-sw=spotter]').click(); 1");
+  await waitFor("document.querySelector('#liveSw .lsw[data-sw=spotter]').getAttribute('aria-checked') === 'true'", 'spotter on');
+  await waitFor("document.querySelector('#liveSw [data-pick=spotterPoints][data-v=best].on')", 'points shown');
+  await go('#/settings', "document.querySelector('#spOn')");
+  assert.equal(await js("document.querySelector('#spOn').checked"), true, 'Settings shows it on');
+  await js("document.querySelector('#liveSw .lsw[data-sw=spotter]').click(); 1");
+  await waitFor("document.querySelector('#spOn').checked === false", 'Settings follows the sidebar');
+  // Record laps off: the switch warns; on again
+  await js("document.querySelector('#liveSw .lsw[data-sw=paused]').click(); 1");
+  await waitFor("document.querySelector('#liveSw .lsw[data-sw=paused]').classList.contains('warn')", 'paused');
+  await js("document.querySelector('#liveSw .lsw[data-sw=paused]').click(); 1");
+  await waitFor("!document.querySelector('#liveSw .lsw[data-sw=paused]').classList.contains('warn')", 'recording again');
   assert.deepEqual(errors, []);
 });

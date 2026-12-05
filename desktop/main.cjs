@@ -116,8 +116,8 @@ function setOverlay(on) {
   overlay.setIgnoreMouseEvents(true, { forward: true });
   overlay.loadURL(`${baseUrl}hud.html`);
   globalShortcut.register('Control+Shift+H', () => (overlay.isVisible() ? overlay.hide() : overlay.showInactive()));
-  overlay.on('closed', () => { overlay = null; globalShortcut.unregister('Control+Shift+H'); state.overlay = false; saveState(); updateTray(); });
-  state.overlay = true; saveState(); updateTray();
+  overlay.on('closed', () => { overlay = null; globalShortcut.unregister('Control+Shift+H'); state.overlay = false; saveState(); updateTray(); globalThis.__paddockSwitchesChanged?.(); });
+  state.overlay = true; saveState(); updateTray(); globalThis.__paddockSwitchesChanged?.();
 }
 
 // ------------------------------------------------------------------ in-game HUD install (src/tools/install-mod.js)
@@ -197,6 +197,8 @@ app.whenReady().then(async () => {
     return false;
   };
   globalThis.__paddockAssistChanged = () => updateTray(); // the tray checkbox follows the switch
+  // the sidebar's "Desktop overlay" switch (src/switches.js); the server tells the pages when it changes
+  globalThis.__paddockOverlay = { isOn: () => !!overlay, set: (on) => setOverlay(!!on) };
   // bring the window to the front on a page (src/server.js: the last session when the game closes)
   globalThis.__paddockOpen = (hash) => { showMain(); if (hash) win?.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {}); };
   // "Session report ready" (src/server.js, end of a session): a Windows notification; a click opens the report

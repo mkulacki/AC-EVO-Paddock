@@ -98,7 +98,7 @@ export function build(x) {
     // the HUD writes nothing back: its data feed is the live files Paddock writes for it (only while the game runs)
     if (g.running && hud.state === 'current') details.push(g.liveAgeMs != null && g.liveAgeMs < 2000 ? 'Data feed to the HUD: updating.' : 'Data feed to the HUD: not updating.');
     // PL9: the kill switch, and how the live-file writer has fared since Paddock started (src/gamebridge.js stats)
-    if (x.assistOff) { if (state === 'ok') state = 'warn'; details.push('HUD and cues are switched off (kill switch).'); steps.push('Turn them on again: the switch in the header bar, Ctrl+K → "HUD and cues", or Alt+Q.'); }
+    if (x.assistOff) { if (state === 'ok') state = 'warn'; details.push('HUD and cues are switched off (kill switch).'); steps.push('Turn them on again: "All off" at the bottom of the sidebar, Ctrl+K → "HUD and cues", or Alt+Q.'); }
     const b = x.bridge;
     if (b && b.windows) {
       const issues = [];

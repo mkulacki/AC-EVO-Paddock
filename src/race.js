@@ -169,6 +169,14 @@ export function comboStats(trackId, layoutKey, car) {
     lastAt: Math.max(...hits.map((c) => c.lastAt)), comboKey: best?.key ?? hits[0].key };
 }
 
+/** A track / layout / car by the names laps and the leaderboard use -> {track: {id, layout} | null, car: {id} | null}. */
+export function resolve(track, layout, carName) {
+  let h = null, car = null;
+  try { h = track ? trackdata.find(track, layout) : null; } catch { /* the game's track list is not readable */ }
+  try { car = carName ? carsDb.match(carName) : null; } catch { /* nor its car list */ }
+  return { track: h ? { id: h.track.id, layout: h.layout.key } : null, car: car ? { id: car.id } : null };
+}
+
 // recent combos from the laps, resolved to catalogue ids (the "quick picks")
 export function recent() {
   return svc.overview().combos.sort((a, b) => b.lastAt - a.lastAt).map((c) => {

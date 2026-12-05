@@ -54,6 +54,13 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
   const gridMax = () => { const tl = trackOf(st.track); const n = tl?.l.modes[st.mode]; return typeof n === 'number' && n > 1 ? n - 1 : 40; };
   // #/race?car=<id> (Cars tab "Drive it"): that car, the rest as it was
   if (params.get('car') && carById(params.get('car')) && st.car?.id !== params.get('car')) { st.kind = 'solo'; st.car = { id: params.get('car'), mech: null, visual: null }; remember(); }
+  // #/race?track=<id>&layout=<key> (Leaderboards "Set up in Race"): that track, the rest as it was
+  if (params.get('track')) {
+    const tl = trackOf({ id: params.get('track'), layout: params.get('layout') || '' });
+    if (tl) { st.kind = 'solo'; st.track = { id: tl.t.id, layout: tl.l.key }; remember(); }
+  }
+  // taken over once: the address goes back to #/race, so coming back later keeps what was changed here since
+  if (params.get('car') || params.get('track')) history.replaceState(null, '', '#/race');
 
   view.innerHTML = `
     <div class="race-head"><div><h1>Race</h1><div class="sub" id="rInfo"></div></div><span class="spacer"></span>

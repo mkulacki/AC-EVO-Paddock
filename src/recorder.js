@@ -27,7 +27,16 @@ export class Recorder extends EventEmitter {
     this.lap = null;       // current lap buffer
     this.prev = null;
     this.pending = null;   // finished lap waiting for the official lap time
-    this.state = { connected: false, status: 'offline', lastFrameAt: 0, savedLaps: 0, lastLap: null };
+    this.state = { connected: false, status: 'offline', lastFrameAt: 0, savedLaps: 0, lastLap: null, paused: false };
+  }
+
+  /**
+   * Sidebar "Pause recording": while paused, finished laps are thrown away (a friend driving, a warm-up). The live HUD
+   * and the spotter keep working. Not saved: every start of Paddock records again, so a forgotten pause never lasts.
+   */
+  setPaused(on) {
+    this.state.paused = !!on;
+    console.log(`[recorder] recording ${on ? 'PAUSED: laps are not saved' : 'on'}`);
   }
 
   newLap(f, full) {
@@ -124,6 +133,7 @@ export class Recorder extends EventEmitter {
       return;
     }
     if (db.blocked) { lap.done = 'discarded'; return; } // recording off: a newer Paddock's database (D-PL5-19)
+    if (this.state.paused) { lap.done = 'discarded'; this.emit('discarded', { reason: 'paused' }); return; } // sidebar switch
     lap.done = 'saved';
     if (!this.session.id) this.session.id = db.createSession(this.session);
     const meta = {

@@ -24,6 +24,7 @@ const DEFAULTS = { geminiApiKey: '', geminiModel: 'gemini-2.5-flash', driverName
   boardToken: '', // Steam sign-in on the leaderboard: the login token (secret: never sent to the page)
   boardSteam: null, // who that sign-in is: {steamId, name}
   assistOff: false, // PL9 kill switch: the Paddock HUD and every cue (spotter countdowns) off at once, until switched on again
+  hudGameOff: false, // sidebar switch: the in-game Paddock HUD hidden (the desktop overlay and the spotter keep going)
   assistKey: '', // desktop app: global shortcut (Electron accelerator) for that switch; empty = none (opt-in, like markKey)
   autoBackup: null, // PL11 scheduled backups {on, every, keep, allowSynced} (src/autobackup.js config); null = off
   hudLayouts: null, // PL9 saved HUD layouts and context profiles (see normLayouts); null = none saved, no automatic switch
@@ -133,8 +134,12 @@ export function update(patch) {
   if (patch.spotter !== undefined) next.spotter = nextSpotter;
   writeJsonAtomic(FILE, next); // temp file + rename: a crash never leaves half a file
   current = next; hud = nextHud; spotter = nextSpotter;
+  for (const fn of updateListeners) { try { fn(patch); } catch { /* a listener's problem stays there */ } }
   return current;
 }
+const updateListeners = new Set();
+/** Called with the patch after every saved change (the sidebar switches follow Settings, the game and other pages). */
+export const onUpdate = (fn) => { updateListeners.add(fn); return () => updateListeners.delete(fn); };
 /** false while settings.json could not be read and is protected from being saved over. */
 export const saveable = () => canSave;
 // The driver's own files in data\ that Paddock keeps aside when damaged (src/jsonfile.js; read by src/settings.js,

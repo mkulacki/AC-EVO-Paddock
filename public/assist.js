@@ -12,9 +12,10 @@ function show() {
   b.hidden = false;
   b.classList.toggle('off', off);
   b.setAttribute('aria-pressed', String(off));
-  b.querySelector('.lbl').textContent = off ? 'HUD and cues OFF' : 'HUD and cues on';
-  b.title = off ? 'The Paddock HUD and the spotter cues are switched off. Click (or Alt+Q) to switch them on again.'
-    : 'Switch the Paddock HUD and the spotter cues off at once (Alt+Q)';
+  // the sidebar's Live switches sit above it: this one holds the HUD, the overlay's data and every cue off at once
+  b.querySelector('.lbl').textContent = off ? 'All OFF: switch on' : 'All off';
+  b.title = off ? 'The Paddock HUD (in game and overlay) and the spotter cues are all held off. Click (or Alt+Q) to bring back what the switches above say.'
+    : 'Switch the Paddock HUD (in game and overlay) and every spotter cue off at once, whatever the switches above say (Alt+Q)';
   window.dispatchEvent(new CustomEvent('paddock:assist', { detail: { off } }));
 }
 

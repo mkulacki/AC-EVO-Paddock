@@ -13,6 +13,7 @@ import { GameBridge, ACE, ACE_AUTO } from './gamebridge.js';
 import { createSpotter } from './spotter.js';
 import * as assist from './assist.js';
 import * as hudLayouts from './hudlayouts.js';
+import { createSwitches } from './switches.js';
 import * as marks from './brakemarks.js';
 import { createMarker } from './brakemarks.js';
 import * as wheel from './wheel.js';
@@ -93,6 +94,8 @@ const hud = new LiveHud(recorder);
 const aidsTracker = createAidsTracker({ recorder });
 // live data + the HUD's look (parts, size, opacity); with the kill switch on, no live data at all (src/assist.js)
 const hudSnapshot = () => assist.gate({ ...hud.snapshot(), cfg: settings.hudConfig() });
+// the in-game HUD also hides with the sidebar's "In-game HUD" switch (settings.hudGameOff); the overlay does not
+const gameHudSnapshot = () => assist.gate({ ...hud.snapshot(), cfg: settings.hudConfig() }, assist.isOff() || settings.get().hudGameOff === true);
 // in-game HUD: data via the live slot files, commands via the game log (the game's UI cannot do HTTP)
 const runCommand = (c) => {
   try {
@@ -109,10 +112,11 @@ const runCommand = (c) => {
 let bridge = null; // the in-game HUD bridge (its stats go to Integration health and Diagnostics)
 if (mockIdx < 0 || process.env.ACE_BRIDGE) {
   hudInstall.startAuto(); // keeps the App Loader and the in-game HUD installed and current while the game is closed
-  bridge = new GameBridge({ snapshot: () => ({ ...hudSnapshot(), order: game.currentOrder() }), onCommand: runCommand,
+  bridge = new GameBridge({ snapshot: () => ({ ...gameHudSnapshot(), order: game.currentOrder() }), onCommand: runCommand,
     onLaunchEvent: game.onLaunchEvent, onCatalogue: race.onCatalogue }).start();
 }
 // this Paddock's version, and the daily update check (never in mock runs or tests, unless PADDOCK_UPDATE_CHECK is set)
+const STARTED_AT = Date.now();
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 // online leaderboard: each lap's own conditions, and the best laps sent when sharing is on (src/leaderboard.js)
 const board = createLeaderboard({ recorder, launchInfo: () => setupTracker.conditions()?.launch ?? null, gameVersion: () => { try { return game.gameVersion(); } catch { return null; } }, appVersion: VERSION,
@@ -215,9 +219,16 @@ const spotter = createSpotter({ config: settings.spotterConfig, blocked: () => (
 // The confirmation sounds go through the spotter's channel (always beeps, also when the spotter is off).
 coach.setLiveSession(() => recorder.session?.id ?? null); // the session being driven is not checked against a plan yet
 goals.setLiveSession(() => recorder.session?.id ?? null); // a consistency goal waits for the end of the session being driven
+// sidebar "Live" switches (src/switches.js): every change, wherever it was made, reaches the open pages as one
+// 'switches' event (gathered: one settings write can touch several switches)
+let switchesT = null;
+function switchesChanged() {
+  if (switchesT) return;
+  switchesT = setImmediate(() => { switchesT = null; try { broadcast('switches', switches.view()); } catch (e) { console.log(`[switches] ${e.message}`); } });
+}
 const marker = createMarker({ recorder,
   notify: (say) => broadcast('spotter', { say, sound: 'beep', volume: settings.spotterConfig().volume }),
-  changed: (recording, combo) => broadcast('brakemarks', { recording, combo }) });
+  changed: (recording, combo) => { broadcast('brakemarks', { recording, combo }); switchesChanged(); } });
 wheel.watchButton(() => settings.get().markButton, () => marker.press());
 // keyboard shortcut: registered by the desktop app (desktop/main.cjs), which loads this server in its process
 let markKeyState = 'none';
@@ -240,6 +251,11 @@ bindAssistKey();
 // every change of the switch: the open pages (header bar) and the desktop app's tray menu
 assist.onChange((off) => { broadcast('assist', { off }); globalThis.__paddockAssistChanged?.(off); });
 globalThis.__paddockAssist = { isOff: () => assist.isOff(), set: (v) => assist.set(v) };
+const switches = createSwitches({ assist, marker, recorder, hudLayouts, board,
+  markBound: () => !!(settings.get().markButton || (settings.get().markKey && markKeyState === 'ok')) });
+settings.onUpdate(switchesChanged);
+assist.onChange(switchesChanged);
+globalThis.__paddockSwitchesChanged = switchesChanged; // the desktop app: the overlay window opened or closed
 // PL9 context profiles: a session of a type with a chosen layout starts -> that layout (off unless switched on).
 // Outside the telemetry tick (the 'session' event fires inside it): the settings file is written then.
 recorder.on('session', (s) => setImmediate(() => {
@@ -448,7 +464,7 @@ const OWN_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 // GETs that hand out private data (backups with the key, laps, exports, diagnostics, setups): refused when another
 // site asks, like writes (a page on another local port is "same-site" but not Paddock). Navigations typed or opened
 // from outside the browser have no Sec-Fetch-Site or "none" and stay allowed.
-const PRIVATE_GET = /^\/api\/(backup\/file|report\/export|laps\/\d+\/export|export\/|diagnostics|setups\/export|health|notes|onboarding|overview|dashboard|analysis|practice|workbench|timeline|dataquality|capability|benchmarks|experiments|hudlayouts|assist|board\/admin)/; // overview + dashboard carry tags and note lines (PL5); analysis carries bookmark counts and lap ids (PL6 review); practice: drills and lap ids (PL7); experiments: setup names, journal and lap ids (PL8); hudlayouts, assist: Paddock's pages only (PL9 review); board/admin: moderation evidence with reporters' SteamIDs (PL10)
+const PRIVATE_GET = /^\/api\/(backup\/file|report\/export|laps\/\d+\/export|export\/|diagnostics|setups\/export|health|notes|onboarding|overview|dashboard|analysis|practice|workbench|timeline|dataquality|capability|benchmarks|experiments|hudlayouts|assist|switches|board\/admin)/; // switches: Paddock's pages only, like assist; overview + dashboard carry tags and note lines (PL5); analysis carries bookmark counts and lap ids (PL6 review); practice: drills and lap ids (PL7); experiments: setup names, journal and lap ids (PL8); hudlayouts, assist: Paddock's pages only (PL9 review); board/admin: moderation evidence with reporters' SteamIDs (PL10)
 function foreignRequest(req, p = '') {
   const host = String(req.headers.host || '').toLowerCase();
   const name = host.replace(/:\d+$/, '');
@@ -537,6 +553,19 @@ async function route(req, res) {
       return send(res, 200, assist.set(off));
     }
     return send(res, 200, { off: assist.isOff() });
+  }
+  // sidebar "Live" switches (src/switches.js): Paddock's own pages only, like the kill switch
+  if (p === '/api/switches') {
+    if (m === 'POST') {
+      const { key, value } = await readJson(req, 1024);
+      try {
+        const v = switches.set(key, value);
+        if (key === 'share' && value === true) board.sync().catch(() => {}); // as the Leaderboards settings do
+        switchesChanged();
+        return send(res, 200, v);
+      } catch (e) { return send(res, e.code >= 400 && e.code < 600 ? e.code : 500, { error: e.message }); }
+    }
+    return send(res, 200, switches.view());
   }
   if (p === '/api/hudlayouts') {
     try {
@@ -668,6 +697,11 @@ async function route(req, res) {
       spec.server = { ip: s.ip, port: s.port, password: s.password };
     }
     try { return send(res, 200, startGame(race.buildOrder(spec))); } catch (e) { return send(res, 400, { error: e.message }); }
+  }
+  // a track and car by the names the laps and the leaderboard use -> the game's catalogue ids (Leaderboards → Race)
+  if (p === '/api/race/resolve') {
+    const q = url.searchParams;
+    return send(res, 200, race.resolve(q.get('track') || '', q.get('layout') || '', q.get('car') || ''));
   }
   if (p === '/api/race/hotlap' && m === 'POST') {
     const { track, layout, car, endSession } = await readJson(req);
@@ -1036,7 +1070,8 @@ async function route(req, res) {
     if (d.hero && last) d.hero.carId = safe(() => cars.match(last.car)?.id) ?? null; // the Home hero shows the car's render
     return send(res, 200, { ...d, warnings, recording: recorder.state.status === 'live', development: dev, objective, lastNotes });
   }
-  if (p === '/api/status') return send(res, 200, { source: source.name, state: recorder.state, settings: settings.publicView(), demo: db.DEMO, demoInApp: typeof globalThis.__paddockDemo === 'function' });
+  // startedAt: when this Paddock started (the Steam banner's Dismiss lasts until the next start)
+  if (p === '/api/status') return send(res, 200, { source: source.name, state: recorder.state, settings: settings.publicView(), demo: db.DEMO, demoInApp: typeof globalThis.__paddockDemo === 'function', startedAt: STARTED_AT });
   // the Sessions page: laps, sessions, and from each saved report what the session strip shows
   if (p === '/api/overview') {
     const reports = Object.fromEntries(db.listReports().map((r) => [r.sessionId, { weakest: (r.data.corners?.weakest || []).map((w) => w.name) }]));

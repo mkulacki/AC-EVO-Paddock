@@ -390,3 +390,32 @@ test('data quality (TL1): rates, lap timing and G checks of the seeded mock laps
   for (const k of ['rates', 'timing', 'g']) { assert.ok(q[k], k); assert.ok(typeof q[k].text === 'string' && q[k].text, k); }
   assert.ok(['ok', 'warn', 'unknown', 'faster'].includes(q.rates.state));
 });
+
+test('sidebar Live switches: view, changes, refusals; hiding the in-game HUD leaves the overlay\'s data alone', async () => {
+  const post = (p, body) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const v = await json('/api/switches');
+  assert.equal(v.overlay, null); // no desktop app in this run
+  assert.equal(v.hud, true);
+  const r = await post('/api/switches', { key: 'hud', value: false });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).hud, false);
+  assert.notEqual((await json('/api/hud')).off, true); // the overlay's feed is not the in-game HUD
+  assert.equal((await post('/api/switches', { key: 'paused', value: true })).status, 200);
+  assert.equal((await json('/api/status')).state.paused, true);
+  assert.equal((await post('/api/switches', { key: 'overlay', value: true })).status, 409);
+  assert.equal((await post('/api/switches', { key: 'nope', value: true })).status, 400);
+  for (const [key, value] of [['hud', true], ['paused', false]]) assert.equal((await post('/api/switches', { key, value })).status, 200);
+  // cross-site reads refused, like the kill switch
+  const cross = await new Promise((resolve, reject) => {
+    const q = http.request({ host: '127.0.0.1', port, path: '/api/switches', method: 'GET', headers: { 'sec-fetch-site': 'cross-site' } }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+    q.on('error', reject); q.end();
+  });
+  assert.equal(cross, 403);
+});
+
+test('Leaderboards → Race: game names resolve to catalogue ids (unknown ones to null); status carries the start time', async () => {
+  const r = await json('/api/race/resolve?track=no_such_track&layout=&car=No%20Such%20Car');
+  assert.deepEqual(r, { track: null, car: null });
+  const st = await json('/api/status');
+  assert.ok(Number.isFinite(st.startedAt) && st.startedAt <= Date.now());
+});
