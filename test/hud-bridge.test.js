@@ -155,9 +155,15 @@ test('real files: a reader thread following the HUD rules never sees a partial o
   const dir = appDir('real');
   for (let k = 0; k < SLOTS; k++) fs.writeFileSync(B.slotFile(k, dir), B.padLive('{}'));
   const busy = (ms) => { const e = Date.now() + ms; while (Date.now() < e) { /* the event loop is held, as by a long job */ } };
-  let n = 0;
+  let n = 0, held = 0, longest = 0;
   const br = new GameBridge({ snapshot: () => ({ v: 1, now: Date.now(), pad: 'x'.repeat(6000) }), onCommand() {}, appDir: dir, logDir: path.join(env.ACE_DIR, 'nolog'), log: quiet,
-    writeSlot: (file, buf) => { if (++n % 15 === 0) busy(20 + (n % 4) * 15); fs.writeFileSync(file, buf); } });
+    writeSlot: (file, buf) => {
+      const t0 = Date.now();
+      if (++n % 15 === 0) busy(20 + (n % 4) * 15); // at most 65 ms, well inside the margin
+      fs.writeFileSync(file, buf);
+      // a write that took longer than the margin (the disk or the OS held it: seen on GitHub's Windows runners)
+      const ms = Date.now() - t0; longest = Math.max(longest, ms); if (ms >= SAFE_MS) held++;
+    } });
   const worker = new Worker(`
     const { parentPort, workerData } = require('node:worker_threads');
     const fs = require('node:fs'), path = require('node:path');
@@ -184,12 +190,14 @@ test('real files: a reader thread following the HUD rules never sees a partial o
   const res = await done;
   clearInterval(stalls); br.stop();
   const st = br.stats();
-  t.diagnostic(`real files 4 s: reads ${res.reads}, partial/unparsable ${res.bad}, future window ${res.future}, open errors ${res.errors}, oldest data ${res.maxAge} ms; writer: writes ${st.writes}, missed windows ${st.missedWindows}, slow ${st.slowWrites}, late ${st.lateWrites}, longest write ${Math.round(st.maxWriteMs)} ms`);
+  t.diagnostic(`real files 4 s: reads ${res.reads}, partial/unparsable ${res.bad}, future window ${res.future}, open errors ${res.errors}, oldest data ${res.maxAge} ms; writer: writes ${st.writes}, missed windows ${st.missedWindows}, slow ${st.slowWrites}, late ${st.lateWrites}, longest write ${Math.round(st.maxWriteMs)} ms; writes held over ${SAFE_MS} ms ${held} (longest ${longest} ms)`);
   assert.ok(res.reads > 10);
   assert.equal(res.bad, 0);
   assert.equal(res.future, 0);
   assert.equal(res.errors, 0);
-  assert.equal(st.lateWrites, 0);
+  // a write is late only when it took longer than the margin itself (a write starts at the latest in its window,
+  // 150 ms before its slot's read): the schedule never makes one late, a disk that holds a write can
+  assert.ok(st.lateWrites <= held, `${st.lateWrites} late writes, only ${held} writes took over ${SAFE_MS} ms`);
 });
 
 test('recovery: the HUD folder appears later (writes start within 2 s); failed writes are counted, logged once, and recover', () => {
