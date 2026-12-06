@@ -41,8 +41,14 @@ export const filePreset = cs.presetOf;
 // the car and track catalogues (from the game's files); replaceable so tests can import and copy setups for a car and
 // track of their own without AC EVO installed (PL8 review: a real .carsetup import/export round trip)
 let catalogs = { cars: () => carsDb.catalog(), tracks: () => trackdata.catalog() };
-/** Tests and tools: use these catalogues instead of the game's ({cars, tracks}: functions returning arrays); null = the game's. */
-export function useCatalogs(c) { catalogs = c ? { ...catalogs, ...c } : { cars: () => carsDb.catalog(), tracks: () => trackdata.catalog() }; scanCache = { at: 0, files: [] }; }
+/**
+ * Tests and tools: use these catalogues instead of the game's ({cars, tracks}: functions returning arrays; carFolder:
+ * car -> the game's setup folder name, or null); null = the game's. The misplaced-folder check runs again after it.
+ */
+export function useCatalogs(c) {
+  catalogs = c ? { ...catalogs, ...c } : { cars: () => carsDb.catalog(), tracks: () => trackdata.catalog() };
+  scanCache = { at: 0, files: [] }; repaired = false;
+}
 function carOfFile(carFolder, preset) {
   const cat = catalogs.cars();
   if (preset) {
@@ -82,7 +88,33 @@ export function scan(force = false) {
     }
   }
   scanCache = { at: Date.now(), files: out };
+  if (!repaired) { repaired = true; if (repairCarFolders(out)) return scan(true); }
   return out;
+}
+
+// Up to 0.10.0-beta.1 a car's first setup saved by Paddock went into a folder of Paddock's own naming ("Mazda RX7 FD"),
+// which the game never lists. Once per run, such files move to the game's folder for that car (a name already taken
+// there gets " (2)"), with their notes; emptied folders are removed. -> how many files moved
+let repaired = false;
+function repairCarFolders(files) {
+  let moved = 0;
+  for (const f of files) {
+    const car = catalogCar(f.carId);
+    const want = car && gameCarFolder(car);
+    if (!want || want.toLowerCase() === f.carFolder.toLowerCase()) continue;
+    try {
+      const dir = path.join(ROOT, want, f.trackFolder);
+      fs.mkdirSync(dir, { recursive: true });
+      let name = f.name, i = 2;
+      while (fs.existsSync(path.join(dir, name + EXT))) name = `${f.name} (${i++})`;
+      fs.renameSync(f.file, path.join(dir, name + EXT));
+      moveMeta(f.rel, relOf(want, f.trackFolder, name));
+      console.log(`[setup] moved "${f.carFolder}\\${f.trackFolder}\\${f.name}" to the game's folder "${want}\\${f.trackFolder}\\${name}"`);
+      moved++;
+      for (const d of [path.dirname(f.file), path.join(ROOT, f.carFolder)]) { try { fs.rmdirSync(d); } catch { /* not empty */ } }
+    } catch (e) { console.log(`[setup] could not move ${f.rel} to "${want}": ${e.message}`); }
+  }
+  return moved;
 }
 export const byId = (id) => scan().find((f) => f.id === id) || null;
 
@@ -92,7 +124,34 @@ export const byId = (id) => scan().find((f) => f.id === id) || null;
 // can be worked on before any setup was saved in the game.
 const GAME = 'game:';
 const isGame = (id) => String(id || '').startsWith(GAME);
-const carFolderOf = (car) => scan().find((f) => f.carId === car.id)?.carFolder || SAFE(`${car.brand} ${car.name}`);
+// The game saves a car's setups in a folder named after the car's own data file (content\cars\<car>\data\*.car,
+// field 1.2: "Mazda RX-7 FD Spirit R", "Mercedes 190E 2.5-16 Evo II"), and lists only that folder. Paddock's
+// catalogue name ("Mazda RX7 FD") is built differently, so it is never used for a folder when the game's is known.
+const folderNames = new Map();
+export function gameCarFolder(car) {
+  if (!car?.id) return null;
+  if (catalogs.carFolder) return catalogs.carFolder(car);
+  let pack = null; try { pack = carsDb.packOf(car); } catch { /* no game files */ }
+  if (!pack) return null;
+  const key = `${car.id}|${pack.stamp || ''}`;
+  if (folderNames.has(key)) return folderNames.get(key);
+  let name = null;
+  try {
+    const dir = ['content', 'cars', car.id, 'data', ''].join('\\');
+    for (const f of pack.list(dir).filter((x) => /\.car$/i.test(x) && !x.slice(dir.length).includes('\\'))) {
+      const head = cs.decode(pack.read(f)).find((n) => n.f === 1 && n.wt === 2);
+      const s = head && cs.decode(head.v).find((n) => n.f === 2 && n.wt === 2);
+      const n = s && SAFE(s.v.toString('utf8'));
+      if (n) { name = n; break; }
+    }
+  } catch { /* unreadable: fall back below */ }
+  folderNames.set(key, name);
+  return name;
+}
+const carFolderOf = (car) => gameCarFolder(car) || scan().find((f) => f.carId === car.id)?.carFolder || SAFE(`${car.brand} ${car.name}`);
+const catalogCar = (carId) => catalogs.cars().find((c) => c.id === carId) || null;
+// where a new setup made from this file goes: the game's folder for its car (the file's own folder if the car is unknown)
+const folderForFile = (f) => { const car = catalogCar(f.carId); return (car && gameCarFolder(car)) || f.carFolder; };
 // "ks_audi_r8_lms_gt2_wet.carsetup" -> "Game default (Wet)": the words that tell a car's stock setups apart
 function gameNames(car, files) {
   const words = (f) => path.win32.basename(f, EXT).toLowerCase().split(/[_\s-]+/).filter(Boolean);
@@ -241,8 +300,7 @@ export function importFile(buf, { filename = '', trackId = null } = {}) {
   const track = (trackId && catalogs.tracks().find((t) => t.id === trackId)) || fromName;
   if (!track) { const e = new Error('Which track is this setup for?'); e.needsTrack = true; e.car = `${car.brand} ${car.name}`; throw e; }
   const name = parts.length >= 3 ? parts.slice(2).join(' - ') : parts.join(' - ') || 'Shared setup';
-  const carFolder = scan().find((f) => f.carId === car.id)?.carFolder || `${car.brand} ${car.name}`;
-  const w = writeSetup(carFolder, track.name, name, buf);
+  const w = writeSetup(carFolderOf(car), track.name, name, buf);
   metaFor(w.rel).from = 'shared'; saveMeta();
   return { id: idOf(w.rel), name: w.name, carId: car.id, track: track.name };
 }
@@ -270,7 +328,7 @@ export function saveValues(id, changes, { asName = null, notes = null, from = 'p
   if (asName == null && !changed.length) return detail(id);
   let rel;
   if (asName != null) {
-    const w = writeSetup(f.carFolder, f.trackFolder, asName, buf);
+    const w = writeSetup(folderForFile(f), f.trackFolder, asName, buf);
     rel = w.rel;
     Object.assign(metaFor(rel), { from, basedOn: f.name, basedOnRel: f.rel, changes: changed, ...(notes ? { notes: String(notes).slice(0, 4000) } : {}) });
   } else {
@@ -300,7 +358,7 @@ export function copyTo(id, trackId) {
   if (!f) throw new Error('Setup not found');
   if (!track) throw new Error('Pick a track');
   if (norm(track.name) === norm(f.trackFolder)) throw new Error(`"${f.name}" is already a ${track.name} setup`);
-  const w = writeSetup(f.carFolder, track.name, `${f.name} [${f.trackFolder}]`, fs.readFileSync(f.file));
+  const w = writeSetup(folderForFile(f), track.name, `${f.name} [${f.trackFolder}]`, fs.readFileSync(f.file));
   Object.assign(metaFor(w.rel), { from: 'copy', basedOn: `${f.name} (${f.trackFolder})`, basedOnRel: f.rel, basedOnTrack: f.trackFolder, notes: meta.files[f.rel]?.notes || '' });
   saveMeta();
   return detail(idOf(w.rel));
