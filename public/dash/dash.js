@@ -1,0 +1,292 @@
+// Paddock tablet dash (served by src/dash.js on the home network). Pairing with the PIN Paddock shows, then three
+// screens: Drive (live car data), Buttons (AC EVO controls) and Paddock (the sidebar's Live switches).
+// The device key is an HttpOnly cookie: this script never sees it.
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SCREEN_KEY = 'paddockDash.screen';
+
+async function call(url, body) {
+  const r = await fetch(url, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json', 'x-paddock-dash': '1' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { status: r.status, body: j });
+  return j;
+}
+const screenInfo = () => ({ w: Math.round(innerWidth), h: Math.round(innerHeight), dpr: devicePixelRatio || 1 });
+
+// ---------------------------------------------------------------- toast
+let toastT = 0;
+function toast(text, bad = false) {
+  const t = $('#toast');
+  t.textContent = text;
+  t.className = `toast show${bad ? ' bad' : ''}`;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { t.className = 'toast'; }, bad ? 4000 : 1800);
+}
+
+// ---------------------------------------------------------------- pairing
+let pin = '';
+function drawPin() { [...$('#pin').children].forEach((s, i) => { s.textContent = pin[i] ?? ''; s.classList.toggle('on', i === pin.length); }); }
+function showPair(message) {
+  $('#dash').hidden = true;
+  $('#pair').hidden = false;
+  stopLive();
+  pin = ''; drawPin();
+  $('#pairErr').textContent = message || '';
+}
+$('#pad').addEventListener('click', async (e) => {
+  const d = e.target.closest('button')?.dataset.d;
+  if (!d) return;
+  if (d === 'clear') pin = '';
+  else if (d === 'back') pin = pin.slice(0, -1);
+  else if (pin.length < 6) pin += d;
+  $('#pairErr').textContent = '';
+  drawPin();
+  if (pin.length === 6) {
+    try {
+      await call('/api/pair', { pin, name: $('#devName').value, screen: screenInfo() });
+      start();
+    } catch (err) { pin = ''; drawPin(); $('#pairErr').textContent = err.message; }
+  }
+});
+
+// ---------------------------------------------------------------- screens
+const screens = [...document.querySelectorAll('.screen')];
+let cur = Math.min(screens.length - 1, Math.max(0, Number(localStorage.getItem(SCREEN_KEY)) || 0));
+function go(i, { save = true } = {}) {
+  cur = (i + screens.length) % screens.length;
+  screens.forEach((s) => { s.style.transform = `translateX(${-cur * 100}%)`; });
+  [...$('#tabs').children].forEach((b, k) => b.classList.toggle('on', k === cur));
+  if (save) localStorage.setItem(SCREEN_KEY, String(cur));
+  layoutGrids();
+}
+$('#tabs').innerHTML = screens.map((s, i) => `<button data-i="${i}">${esc(s.dataset.name)}</button>`).join('');
+$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(Number(b.dataset.i)); });
+// swipe: anywhere except on a button (a button reacts the moment it is touched)
+{
+  const box = $('#screens');
+  let sx = null, sy = 0, dx = 0;
+  box.addEventListener('pointerdown', (e) => { if (e.target.closest('.tile')) return; sx = e.clientX; sy = e.clientY; dx = 0; });
+  box.addEventListener('pointermove', (e) => {
+    if (sx == null) return;
+    dx = e.clientX - sx;
+    if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(e.clientY - sy)) return;
+    box.classList.add('dragging');
+    screens.forEach((s) => { s.style.transform = `translateX(calc(${-cur * 100}% + ${dx}px))`; });
+  });
+  const end = () => {
+    if (sx == null) return;
+    box.classList.remove('dragging');
+    const w = box.clientWidth;
+    sx = null;
+    if (Math.abs(dx) > Math.min(120, w * 0.18)) go(cur + (dx < 0 ? 1 : -1)); else go(cur, { save: false });
+  };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+}
+$('#fs').addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen?.();
+  else document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => toast('This browser does not allow full screen here', true));
+});
+
+// tiles fill the screen: as many columns as keeps them close to square
+function layoutGrids() {
+  for (const g of document.querySelectorAll('.grid')) {
+    const n = g.children.length;
+    if (!n) continue;
+    const r = g.getBoundingClientRect();
+    if (!r.width || !r.height) continue; // a screen not laid out yet: done when it shows
+    // the column count whose tiles are closest to a little wider than tall, with few empty places in the last row
+    let best = 1, score = Infinity;
+    for (let c = 1; c <= n; c++) {
+      const rows = Math.ceil(n / c), s = Math.abs(Math.log((r.width / c) / (r.height / rows) / 1.2)) + 0.25 * (rows * c - n);
+      if (s < score) { score = s; best = c; }
+    }
+    g.style.setProperty('--cols', String(best));
+  }
+}
+let resizeT = 0;
+addEventListener('resize', () => {
+  layoutGrids();
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => call('/api/screen', { screen: screenInfo() }).catch(() => {}), 1000);
+});
+
+// ---------------------------------------------------------------- Buttons
+let config = null;
+function drawButtons() {
+  const g = $('#btnGrid');
+  const list = config?.buttons || [];
+  g.innerHTML = list.length ? list.map((b) => {
+    const none = (b.kind === 'game' && !b.key);
+    const sub = b.kind === 'paddock' ? 'Paddock' : none ? 'no key in AC EVO' : `${b.key}${b.mode === 'hold' ? ' · hold' : ''}`;
+    return `<button class="tile${none ? ' none' : ''}" data-btn="${esc(b.id)}" data-mode="${b.mode}"><b>${esc(b.label)}</b><small>${esc(sub)}</small></button>`;
+  }).join('') : '<p class="muted">No buttons yet: add them in Paddock (Tablet dash).</p>';
+  layoutGrids();
+}
+async function press(id, phase, el) {
+  try {
+    await call('/api/action', { btn: id, phase });
+  } catch (e) {
+    el?.classList.add('warn');
+    setTimeout(() => el?.classList.remove('warn'), 1200);
+    toast(e.message, true);
+    if (e.status === 401) showPair('This device is no longer paired.');
+  }
+}
+{
+  const g = $('#btnGrid');
+  const down = new Map(); // pointerId -> tile
+  g.addEventListener('pointerdown', (e) => {
+    const t = e.target.closest('.tile');
+    if (!t) return;
+    e.preventDefault();
+    t.setPointerCapture?.(e.pointerId);
+    down.set(e.pointerId, t);
+    t.classList.add('down');
+    navigator.vibrate?.(12);
+    press(t.dataset.btn, 'down', t);
+  });
+  const up = (e) => {
+    const t = down.get(e.pointerId);
+    if (!t) return;
+    down.delete(e.pointerId);
+    t.classList.remove('down');
+    if (t.dataset.mode === 'hold') press(t.dataset.btn, 'up', t);
+  };
+  g.addEventListener('pointerup', up);
+  g.addEventListener('pointercancel', up);
+  g.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press must not open a menu
+}
+
+// ---------------------------------------------------------------- Paddock
+let sw = null;
+const TARGETS = ['next', 'p1', 'off'], TARGET_LBL = { next: 'Next driver', p1: 'P1', off: 'Off' };
+function padTiles() {
+  if (!sw) return [];
+  const t = [];
+  t.push({ id: 'assist', label: 'HUD and cues', sub: sw.assistOff ? 'OFF (kill switch)' : 'On', on: !sw.assistOff, act: { paddock: 'assist' } });
+  t.push({ id: 'hud', label: 'In-game HUD', sub: sw.hud ? 'Shown' : 'Hidden', on: sw.hud, act: { paddock: 'switch', key: 'hud', value: !sw.hud } });
+  if (sw.overlay != null) t.push({ id: 'overlay', label: 'Desktop overlay', sub: sw.overlay ? 'Shown' : 'Hidden', on: sw.overlay, act: { paddock: 'switch', key: 'overlay', value: !sw.overlay } });
+  t.push({ id: 'ref', label: 'Cycle reference', sub: 'Best · ideal · session', act: { paddock: 'ref' } });
+  t.push({ id: 'spotter', label: 'Spotter', sub: sw.spotter ? 'On' : 'Off', on: sw.spotter, act: { paddock: 'switch', key: 'spotter', value: !sw.spotter } });
+  t.push({ id: 'points', label: 'Spotter points', sub: sw.spotterPoints === 'mine' ? 'My marks' : 'Best lap', act: { paddock: 'switch', key: 'spotterPoints', value: sw.spotterPoints === 'mine' ? 'best' : 'mine' } });
+  t.push({ id: 'markmode', label: 'Mark with button', sub: sw.mark ? 'On' : 'Off', on: sw.mark, act: { paddock: 'switch', key: 'mark', value: !sw.mark } });
+  t.push({ id: 'markone', label: 'Mark brake point', sub: 'Here, now', act: { paddock: 'mark' } });
+  t.push({ id: 'paused', label: 'Recording', sub: sw.paused ? 'PAUSED' : 'On', on: !sw.paused, warn: sw.paused, act: { paddock: 'switch', key: 'paused', value: !sw.paused } });
+  const ti = TARGETS.indexOf(sw.target);
+  t.push({ id: 'target', label: 'HUD target', sub: TARGET_LBL[sw.target] ?? sw.target, act: { paddock: 'switch', key: 'target', value: TARGETS[(ti + 1) % TARGETS.length] } });
+  if (sw.layout?.names?.length) {
+    const names = sw.layout.names, li = names.indexOf(sw.layout.current);
+    t.push({ id: 'layout', label: 'HUD layout', sub: sw.layout.current === 'custom' ? 'Custom' : sw.layout.current, act: { paddock: 'switch', key: 'layout', value: names[(li + 1) % names.length] } });
+  }
+  return t;
+}
+let padActs = new Map();
+function drawPaddock() {
+  const tiles = padTiles();
+  padActs = new Map(tiles.map((x) => [x.id, x.act]));
+  $('#padGrid').innerHTML = tiles.map((x) => `<button class="tile${x.on ? ' on' : ''}${x.warn ? ' warn' : ''}" data-pad="${x.id}"><b>${esc(x.label)}</b><small>${esc(x.sub)}</small></button>`).join('');
+  layoutGrids();
+}
+$('#padGrid').addEventListener('click', async (e) => {
+  const t = e.target.closest('.tile');
+  if (!t) return;
+  navigator.vibrate?.(12);
+  try {
+    const r = await call('/api/action', padActs.get(t.dataset.pad));
+    if (r.view) { sw = r.view; drawPaddock(); }
+    if (t.dataset.pad === 'ref' && r.result) toast(`Reference: ${r.result}`);
+    if (t.dataset.pad === 'markone') toast('Brake point marked');
+  } catch (err) { toast(err.message, true); }
+});
+$('#padFoot').textContent = 'navigator' in window && 'wakeLock' in navigator && isSecureContext ? '' : 'Tip: to keep this screen on, turn on Android Settings → Developer options → Stay awake (while charging).';
+
+// ---------------------------------------------------------------- Drive
+const fmt = (ms) => {
+  if (ms == null || !Number.isFinite(ms) || ms <= 0) return '–';
+  const m = Math.floor(ms / 60000), s = (ms % 60000) / 1000;
+  return `${m}:${s.toFixed(3).padStart(6, '0')}`;
+};
+const set = (id, v) => { const el = document.getElementById(id); if (el.textContent !== v) el.textContent = v; };
+let lastFrameAt = 0;
+function drawFrame(f) {
+  lastFrameAt = Date.now();
+  const live = f.game === 'live' && f.speed != null;
+  $('#stale').hidden = live && f.tel !== 'stale';
+  if (!live) set('stale', f.game === 'pause' ? 'Paused' : f.game === 'replay' ? 'Replay' : 'Waiting for AC EVO');
+  else if (f.tel === 'stale') set('stale', 'Telemetry stopped');
+  set('combo', f.combo ? `${f.combo.track} · ${f.combo.car}` : '');
+  set('gear', f.gear == null ? '–' : f.gear < 0 ? 'R' : f.gear === 0 ? 'N' : String(f.gear));
+  set('speed', String(f.speed ?? 0));
+  const pct = Math.max(0, Math.min(1, f.rpmPct ?? 0));
+  $('#rpmFill').style.width = `${pct * 100}%`;
+  $('#rpm').style.setProperty('--full', `${$('#rpm').clientWidth}px`);
+  $('#rpm').classList.toggle('shift', !!f.shift);
+  $('#tc').classList.toggle('on', !!f.tc);
+  $('#abs').classList.toggle('on', !!f.abs);
+  $('#pit').classList.toggle('on', !!f.lap?.pit);
+  set('lapN', f.lap ? String(f.lap.n) : '–');
+  set('lapTime', fmt(f.lap?.ms));
+  $('#lapTime').style.color = f.lap && !f.lap.valid ? 'var(--bad)' : '';
+  set('last', fmt(f.times?.last)); set('best', fmt(f.times?.best)); set('sess', fmt(f.times?.session));
+  const d = f.delta;
+  set('refLbl', d?.ref ? `Delta · ${d.ref}` : f.off ? 'Delta (HUD off)' : 'Delta');
+  set('delta', d ? `${d.ms > 0 ? '+' : d.ms < 0 ? '−' : '±'}${(Math.abs(d.ms) / 1000).toFixed(3)}` : '–');
+  $('#delta').className = `big mono${d ? (d.ms < 0 ? ' ahead' : d.ms > 0 ? ' behind' : '') : ''}`;
+  const bar = $('#dbar'), share = d ? Math.max(-1, Math.min(1, d.ms / 2000)) : 0;
+  bar.style.left = share < 0 ? `${50 + share * 50}%` : '50%';
+  bar.style.width = `${Math.abs(share) * 50}%`;
+  bar.style.background = share < 0 ? 'var(--good)' : 'var(--bad)';
+  set('pred', fmt(d?.pred));
+  set('bias', f.bias != null ? `${f.bias.toFixed(1)} %` : '–');
+  set('fuel', f.fuel != null ? `${f.fuel.toFixed(1)} l` : '–');
+  set('fpl', f.fuelPerLap != null ? `${f.fuelPerLap.toFixed(2)} l` : '–');
+  set('flaps', f.fuelLaps != null ? f.fuelLaps.toFixed(1) : '–');
+  for (const [id, v] of [['thr', f.gas], ['brk', f.brake]]) { const el = document.getElementById(id), p = `${Math.round((v ?? 0) * 100)}%`; el.style.height = p; el.style.setProperty('--w', p); }
+  const ty = f.tyres || [];
+  [...$('#tyres').children].forEach((el, i) => {
+    const t = ty[i];
+    el.children[0].textContent = t?.c ? `${Math.round(t.c)}°` : '–';
+    el.children[1].textContent = t?.p ? `${t.p.toFixed(1)}` : '–';
+  });
+}
+
+// ---------------------------------------------------------------- live stream
+let es = null, watch = 0, wakeLock = null;
+function stopLive() { es?.close(); es = null; clearInterval(watch); }
+function startLive() {
+  stopLive();
+  es = new EventSource('/api/live');
+  es.addEventListener('f', (e) => drawFrame(JSON.parse(e.data)));
+  es.addEventListener('cfg', (e) => { config = JSON.parse(e.data); sw = config.switches; drawButtons(); drawPaddock(); });
+  es.addEventListener('sw', (e) => { sw = JSON.parse(e.data); drawPaddock(); });
+  es.addEventListener('screen', (e) => go(cur + (JSON.parse(e.data).dir || 1)));
+  es.onerror = async () => {
+    $('#conn').className = 'dot';
+    // gone for good (device removed) or Paddock closed? EventSource retries by itself either way
+    try { await call('/api/me'); } catch (err) { if (err.status === 401) showPair('This device is no longer paired. Pair it again.'); }
+  };
+  watch = setInterval(() => { $('#conn').className = `dot${es?.readyState === 1 ? (Date.now() - lastFrameAt < 2000 ? ' ok' : ' wait') : ''}`; }, 500);
+}
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch { /* not on plain http */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('#dash').hidden) { keepAwake(); if (!es || es.readyState === 2) startLive(); } });
+
+async function start() {
+  try {
+    const me = await call('/api/me');
+    config = me; sw = me.switches;
+    $('#pair').hidden = true;
+    $('#dash').hidden = false;
+    drawButtons(); drawPaddock();
+    go(cur, { save: false });
+    startLive();
+    keepAwake();
+    call('/api/screen', { screen: screenInfo() }).catch(() => {});
+  } catch (e) {
+    if (e.status === 401) showPair();
+    else { showPair(`Paddock is not reachable: ${e.message}`); setTimeout(start, 3000); }
+  }
+}
+start();

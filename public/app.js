@@ -22,6 +22,7 @@ import { viewWelcome } from './welcome.js';
 import { viewCompare } from './compare.js';
 import { viewGame, STATUS_TEXT } from './game.js';
 import { viewTests } from './tests.js';
+import { viewTabletDash } from './tabletdash.js';
 import { viewWorkbench } from './workbench.js';
 import { viewSettings } from './settingspage.js';
 import { viewReport } from './reports.js';
@@ -198,8 +199,8 @@ async function render() {
   delete view.dataset.combo; // set by a page about one track + car (the combo bar below reads it)
   const params = new URLSearchParams(query || '');
   const prevRoute = currentRoute;
-  currentRoute = { '/home': 'home', '/compare': 'compare', '/settings': 'settings', '/consistency': 'consistency', '/setuphistory': 'setuphistory', '/experiments': 'experiments', '/experiment': 'experiment', '/coach': 'coach', '/development': 'development', '/progress': 'progress', '/analysis': 'analysis', '/game': 'game', '/mods': 'mods', '/race': 'race', '/setups': 'setups', '/tracks': 'tracks', '/track': 'track', '/cars': 'cars', '/car': 'car', '/report': 'report', '/leaderboard': 'leaderboard', '/welcome': 'welcome', '/tests': 'tests', '/workbench': 'workbench' }[path] || 'laps';
-  const navKey = currentRoute === 'track' ? 'tracks' : currentRoute === 'car' ? 'cars' : currentRoute === 'experiments' || currentRoute === 'experiment' ? 'setups' : ['home', 'settings', 'game', 'mods', 'tests', 'race', 'setups', 'tracks', 'cars', 'development', 'leaderboard', 'welcome'].includes(currentRoute) ? currentRoute : 'laps';
+  currentRoute = { '/home': 'home', '/compare': 'compare', '/settings': 'settings', '/consistency': 'consistency', '/setuphistory': 'setuphistory', '/experiments': 'experiments', '/experiment': 'experiment', '/coach': 'coach', '/development': 'development', '/progress': 'progress', '/analysis': 'analysis', '/game': 'game', '/mods': 'mods', '/race': 'race', '/setups': 'setups', '/tracks': 'tracks', '/track': 'track', '/cars': 'cars', '/car': 'car', '/report': 'report', '/leaderboard': 'leaderboard', '/welcome': 'welcome', '/tests': 'tests', '/tabletdash': 'tabletdash', '/workbench': 'workbench' }[path] || 'laps';
+  const navKey = currentRoute === 'track' ? 'tracks' : currentRoute === 'car' ? 'cars' : currentRoute === 'experiments' || currentRoute === 'experiment' ? 'setups' : ['home', 'settings', 'game', 'mods', 'tests', 'tabletdash', 'race', 'setups', 'tracks', 'cars', 'development', 'leaderboard', 'welcome'].includes(currentRoute) ? currentRoute : 'laps';
   if (navKey === 'laps') document.querySelector('nav a[data-nav=laps] .nav-dot')?.remove();
   if (navKey === 'development') document.querySelector('nav a[data-nav=development] .nav-dot')?.remove();
   document.querySelectorAll('nav a[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === navKey));
@@ -208,6 +209,7 @@ async function render() {
     else if (currentRoute === 'welcome') await viewWelcome(view, params, mine);
     else if (currentRoute === 'game') await viewGame(view, mine);
     else if (currentRoute === 'tests') await viewTests(view, mine);
+    else if (currentRoute === 'tabletdash') await viewTabletDash(view, mine);
     else if (currentRoute === 'workbench') await viewWorkbench(view, params, mine);
     else if (currentRoute === 'mods') await viewMods(view, mine);
     else if (currentRoute === 'leaderboard') await viewLeaderboard(view, mine, params);

@@ -1,0 +1,109 @@
+/* Paddock tablet dash: dark, high contrast, big touch targets. Sizes follow the screen (vmin), so the same page fits
+   a 7" phone-sized tablet and a 12" one, in either orientation. */
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url(/fonts/barlow-condensed-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 700; src: url(/fonts/barlow-condensed-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 800; font-style: italic; src: url(/fonts/barlow-condensed-latin-800-italic.woff2) format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 500; src: url(/fonts/barlow-latin-500-normal.woff2) format('woff2'); }
+
+:root {
+  --bg: #0b0d10; --cell: #15181d; --cell-2: #1d2128; --line: rgba(255, 255, 255, 0.08);
+  --text: #eceeea; --muted: #8a918e; --accent: #c8ff1e; --on-accent: #0b0e05;
+  --good: #2bd27a; --bad: #ff505f; --warn: #f5c518; --best: #b072ff; --blue: #4c9bff;
+  --gap: max(6px, 1.1vmin); --r: max(8px, 1.4vmin);
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: 'Barlow', system-ui, sans-serif; overflow: hidden;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+[hidden] { display: none !important; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+.muted { color: var(--muted); }
+.mono { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lbl { color: var(--muted); font-size: max(11px, 1.7vmin); text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* ---------------------------------------------------------------- pairing */
+#pair { height: 100%; display: grid; place-items: center; padding: 16px; overflow: auto; }
+.pair-box { width: min(420px, 100%); text-align: center; }
+.pair-box h1 { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; font-size: 28px; margin: 0 0 8px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+.mark { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); display: inline-block; }
+.pin { display: flex; gap: 10px; justify-content: center; margin: 22px 0 6px; }
+.pin span { width: 46px; height: 58px; border-radius: 10px; background: var(--cell); border: 1px solid var(--line); display: grid; place-items: center;
+  font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 34px; }
+.pin span.on { border-color: var(--accent); }
+.err { color: var(--bad); min-height: 1.4em; margin: 6px 0; }
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; }
+.pad button { height: 64px; border-radius: 12px; background: var(--cell-2); font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 28px; }
+.pad button:active { background: var(--accent); color: var(--on-accent); }
+.pad button.soft { font-size: 18px; color: var(--muted); }
+.name { display: block; margin-top: 18px; color: var(--muted); font-size: 14px; }
+.name input { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--cell); color: var(--text); font: inherit; font-size: 16px; user-select: text; }
+
+/* ---------------------------------------------------------------- the dash */
+#dash { height: 100%; display: flex; flex-direction: column; }
+.bar { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 6px 10px; padding-top: max(6px, env(safe-area-inset-top)); border-bottom: 1px solid var(--line); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); flex: 0 0 auto; }
+.dot.ok { background: var(--good); } .dot.wait { background: var(--warn); }
+.tabs { display: flex; gap: 4px; }
+.tabs button { padding: 8px 14px; border-radius: 8px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 17px; letter-spacing: 0.03em; color: var(--muted); }
+.tabs button.on { background: var(--cell-2); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.combo { flex: 1; text-align: right; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon { font-size: 20px; padding: 4px 8px; color: var(--muted); }
+.screens { flex: 1; display: flex; width: 100%; overflow: hidden; position: relative; }
+.screen { flex: 0 0 100%; height: 100%; padding: var(--gap); transition: transform 0.22s ease; position: relative; overflow: hidden; }
+.screens.dragging .screen { transition: none; }
+
+/* Drive */
+.drive { display: flex; flex-direction: column; gap: var(--gap); }
+.rpm { flex: 0 0 auto; height: max(14px, 3.2vmin); border-radius: 6px; background: var(--cell); overflow: hidden; }
+.rpm span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--good) 0 60%, var(--warn) 60% 85%, var(--bad) 85%); background-size: var(--full, 100vw) 100%; }
+.rpm.shift { animation: blink 0.16s steps(2) infinite; }
+@keyframes blink { 50% { background: var(--blue); } }
+.d-grid { flex: 1; display: grid; gap: var(--gap); grid-template-columns: 1fr 1.25fr 1fr; grid-template-rows: 1fr 1fr 0.9fr; min-height: 0;
+  grid-template-areas: 'times center deltas' 'times center deltas' 'fuel pedals tyres'; }
+.cell { background: var(--cell); border-radius: var(--r); padding: max(8px, 1.6vmin); display: flex; flex-direction: column; justify-content: center; min-width: 0; min-height: 0; }
+.cell .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: max(15px, 3vmin); margin-top: 0.6vmin; }
+.big { font-size: max(28px, 7vmin); line-height: 1; margin: 0.6vmin 0 1vmin; }
+.mid { font-size: max(24px, 5.5vmin); line-height: 1; }
+.times { grid-area: times; } .deltas { grid-area: deltas; } .fuel { grid-area: fuel; } .pedals { grid-area: pedals; } .tyres { grid-area: tyres; }
+.center { grid-area: center; align-items: center; text-align: center; }
+.gear { font-family: 'Barlow Condensed', sans-serif; font-weight: 800; font-style: italic; font-size: min(30vmin, 34vh); line-height: 0.9; }
+.speed { font-size: max(26px, 6.5vmin); } .speed small { font-size: 0.4em; color: var(--muted); margin-left: 4px; }
+.aids { display: flex; gap: 8px; margin-top: 1vmin; }
+.aids span { padding: 2px 10px; border-radius: 6px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: max(13px, 2.4vmin); color: #3b424b; background: var(--cell-2); }
+.aids span.on { color: var(--on-accent); background: var(--warn); } .aids #pit.on { background: var(--blue); color: #fff; }
+#delta.ahead { color: var(--good); } #delta.behind { color: var(--bad); }
+.dbar { height: 8px; border-radius: 4px; background: var(--cell-2); position: relative; overflow: hidden; }
+.dbar span { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; }
+.pedals { flex-direction: row; gap: var(--gap); align-items: stretch; }
+.ped { flex: 1; background: var(--cell-2); border-radius: 6px; position: relative; overflow: hidden; }
+.ped span { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--good); }
+.ped.brk span { background: var(--bad); }
+.tyres { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.ty { background: var(--cell-2); border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ty b { font-family: 'Barlow Condensed', sans-serif; font-size: max(16px, 3.2vmin); } .ty small { color: var(--muted); font-size: max(11px, 1.8vmin); }
+.stale { position: absolute; inset: var(--gap); top: calc(var(--gap) + max(14px, 3.2vmin) + var(--gap)); display: grid; place-items: center; background: rgba(11, 13, 16, 0.72);
+  border-radius: var(--r); font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: max(22px, 4vmin); color: var(--muted); }
+
+/* Buttons and Paddock */
+.grid { height: 100%; display: grid; gap: var(--gap); grid-template-columns: repeat(var(--cols, 4), 1fr); grid-auto-rows: 1fr; }
+.tile { background: var(--cell-2); border-radius: var(--r); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6vmin;
+  padding: 6px; text-align: center; border: 1px solid var(--line); min-height: 0; overflow: hidden; touch-action: none; }
+.tile b { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: max(17px, 3.4vmin); line-height: 1.05; }
+.tile small { color: var(--muted); font-size: max(11px, 1.8vmin); }
+.tile.down { background: var(--accent); color: var(--on-accent); transform: scale(0.97); }
+.tile.down small { color: var(--on-accent); }
+.tile.none { opacity: 0.45; }
+.tile.on { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.tile.on small { color: var(--accent); }
+.tile.warn { border-color: var(--bad); box-shadow: inset 0 0 0 2px var(--bad); }
+.paddock { display: flex; flex-direction: column; } .paddock .grid { flex: 1; height: auto; }
+.foot { margin: var(--gap) 2px 0; font-size: 13px; }
+.toast { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(140%); max-width: 92vw;
+  background: #2a3038; color: var(--text); padding: 12px 18px; border-radius: 12px; font-size: 16px; transition: transform 0.2s ease, visibility 0.2s; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6); visibility: hidden; }
+.toast.show { transform: translateX(-50%) translateY(0); visibility: visible; }
+.toast.bad { background: #5a1d24; }
+
+@media (orientation: portrait) {
+  .d-grid { grid-template-columns: 1fr 1fr; grid-template-rows: 1.4fr 1fr 1fr 0.8fr;
+    grid-template-areas: 'center center' 'times deltas' 'fuel tyres' 'pedals pedals'; }
+  .pedals { flex-direction: column; } .ped span { top: 0; bottom: 0; height: auto !important; width: var(--w, 0); right: auto; }
+}

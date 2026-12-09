@@ -1842,3 +1842,18 @@ html.side-collapsed button.lsw-ico { flex: none; width: 36px; height: 30px; }
 .tst-last { margin: 10px 0 0; font-size: 12px; }
 .tst-note { width: 100%; box-sizing: border-box; margin: 10px 0 2px; }
 @media (max-width: 900px) { .tst-cols { grid-template-columns: 1fr; } }
+
+/* ---- Tablet dash page (public/tabletdash.js) */
+.td-url { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: 0.02em; color: var(--accent-text); user-select: all; margin: 4px 0; }
+.td-pin { text-align: center; margin: 14px 0; padding: 16px; border-radius: var(--radius); background: var(--surface-2); }
+.td-pin-num { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 64px; letter-spacing: 0.18em; line-height: 1.1; color: var(--text-primary); user-select: all; }
+.td-dev, .td-btns { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.td-dev th, .td-btns th { text-align: left; font-size: var(--fs-xs); color: var(--text-muted); font-weight: 600; padding: 4px 6px; }
+.td-dev td, .td-btns td { padding: 5px 6px; border-top: 1px solid var(--border); vertical-align: middle; }
+.td-btns input[data-f=label] { width: 100%; min-width: 120px; }
+.td-btns select { max-width: 260px; }
+.td-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--surface-3); margin-right: 4px; }
+.td-dot.on { background: var(--good); }
+.td-warn { color: var(--warning); font-size: var(--fs-sm); }
+.td-evo { display: flex; gap: 16px; align-items: center; justify-content: space-between; margin-top: 16px; padding: 12px 14px; border-radius: var(--radius-ctl); background: var(--surface-2); }
+.td-evo .muted { font-size: var(--fs-sm); margin-top: 2px; }

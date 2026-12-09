@@ -66,6 +66,9 @@ import * as ingameTests from './ingametests.js';
 import * as capability from './capability.js';
 import * as lapsim from './lapsim.js';
 import * as benchmarks from './benchmarks.js';
+import { createKeys, parse as parseKey } from './keys.js';
+import { createEvoInput } from './evoinput.js';
+import { createDash, DEFAULT_BUTTONS } from './dash.js';
 import { pipeline } from 'node:stream/promises';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -207,7 +210,10 @@ autobackup.schedule({ isIdle: () => !inSession(), appVersion: VERSION });
 }
 // desktop app quitting (tray → Quit): the session ends as if the game had closed, so a lap waiting for its official
 // time is saved; its report is made at the next start (the journal stays until then)
-globalThis.__paddockBeforeQuit = () => { try { recorder.endSession(); } catch (e) { console.log(`[recovery] ${e.message}`); } };
+globalThis.__paddockBeforeQuit = () => {
+  try { keys.releaseAll(); } catch { /* nothing held */ } // a tablet button held down never stays down after Paddock
+  try { recorder.endSession(); } catch (e) { console.log(`[recovery] ${e.message}`); }
+};
 // the car on track now (checks of readings whose meaning depends on the car are made with it), or null
 const liveCar = () => (inSession() ? recorder.session?.car || source.lastRaw?.frame?.car || null : null);
 const clients = new Set();
@@ -223,9 +229,10 @@ goals.setLiveSession(() => recorder.session?.id ?? null); // a consistency goal 
 // sidebar "Live" switches (src/switches.js): every change, wherever it was made, reaches the open pages as one
 // 'switches' event (gathered: one settings write can touch several switches)
 let switchesT = null;
+let dash = null; // the tablet dash (made below, once the switches exist); it gets every switch change too
 function switchesChanged() {
   if (switchesT) return;
-  switchesT = setImmediate(() => { switchesT = null; try { broadcast('switches', switches.view()); } catch (e) { console.log(`[switches] ${e.message}`); } });
+  switchesT = setImmediate(() => { switchesT = null; try { broadcast('switches', switches.view()); dash?.switchesChanged(); } catch (e) { console.log(`[switches] ${e.message}`); } });
 }
 const marker = createMarker({ recorder,
   notify: (say) => broadcast('spotter', { say, sound: 'beep', volume: settings.spotterConfig().volume }),
@@ -256,6 +263,21 @@ const switches = createSwitches({ assist, marker, recorder, hudLayouts, board,
   markBound: () => !!(settings.get().markButton || (settings.get().markKey && markKeyState === 'ok')) });
 settings.onUpdate(switchesChanged);
 assist.onChange(switchesChanged);
+// tablet dash (src/dash.js, docs/platform/TABLET_DASH.md): a dashboard and button box on a tablet, over the home
+// network on its own port, off until switched on in Paddock. Its buttons press AC EVO's own keyboard bindings
+// (src/evoinput.js), sent as key presses (src/keys.js) only while the game is the window in front.
+let lastFrame = null; // the latest telemetry frame (the tablet shows what the car's dash shows)
+const keys = createKeys({ onlyGame: () => dash?.onlyGame() ?? true });
+const evoInput = createEvoInput({ aceDir: ACE, archive: () => trackdata.archive(), dataDir: db.DATA_DIR, isRunning: () => game.isRunning(), isRunningNow: () => game.isRunningNow() });
+dash = createDash({
+  dataDir: db.DATA_DIR, keys, evo: evoInput, parseKey,
+  live: () => ({ snap: hud.snapshot(), frame: recorder.state.status === 'live' ? lastFrame : null, assistOff: assist.isOff() }),
+  switches: { view: () => switches.view(), set: (k, v) => { switches.set(k, v); switchesChanged(); } },
+  paddock: { ref: () => { if (!assist.isOff()) hud.setMode('cycle'); return hud.snapshot().ref?.label ?? null; }, mark: () => marker.press(), assist: () => assist.set('toggle') },
+  publicDir: path.join(ROOT, 'public', 'dash'), fontsDir: path.join(ROOT, 'node_modules', '@fontsource'),
+  host: process.env.PADDOCK_DASH_HOST || '0.0.0.0', // development and screenshots: 127.0.0.1 (no firewall prompt)
+});
+wheel.watchButton(() => dash.screenButton(), () => dash.flipScreen(1)); // a wheel button flips the tablet to its next screen
 globalThis.__paddockSwitchesChanged = switchesChanged; // the desktop app: the overlay window opened or closed
 // PL9 context profiles: a session of a type with a chosen layout starts -> that layout (off unless switched on).
 // Outside the telemetry tick (the 'session' event fires inside it): the settings file is written then.
@@ -417,6 +439,7 @@ setInterval(() => {
     recorder.state.packetAt = lastPacketChange; // the HUD labels telemetry that stopped changing (PL9, src/live.js freshness)
     // recording off (D-PL5-19): telemetry.db was made by a newer Paddock; the game is seen, nothing is recorded or worked on
     if (db.blocked) { Object.assign(recorder.state, { connected: true, lastFrameAt: Date.now(), status: 'recording off' }); return; }
+    lastFrame = f;
     recorder.onFrame(f);
     setupTracker.onFrame(f);
     board.onFrame(f);
@@ -465,7 +488,7 @@ const OWN_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 // GETs that hand out private data (backups with the key, laps, exports, diagnostics, setups): refused when another
 // site asks, like writes (a page on another local port is "same-site" but not Paddock). Navigations typed or opened
 // from outside the browser have no Sec-Fetch-Site or "none" and stay allowed.
-const PRIVATE_GET = /^\/api\/(backup\/file|report\/export|laps\/\d+\/export|export\/|diagnostics|setups\/export|health|notes|onboarding|overview|dashboard|analysis|practice|workbench|timeline|dataquality|capability|benchmarks|experiments|hudlayouts|assist|switches|board\/admin)/; // switches: Paddock's pages only, like assist; overview + dashboard carry tags and note lines (PL5); analysis carries bookmark counts and lap ids (PL6 review); practice: drills and lap ids (PL7); experiments: setup names, journal and lap ids (PL8); hudlayouts, assist: Paddock's pages only (PL9 review); board/admin: moderation evidence with reporters' SteamIDs (PL10)
+const PRIVATE_GET = /^\/api\/(backup\/file|report\/export|laps\/\d+\/export|export\/|diagnostics|setups\/export|health|notes|onboarding|overview|dashboard|analysis|practice|workbench|timeline|dataquality|capability|benchmarks|experiments|hudlayouts|assist|switches|tabletdash|board\/admin)/; // tabletdash: the pairing PIN, devices and network addresses; switches: Paddock's pages only, like assist; overview + dashboard carry tags and note lines (PL5); analysis carries bookmark counts and lap ids (PL6 review); practice: drills and lap ids (PL7); experiments: setup names, journal and lap ids (PL8); hudlayouts, assist: Paddock's pages only (PL9 review); board/admin: moderation evidence with reporters' SteamIDs (PL10)
 function foreignRequest(req, p = '') {
   const host = String(req.headers.host || '').toLowerCase();
   const name = host.replace(/:\d+$/, '');
@@ -567,6 +590,49 @@ async function route(req, res) {
       } catch (e) { return send(res, e.code >= 400 && e.code < 600 ? e.code : 500, { error: e.message }); }
     }
     return send(res, 200, switches.view());
+  }
+  // tablet dash (src/dash.js): Paddock's own pages only. The PIN is only ever shown here.
+  if (p === '/api/tabletdash') {
+    const view = () => {
+      let evo;
+      try { evo = evoInput.status(); } catch (e) { evo = { error: e.message, actions: [] }; }
+      // AC EVO keys bound to two of these actions at once (one press does both)
+      const byKey = new Map();
+      for (const a of evo.actions || []) if (a.keyNow) byKey.set(a.keyNow, [...(byKey.get(a.keyNow) || []), a.label]);
+      evo.conflicts = [...byKey].filter(([, l]) => l.length > 1).map(([key, labels]) => ({ key, labels }));
+      return { ...dash.status(), evo };
+    };
+    if (m !== 'POST') return send(res, 200, view());
+    try {
+      const b = await readJson(req, 64 * 1024);
+      if (b.action === 'on') await dash.setOn(b.on === true);
+      else if (b.action === 'port') await dash.setPort(b.port);
+      else if (b.action === 'onlyGame') dash.setOnlyGame(b.on !== false);
+      else if (b.action === 'pair') dash.startPairing();
+      else if (b.action === 'cancelPair') dash.cancelPairing();
+      else if (b.action === 'revoke') dash.revoke(String(b.id));
+      else if (b.action === 'rename') dash.rename(String(b.id), b.name);
+      else if (b.action === 'buttons') dash.setButtons(b.buttons);
+      else if (b.action === 'defaults') dash.setButtons(DEFAULT_BUTTONS);
+      else if (b.action === 'bind') {
+        // AC EVO actions on the buttons that have no keyboard key yet get a free one (the game must be closed)
+        const wanted = dash.buttons().filter((x) => x.kind === 'game').map((x) => x.action);
+        const r = evoInput.bind(Array.isArray(b.keys) ? b.keys : wanted);
+        dash.configChanged();
+        return send(res, 200, { ...view(), bound: r });
+      } else if (b.action === 'testKey') {
+        // D0 check: the key goes to the game 5 s later (time to click into AC EVO), sent as a tablet button would
+        const spec = parseKey(b.key).spec;
+        await new Promise((r) => setTimeout(r, 5000));
+        try { await keys.tap(spec); return send(res, 200, { ...view(), test: { ok: true, key: spec } }); }
+        catch (e) { return send(res, 200, { ...view(), test: { ok: false, key: spec, error: e.message } }); }
+      } else if (b.action === 'screenButton') {
+        const w = b.clear ? null : await wheel.capture(10000);
+        if (!b.clear && !w) return send(res, 200, { ...view(), captured: false });
+        dash.setScreenButton(w);
+      } else return send(res, 400, { error: 'Unknown action' });
+      return send(res, 200, view());
+    } catch (e) { return send(res, e.code >= 400 && e.code < 600 ? e.code : 500, { error: e.message }); }
   }
   if (p === '/api/hudlayouts') {
     try {
@@ -1484,6 +1550,7 @@ export const ready = new Promise((resolve, reject) => {
   server.once('error', reject);
   server.listen(port, '127.0.0.1', () => {
     console.log(`AC EVO Paddock running: http://localhost:${port}   (source: ${source.name})`);
+    if (dash.isOn()) dash.start(); // the tablet dash, when it was left on (its own port, on the home network)
     setTimeout(() => cars.warmThumbnails().catch(() => {}), 3000); // car pictures for the Race tab, in a worker
     // the game's track list (~0.5 s, once): read now rather than in the first session (PL3)
     setTimeout(() => { try { trackdata.catalog(); } catch { /* no game files */ } }, 3500);

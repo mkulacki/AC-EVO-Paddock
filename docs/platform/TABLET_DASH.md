@@ -1,0 +1,99 @@
+# Tablet dash
+
+A dashboard and button box on a tablet next to the rig, served by Paddock over the home network. It replaces a
+third-party dash app (SimDashboard). Decided with the user on 2026-12-09: no native app (a web page served by
+Paddock), PIN pairing (the tablet may be hard-mounted, so no QR code), one Android tablet for now, buttons that control
+AC EVO **and** Paddock, and several screens.
+
+Code: `src/dash.js` (server, pairing, actions), `src/keys.js` (key presses), `src/evoinput.js` (AC EVO's keyboard
+bindings), `public/dash/` (the tablet page), `public/tabletdash.js` (the Paddock page, `#/tabletdash`).
+Tests: `test/tabletdash.test.js`.
+
+## Phases
+
+| Phase | What | State |
+|---|---|---|
+| D0 | Check that AC EVO accepts SendInput key presses; this threat model | Tool built (Tablet dash → More → Check key presses); **in-game check by the user pending** |
+| D1 | LAN server (off by default), PIN pairing, device list, live stream, screen size, built-in 3-screen dash | Built |
+| D2 | Buttons: AC EVO actions (bound automatically), Paddock switches, hold/tap, screen switching (swipe, tabs, wheel button) | Built |
+| D3 | WYSIWYG editor per screen at the tablet's resolution, own images and fonts | Next |
+| D4 | Formulas, custom JS widgets in a sandbox, Gemini builds and edits dashboards | Later |
+| D5 | Zip export/import; optional Android wrapper (discovery, keep-awake, fullscreen); opt-in HTTPS | Later |
+
+## How it works
+
+- **Two servers.** Paddock's own server stays on `127.0.0.1:8080`. The tablet dash is a second `http.Server` on
+  `0.0.0.0:<port>` (8090 by default), started only when switched on in Paddock. It serves `public/dash/*`, the Barlow
+  fonts and five routes (`/api/pair`, `/api/me`, `/api/screen`, `/api/action`, `/api/live`). Nothing else of Paddock
+  is reachable through it: no laps, settings, setups or files from `data\`.
+- **Live data.** Server-sent events (`/api/live`): `f` frames at 30 Hz from the HUD snapshot and the latest telemetry
+  frame, `sw` (Live switches changed), `cfg` (buttons changed), `screen` (a wheel button flips the screen). A tablet whose
+  connection lags skips frames (`writableLength` check); frames never pile up. SSE rather than WebSocket: Node has no
+  WebSocket server built in, and button presses go as small POSTs over the same keep-alive connection.
+- **Kill switch.** While the PL9 kill switch is on, frames carry no delta, reference or predicted time. What the car's
+  own dash shows (speed, gear, revs, fuel, tyres) stays.
+
+## Pairing
+
+1. In Paddock, *Pair a device* shows a 6-digit PIN (`crypto.randomInt`), valid 2 minutes, 5 wrong tries, then closed.
+2. The tablet opens `http://<pc>:8090`, enters the PIN on a number pad and names the device.
+3. Paddock answers with a random 32-byte device key in a cookie: `HttpOnly; SameSite=Strict; Max-Age=10 years`.
+   Paddock keeps only its SHA-256 in `data\dash.json` (compared with `timingSafeEqual`).
+4. Paddock lists devices (name, screen size, connected / last seen) with Rename and Remove. Remove closes the device's
+   stream and releases its held keys at once. At most 8 devices.
+
+`data\dash.json` is not in backups (`src/backup.js` copies named files only), so a restore never brings back a device
+key; a tablet just pairs again.
+
+## Threat model
+
+Assets: the driver's laps and settings (not reachable through the dash server at all), the ability to press keys on
+the PC, and the Live switches.
+
+| Threat | Mitigation |
+|---|---|
+| Someone else on the Wi-Fi opens the dash | Nothing but the page and the pairing route answers without a device key. Pairing needs the PIN, which is only on the PC's screen, only after a click, for 2 minutes, 5 tries (1 in 200,000 per pairing window). |
+| Brute-forcing a device key | 256 random bits. |
+| A web page in some browser makes the tablet (or PC) send requests | POSTs need the `X-Paddock-Dash` header (cross-site requests with it need a CORS preflight, which is never answered) and a matching `Origin`; the cookie is `SameSite=Strict`. |
+| Sniffing on the home Wi-Fi (plain HTTP) | Accepted for D1/D2 and stated here: a sniffer could copy the device key. Its reach is limited to what a tablet can do (below). Opt-in HTTPS is planned for D5. |
+| A paired device (or a stolen key) misuses key presses | Only keys configured on the buttons, or the AC EVO key of an action on a button. Keys go only to AC EVO when it is the window in front (on by default, `onlyGame`). Held keys are released when the device's stream closes, on Remove, on quit, and after 20 s. |
+| A paired device flips settings that send data away | The tablet can change only `hud, overlay, spotter, spotterPoints, mark, paused, target, layout`. Not `share` (sending laps to the leaderboard). |
+| Script injection into the dash page | CSP `default-src 'self'` (no inline script), `frame-ancestors 'none'`; device names and labels are stripped of `<>` and control characters and escaped when drawn; the device key is HttpOnly, so the page's own scripts (later: custom widgets) can never read it. |
+| The listener left open by mistake | Off by default; the Paddock page says when it is on and which addresses it listens on; it stops when Paddock quits. |
+
+## AC EVO's keyboard bindings (worked out 2026-12-09)
+
+`Saved Games\ACE\input_keyboard.keyboardinputconfiguration` is protobuf:
+
+```
+1: packed varints            modifier keys (16 Shift, 17 Ctrl, 18 Alt)
+2: repeated binding
+   1: action key             1: action id, 2: 1 (on bindings made in the Controls screen and many defaults),
+                             3: slot (1 / 2 for the two directions of an _X_2 action), 4: context (-1 everywhere,
+                             200 menus, absent on camera moves), 5: action id again
+   2: Windows VK code        e.g. 33 PgUp, 112 F1, 124 F13
+   3: packed varints         modifier VKs held with it (17 = Ctrl; 16, 17 = Shift+Ctrl)
+3: (empty)
+```
+
+- Action names: `content.kspkg` → `system\input_action_sorting.table` (field 26 = `{1: id, 2: "InputAction_…"}`).
+  252 actions on the game version checked.
+- Labels: `uiresources\localization\en.loc` lines `binding-<kebab-name>[slot]=Label`, e.g. `binding-pit-limiter-toggle`,
+  `binding-traction-control-cycle1=Traction Control Setting Decrease`, `…cycle2=…Increase`,
+  `binding-brake-bias-cycle1=Brake Bias Rear`. Slot 1 decreases, slot 2 increases.
+- The game's defaults: `system\input\keyboard_default.settingspreset`. Device (wheel) bindings:
+  `input_devices.inputdeviceconfiguration`, same binding message with a button number in field 2.
+
+Paddock adds a binding only for an action (and slot) that has **no** keyboard key, copying what the game writes for a
+binding made in its Controls screen (field 2 = 1, context -1). Free keys: F13–F24 first (no physical key, nothing else
+uses them), then unused F1–F12 (never F8, the HUD's), then unused letters; never the numpad (with Num Lock off its keys
+become Home, End, PgUp…), Esc, Enter, Space, Tab or arrows. The file is written only while AC EVO is closed (it writes
+its controls back on exit), after a copy into `data\evo-input-backups` (last 10 kept), and it is read back first to
+check every earlier binding is unchanged. Existing bindings are never changed or removed.
+
+Open questions for D0 (in game):
+- Does AC EVO act on SendInput scan codes? (Tablet dash → More → Check key presses.)
+- Does it act on F13–F24 bound this way? (Set up in AC EVO, then press a button bound to F13.)
+- The user's own file has the same key on two actions (Insert: ABS + and Brake Bias Rear; Home: Ignition and Brake
+  Bias Front; PgUp: Pit Limiter and Engine Map −), probably numpad bindings made with Num Lock off. The page lists such
+  conflicts; whether one press really does both in game is to be checked.

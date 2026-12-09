@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Paddock dash</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/dash.css">
+</head>
+<body>
+<!-- pairing: the PIN Paddock shows under Tablet dash → Pair a device -->
+<section id="pair" hidden>
+  <div class="pair-box">
+    <h1><span class="mark"></span>AC EVO Paddock</h1>
+    <p class="muted" id="pairHint">In Paddock on your PC, open <b>Tablet dash</b> and press <b>Pair a device</b>. Then enter the PIN it shows.</p>
+    <div class="pin" id="pin" aria-live="polite"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <p class="err" id="pairErr" role="alert"></p>
+    <div class="pad" id="pad">
+      <button data-d="1">1</button><button data-d="2">2</button><button data-d="3">3</button>
+      <button data-d="4">4</button><button data-d="5">5</button><button data-d="6">6</button>
+      <button data-d="7">7</button><button data-d="8">8</button><button data-d="9">9</button>
+      <button data-d="clear" class="soft">Clear</button><button data-d="0">0</button><button data-d="back" class="soft" aria-label="Delete">⌫</button>
+    </div>
+    <label class="name">Name this device <input id="devName" maxlength="40" value="Tablet" autocomplete="off"></label>
+  </div>
+</section>
+
+<!-- the dash: screens side by side, switched by swiping, the tabs or a wheel button -->
+<section id="dash" hidden>
+  <header class="bar">
+    <span class="dot" id="conn" title="Connection"></span>
+    <nav class="tabs" id="tabs"></nav>
+    <span class="combo" id="combo"></span>
+    <button class="icon" id="fs" title="Full screen" aria-label="Full screen">⛶</button>
+  </header>
+  <div class="screens" id="screens">
+    <div class="screen drive" data-name="Drive">
+      <div class="rpm" id="rpm"><span id="rpmFill"></span></div>
+      <div class="d-grid">
+        <div class="cell times">
+          <div class="lbl">Lap <b id="lapN">–</b></div><div class="big mono" id="lapTime">–:––.–––</div>
+          <div class="row"><span class="lbl">Last</span><span class="mono" id="last">–</span></div>
+          <div class="row"><span class="lbl">Best</span><span class="mono" id="best">–</span></div>
+          <div class="row"><span class="lbl">Session</span><span class="mono" id="sess">–</span></div>
+        </div>
+        <div class="cell center">
+          <div class="gear" id="gear">N</div>
+          <div class="speed"><span class="mono" id="speed">0</span><small>km/h</small></div>
+          <div class="aids"><span id="tc">TC</span><span id="abs">ABS</span><span id="pit">PIT</span></div>
+        </div>
+        <div class="cell deltas">
+          <div class="lbl" id="refLbl">Delta</div><div class="big mono" id="delta">±0.000</div>
+          <div class="dbar"><span id="dbar"></span></div>
+          <div class="row"><span class="lbl">Predicted</span><span class="mono" id="pred">–</span></div>
+          <div class="row"><span class="lbl">Bias</span><span class="mono" id="bias">–</span></div>
+        </div>
+        <div class="cell fuel">
+          <div class="lbl">Fuel</div><div class="mid mono" id="fuel">–</div>
+          <div class="row"><span class="lbl">Per lap</span><span class="mono" id="fpl">–</span></div>
+          <div class="row"><span class="lbl">Laps left</span><span class="mono" id="flaps">–</span></div>
+        </div>
+        <div class="cell pedals"><div class="ped"><span id="thr"></span></div><div class="ped brk"><span id="brk"></span></div></div>
+        <div class="cell tyres" id="tyres">
+          <div class="ty"><b>–</b><small>–</small></div><div class="ty"><b>–</b><small>–</small></div>
+          <div class="ty"><b>–</b><small>–</small></div><div class="ty"><b>–</b><small>–</small></div>
+        </div>
+      </div>
+      <div class="stale" id="stale" hidden>Waiting for AC EVO</div>
+    </div>
+    <div class="screen buttons" data-name="Buttons"><div class="grid" id="btnGrid"></div></div>
+    <div class="screen paddock" data-name="Paddock"><div class="grid" id="padGrid"></div><p class="foot muted" id="padFoot"></p></div>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+</section>
+<script type="module" src="/dash.js"></script>
+</body>
+</html>
