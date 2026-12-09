@@ -53,7 +53,39 @@ events.addEventListener('status', (e) => {
     : `${STATUS_TEXT[state.status] || `AC EVO: ${state.status}`}${paused ? ' · recording paused' : ''}`;
   // the title also carries the text in the collapsed sidebar, where only the dot shows
   statusEl.title = `${statusEl.querySelector('.txt').textContent}${recording ? (paused ? '. Laps you finish are NOT saved.' : '. Every lap you finish is saved.') : ''}`;
+  showStartButton(NOT_RUNNING.has(state.status));
 });
+
+// ------------------------------------------------------------------ "Start" next to "AC EVO isn't running"
+// Starts the game through Steam (like pressing Play), with no car, track or session picked: the same as the
+// Game page's "Start AC EVO". The game takes a while to load, so the button stays "Starting…" until the status
+// changes or STARTING_MS passes.
+const NOT_RUNNING = new Set(Object.keys(STATUS_TEXT).filter((k) => STATUS_TEXT[k] === STATUS_TEXT.offline));
+const STARTING_MS = 120000;
+const startBtn = $('#statusStart');
+const START_TITLE = startBtn.title;
+let startingUntil = 0, startT = null;
+function showStartButton(notRunning) {
+  if (!notRunning) { startingUntil = 0; clearTimeout(startT); }
+  const starting = Date.now() < startingUntil;
+  if (!starting) startBtn.title = START_TITLE;
+  startBtn.hidden = !notRunning;
+  startBtn.disabled = starting;
+  startBtn.textContent = starting ? 'Starting…' : 'Start';
+}
+startBtn.onclick = async () => {
+  startingUntil = Date.now() + STARTING_MS;
+  showStartButton(true);
+  clearTimeout(startT);
+  startT = setTimeout(() => { startingUntil = 0; showStartButton(!startBtn.hidden); }, STARTING_MS);
+  try {
+    const r = await post('/api/game/launch', {});
+    startBtn.title = r.msg; // "Starting AC EVO…" or "AC EVO is already running."
+  } catch (e) {
+    startingUntil = 0; clearTimeout(startT); showStartButton(true);
+    alert(`AC EVO could not be started: ${e.message}`);
+  }
+};
 events.addEventListener('lap', () => { if (currentRoute === 'laps' || currentRoute === 'home') clearTimeout(reloadT), (reloadT = setTimeout(render, 500)); });
 // a session report was just made: a dot on the Sessions tab until it is opened (the desktop app also notifies)
 events.addEventListener('report', () => {

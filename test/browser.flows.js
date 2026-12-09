@@ -1252,6 +1252,10 @@ test('UI cleanup: folded Live switches, the combo bar across a track + car, the 
   await js("document.querySelector('#liveSw .lsw-more-btn').click(); 1");
   // the status sits under the logo
   assert.equal(await js("document.querySelector('.side > .status') === document.querySelector('.side .brand').nextElementSibling"), true);
+  // "Start" sits in the status pill and shows only while it says the game is not running (never clicked here: it starts Steam)
+  await waitFor("!/Connecting/.test(document.querySelector('#status .txt').textContent)", 'status known');
+  assert.equal(await js("document.querySelector('#statusStart').parentElement === document.querySelector('#status')"), true);
+  assert.equal(await js("document.querySelector('#statusStart').hidden === (document.querySelector('#status .txt').textContent !== \"AC EVO isn't running\")"), true);
   // combo bar: every page of one track + car has it, with the page marked and the others one click away
   const key = await js("fetch('/api/overview').then((r) => r.json()).then((o) => o.combos[0].key)");
   for (const r of ['analysis', 'consistency', 'progress', 'setuphistory', 'coach']) {

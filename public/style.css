@@ -1783,6 +1783,9 @@ ul.lb-recent li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap
 .side > .status.paused { border-color: var(--warning); }
 html.side-collapsed .side > .status { padding: 8px; margin: -4px 0 8px; justify-content: center; }
 html.side-collapsed .side > .status .dot { margin: 0; }
+/* "Start" next to "AC EVO isn't running": starts the game through Steam, no car or track picked */
+.status .status-start { flex: none; margin-left: auto; align-self: center; }
+html.side-collapsed .status .status-start { display: none; }
 /* Ko-fi: a small icon next to ? and the fold button */
 .side-tools { align-items: center; gap: 4px; }
 .side-tools .side-kofi { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: var(--radius-sm); border: 1px solid transparent; background: transparent; font-size: var(--fs-xs); font-weight: 600; color: var(--text-muted); }
