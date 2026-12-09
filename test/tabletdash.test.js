@@ -174,7 +174,8 @@ before(async () => {
     publicDir: path.join(ROOT, 'public', 'dash'), fontsDir: path.join(ROOT, 'node_modules', '@fontsource'), host: '127.0.0.1', listenPort: 0, log: quiet });
   const st = await dash.setOn(true);
   assert.equal(st.listening, true);
-  base = `http://127.0.0.1:${st.port}`;
+  assert.equal(st.port, 8090); // the configured port; the test listens on a free one
+  base = `http://127.0.0.1:${st.listeningPort}`;
 });
 after(async () => { await dash?.stop(); });
 

@@ -367,7 +367,8 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
     const online = new Map();
     for (const c of clients) online.set(c.device.id, (online.get(c.device.id) || 0) + 1);
     return {
-      on: cfg.on, port: cfg.port, onlyGame: cfg.onlyGame, ...state, addresses: state.listening ? addresses() : [],
+      on: cfg.on, listening: state.listening, error: state.error, port: cfg.port, listeningPort: state.port, onlyGame: cfg.onlyGame,
+      addresses: state.listening ? addresses() : [],
       pairing: pairingView(),
       devices: cfg.devices.map((d) => ({ id: d.id, name: d.name, createdAt: d.createdAt, lastSeen: online.has(d.id) ? now() : d.lastSeen, online: online.has(d.id), screen: d.screen })),
       buttons: buttonView(), screenButton: cfg.screenButton,
