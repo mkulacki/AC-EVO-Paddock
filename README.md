@@ -207,14 +207,23 @@ Paddock reads AC EVO's own track data straight from the game's `content.kspkg`. 
 
 Click a track to see a large map with the corner table (direction, angle, tightest radius) and your laps on that layout.
 
-The archive format is community-documented (see the ACECM project's FORMATS.md) and was verified on game 0.9.1. If a game update changes it, Paddock falls back to finding corners from your best lap and to the used-width band. Parsed models are cached in `data/trackcache`, and the car catalogue and thumbnails in `data/carcache`.
+The archive format is community-documented (see the ACECM project's FORMATS.md) and was verified on game 0.9.1. If a game update changes it, Paddock falls back to finding corners from your best lap and to the used-width band. Parsed models are cached in `data/trackcache`, and the car catalogue and thumbnails in `data/carcache`. The game's files are read when Paddock starts (the game does not need to run), so after a game update restart Paddock to see new cars and tracks.
 
 ## Game tab
 
 - **Status:** whether AC EVO is running and its version, and whether live telemetry is coming in. Also whether the ACE UI App Loader and the Paddock HUD are installed, and whether the HUD data feed is updating.
-- **Start AC EVO:** launches the game through Steam.
+- **Start AC EVO:** launches the game through Steam. The same **Start** button sits next to *AC EVO isn't running* at the top of the sidebar.
 - Shows the progress of a start from the Race tab or *Start hotlap*, with *Cancel*.
 - **Integration health** (also Ctrl+K): game connection, telemetry freshness, recording, HUD and loader, telemetry checks and online services, each with what to do. It sends nothing.
+
+## Tablet dash (experimental)
+
+A dashboard and button box on a tablet or phone on your home network, instead of a separate dash app. Off by default: switch it on under *Tablet dash* in the sidebar.
+
+- Paddock serves the dash page on its own port (8090); the main app stays reachable from this PC only. A device pairs with a 6-digit PIN shown in Paddock, and paired devices can be removed at any time.
+- Screens **Drive** (live data), **Buttons** and **Paddock**; swipe or use the wheel button to change screen.
+- A button is an AC EVO action. It presses whatever key the game has for it; actions without a key get a free one (F13–F24 first) written into the game's keyboard file, only while the game is closed, after a backup, and never changing your own bindings. Keys are only sent while AC EVO is in front.
+- Not yet checked in game on every action: please report what works. Design and threat model: [docs/platform/TABLET_DASH.md](docs/platform/TABLET_DASH.md).
 
 ## Mods tab
 

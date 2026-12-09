@@ -2,7 +2,16 @@
 
 All notable changes to AC EVO Paddock. Newest first.
 
-## Unreleased
+## 0.11.0-beta.1
+
+### Tablet dash and button box (experimental)
+- **Tablet dash** (sidebar → Tablet dash, off by default): a dashboard and button box on a tablet or phone on your home network, served by Paddock on its own port (8090). Screens **Drive** (live data), **Buttons** and **Paddock**; swipe or the wheel button to change screen.
+- **Pairing with a PIN** shown in Paddock (6 digits, 2 minutes, 5 tries); paired devices can be removed at any time. Only the dash page is reachable from the network; the main app stays on this PC only.
+- **AC EVO keys set up for you:** a button is a game action (pit limiter, lights, wipers, …). It presses whatever key AC EVO has for it, and actions with no key get a free one (F13–F24 first) written into the game's keyboard file: only while the game is closed, after a backup, never changing a binding you made. Key conflicts are listed. Keys are only sent while AC EVO is in front.
+- Not yet checked in game: whether every key press reaches AC EVO. Please report what works on the **Tests** page or in Issues.
+
+### Start AC EVO from the sidebar
+- A **Start** button next to *AC EVO isn't running* at the top of the sidebar starts the game through Steam, without picking a car or track.
 
 ### Tests page
 - **Tests** in the sidebar: what to check in AC EVO that Paddock's features work there, in the order a drive goes (before you drive, starting a session, telemetry readings, the in-game HUD, spotter and brake marks, recording, after the session). Each test says what to do and what you should see; answer **Works / Doesn't work / Skip** with an optional note. Answers are kept in `dataingame-tests.json` (a backup part) with the game, Paddock and HUD version, so after an update a test asks to be checked again. Filters (All / To check / Not working) and **Copy results** for a bug report.
@@ -15,6 +24,13 @@ All notable changes to AC EVO Paddock. Newest first.
 - **One bar across the pages of a track and car**: Analysis, Consistency, Progress, Setup history and Coach, plus *‹ Sessions*, which opens Sessions on that track and car.
 - Sessions: *Remove invalid laps* moved into a **⋯** menu on the card.
 - Leaderboards: the board's *Beat it!* is a quieter button; the weekly challenge keeps the main one.
+
+### Fixed
+- **Setups saved in Paddock now show in the game.** For a car with no setups yet, Paddock used its own name for the car's setup folder ("Mazda RX7 FD") while the game only lists the folder named after the car's data ("Mazda RX-7 FD Spirit R"). New setups go into the game's folder, and setups left in the wrong one are moved there once, with their notes.
+- Backups: `workbench.json` and `ingame-tests.json` were offered as backup parts but never written into the zip or restored.
+
+### Notes
+- **AC EVO 0.10.0:** cars and tracks are read from the game's files when Paddock starts, so after a game update restart Paddock to see the new cars (0.10.0 adds six). The bundled ACE UI App Loader is still built for 0.9.1: it loads the Paddock HUD on 0.10.0, but Paddock shows a warning and does not install or replace the loader until a version for 0.10.0 is released.
 
 ## 0.10.0-beta.1
 
