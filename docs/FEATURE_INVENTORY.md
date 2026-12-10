@@ -172,7 +172,7 @@ How the platform plan PL1–PL11 (a local operator plan, not in the repo; phase 
 
 | Capability | Status | Where / note |
 | --- | --- | --- |
-| Tests page: in-game checklist, Works / Doesn't work / Skip + note, per game / Paddock / HUD version, filters, Copy results | Built | `public/tests.js`, `src/ingametests.js`, `GET/POST /api/ingametests`, `dataingame-tests.json` (backup part); embeds the check drive (`public/checkdrive.js` `mountCheckDrive`); `#/checkdrive` redirects |
+| Tests page: in-game checklist, Works / Doesn't work / Skip + note, per game / Paddock / HUD version, filters, Copy results | Built | `public/tests.js`, `src/ingametests.js`, `GET/POST /api/ingametests`, `data\ingame-tests.json` (backup part); embeds the check drive (`public/checkdrive.js` `mountCheckDrive`); `#/checkdrive` redirects |
 | Sidebar: status under the logo, Live switches folded to an icon row (`side.liveOpen`), Ko-fi as an icon | Built | `public/index.html`, `public/switches.js` |
 | Combo bar across Analysis, Consistency, Progress, Setup history (+ experiments), Coach; Sessions takes `?track=&car=` | Built | `public/app.js` `comboBar` |
 | Sessions ⋯ menu (remove invalid laps); board Beat it! as `button.go` | Built | `public/sessions.js`, `public/leaderboard.js` |

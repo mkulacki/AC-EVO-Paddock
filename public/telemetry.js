@@ -642,14 +642,14 @@ const cornerHeadline = (m, r) => {
 function mountAi(box, lap, data, ref, hasKey) {
   box.innerHTML = `<div class="row"><b>AI driving coach</b><span class="hint">lap ${lap.meta.lap_number ?? ''} against ${esc(data.ref.meta?.source === 'online' ? data.ref.label : data.ref.label.toLowerCase())}</span><span class="spacer"></span>
       <a class="hint" href="/api/ai/summary?lap=${lap.id}&ref=${ref}" target="_blank">What is sent to the AI?</a>
-      <button class="primary" data-ai ${hasKey ? '' : 'disabled'}>Analyze my driving</button></div>
+      <button class="primary" data-ai ${hasKey ? '' : 'disabled'}>Analyse my driving</button></div>
     ${hasKey ? '' : '<p class="muted">Add a free Google Gemini API key in <a href="#/settings">Settings</a> to enable the AI coach.</p>'}
     <div class="ai-out"></div>
     <div class="ai-q" hidden><input placeholder="Ask a follow-up, e.g. “How should I approach T3 differently?”"><button>Ask</button></div>`;
   const out = box.querySelector('.ai-out'), qBox = box.querySelector('.ai-q'), qIn = qBox.querySelector('input');
   const run = async (body, append) => {
     const h = document.createElement('div');
-    h.innerHTML = '<p><span class="spinner"></span> Analyzing telemetry…</p>';
+    h.innerHTML = '<p><span class="spinner"></span> Analysing telemetry…</p>';
     if (append) out.appendChild(h); else { out.innerHTML = ''; out.appendChild(h); }
     try {
       const r = await post('/api/ai/analyze', { lap: lap.id, ref: String(ref), ...body });

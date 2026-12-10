@@ -14,7 +14,7 @@ All notable changes to AC EVO Paddock. Newest first.
 - A **Start** button next to *AC EVO isn't running* at the top of the sidebar starts the game through Steam, without picking a car or track.
 
 ### Tests page
-- **Tests** in the sidebar: what to check in AC EVO that Paddock's features work there, in the order a drive goes (before you drive, starting a session, telemetry readings, the in-game HUD, spotter and brake marks, recording, after the session). Each test says what to do and what you should see; answer **Works / Doesn't work / Skip** with an optional note. Answers are kept in `dataingame-tests.json` (a backup part) with the game, Paddock and HUD version, so after an update a test asks to be checked again. Filters (All / To check / Not working) and **Copy results** for a bug report.
+- **Tests** in the sidebar: what to check in AC EVO that Paddock's features work there, in the order a drive goes (before you drive, starting a session, telemetry readings, the in-game HUD, spotter and brake marks, recording, after the session). Each test says what to do and what you should see; answer **Works / Doesn't work / Skip** with an optional note. Answers are kept in `data\ingame-tests.json` (a backup part) with the game, Paddock and HUD version, so after an update a test asks to be checked again. Filters (All / To check / Not working) and **Copy results** for a bug report.
 - The **Check drive** is now the telemetry section of Tests; old `#/checkdrive` links open Tests.
 
 ### Tidier screens
