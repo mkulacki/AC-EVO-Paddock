@@ -29,7 +29,7 @@ const THEMES = [['system', 'System'], ['dark', 'Dark'], ['light', 'Light']];
 // where the damaged copy is kept, and how to get its contents back. Names only, the folder is always data\.
 const OWN_FILES = {
   'settings.json': ['your settings (driver name, Gemini key, HUD and the other choices on this page)', 'enter your settings again on this page'],
-  'race.json': ['your Race tab presets and saved servers', 'add them again on the <a href="#/race">Race</a> tab'],
+  'race.json': ['your Race tab presets', 'add them again on the <a href="#/race">Race</a> tab'],
   'setup-meta.json': ['your notes on setup files', 'write the notes again on the <a href="#/setups">Setups</a> tab'],
 };
 function fileNoticeHtml(n) {

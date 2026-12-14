@@ -20,7 +20,7 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
   // any saved or older setup is completed with the defaults
   const complete = (s) => { const f = fresh(); const o = { ...f, ...(s || {}) }; o.race = { ...f.race, ...(s?.race || {}) }; o.ai = { ...f.ai, ...(s?.ai || {}) };
     o.ai.aggression = M.aggressionAliases?.[o.ai.aggression] || o.ai.aggression; if (!M.aggression.some((a) => a.id === o.ai.aggression)) o.ai.aggression = D.ai.aggression;
-    o.grid = { custom: !!(s?.grid?.custom ?? s?.grid?.cars?.length), cars: s?.grid?.cars || [] }; if (!M.modes.some((m) => m.id === o.mode)) o.mode = 'practice'; delete o.endSession; delete o.values; return o; };
+    o.kind = 'solo'; o.grid = { custom: !!(s?.grid?.custom ?? s?.grid?.cars?.length), cars: s?.grid?.cars || [] }; if (!M.modes.some((m) => m.id === o.mode)) o.mode = 'practice'; delete o.endSession; delete o.values; return o; };
   let st = initialState();
   let driven, trackDriven;
   indexDriven();
@@ -64,8 +64,7 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
   if (params.get('car') || params.get('track')) history.replaceState(null, '', '#/race');
 
   view.innerHTML = `
-    <div class="race-head"><div><h1>Race</h1><div class="sub" id="rInfo"></div></div><span class="spacer"></span>
-      <div class="tabs" style="margin:0"><a href="#" data-kind="solo">Solo</a><a href="#" data-kind="mp">Online</a></div></div>
+    <div class="race-head"><div><h1>Race</h1><div class="sub" id="rInfo"></div></div></div>
     <div id="rLaunch" class="launch-box"></div>
     <div id="rBody"></div>`;
 
@@ -89,7 +88,7 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
     const waiting = !g.running ? 'Waiting for the game to start…' : g.inSession ? 'A session is running in the game. Leave it (Esc, then Quit session) and the Paddock HUD carries on.' : 'Waiting for the Paddock HUD on the game\'s menu…';
     // only while a start is in progress: no "last start" panel afterwards (a failed start still says why, next to Start)
     box.innerHTML = L.order ? `<div class="card" style="margin:0">
-      <div class="row"><span class="spinner"></span><b>${L.order.kind === 'solo' || L.order.kind === 'mp' ? 'Starting' : 'Reading the game'}</b><span class="muted">${esc(L.order.summary || '')}</span>
+      <div class="row"><span class="spinner"></span><b>${L.order.kind === 'solo' ? 'Starting' : 'Reading the game'}</b><span class="muted">${esc(L.order.summary || '')}</span>
         <span class="spacer"></span><button class="small ghost" id="rCancel">Cancel</button></div>
       ${L.events.length ? `<ol>${L.events.map((e) =>
         `<li class="${e.step === 'error' ? 'g-bad' : e.step === 'warn' ? 'pos' : e.step === 'started' || e.step === 'scandone' ? 'g-ok' : ''}">${esc(e.msg || e.step)}</li>`).join('')}</ol>`
@@ -107,12 +106,8 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
   const timer = setInterval(poll, 1500);
   cleanup.push(() => { clearInterval(timer); document.querySelector('.modal-back')?.remove(); document.body.style.overflow = ''; });
 
-  view.querySelectorAll('[data-kind]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); st.kind = a.dataset.kind; remember(); body(); }; });
-
-  function body() {
-    view.querySelectorAll('[data-kind]').forEach((a) => a.classList.toggle('on', a.dataset.kind === st.kind));
-    if (st.kind === 'mp') bodyOnline(); else bodySolo();
-  }
+  // Online (joining a server) was taken out on 2026-12-14; its server browser is kept on branch feature/online-browser
+  function body() { bodySolo(); }
 
   // ---------------------------------------------------------------- car + track panels
   function carPanel(withPicker = true) {
@@ -266,7 +261,7 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
   function summary() {
     const c = st.car?.id ? carById(st.car.id) : null, tl = trackOf(st.track);
     const el = $('#rSummary');
-    if (el) el.textContent = [st.kind === 'mp' ? 'Online' : mode().label, c ? `${c.brand} ${c.name}` : st.car?.display, tl ? `${tl.t.name} ${tl.l.name}` : null].filter(Boolean).join(', ') || 'Choose a car and a track';
+    if (el) el.textContent = [mode().label, c ? `${c.brand} ${c.name}` : st.car?.display, tl ? `${tl.t.name} ${tl.l.name}` : null].filter(Boolean).join(', ') || 'Choose a car and a track';
   }
 
   // Start: also from a closed game. With a session running in the game, ask before ending it.
@@ -344,7 +339,7 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
 
   // ---------------------------------------------------------------- presets and quick picks
   function presetsCard() {
-    const list = data.presets.filter((p) => (p.spec?.kind || 'solo') === st.kind);
+    const list = data.presets.filter((p) => (p.spec?.kind || 'solo') === 'solo'); // old online presets are not shown
     return `<h3 style="margin:26px 0 10px">Presets</h3>${!list.length ? '<div class="card"><span class="muted">Save a setup with <b>Save preset</b> to start it again in one click.</span></div>'
       : `<div class="mini-grid">${list.map((p) => { const c = p.spec?.car?.id ? carById(p.spec.car.id) : null; return `<div class="mini">
         <div class="img">${c ? `<img loading="lazy" alt="" src="${thumbUrl(c.id, p.spec.car.mech, p.spec.car.visual)}">` : ''}</div>
@@ -354,7 +349,6 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
   function describe(s) {
     if (!s) return '';
     const c = s.car?.id ? carById(s.car.id) : null;
-    if (s.kind === 'mp') return [`Online on ${data.servers.find((x) => x.id === s.serverId)?.name || ''}`, c?.name].filter(Boolean).join(', ');
     const m = M.modes.find((x) => x.id === s.mode), tl = trackOf(s.track);
     return [m?.label, tl && `${tl.t.name} ${tl.l.name}`, c ? c.name : s.car?.display].filter(Boolean).join(', ');
   }
@@ -362,10 +356,10 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
     const byId = (id) => data.presets.find((p) => p.id === id);
     view.querySelectorAll('[data-pload]').forEach((b) => { b.onclick = () => {
       const p = structuredClone(byId(b.dataset.pload).spec);
-      st = p.kind === 'mp' ? { ...st, ...p } : complete(p);
+      st = complete(p);
       remember(); body(); window.scrollTo({ top: 0, behavior: 'smooth' });
     }; });
-    view.querySelectorAll('[data-pgo]').forEach((b) => { b.onclick = () => { const p = byId(b.dataset.pgo).spec; launch(p.kind === 'mp' ? p : spec(complete(p))); }; });
+    view.querySelectorAll('[data-pgo]').forEach((b) => { b.onclick = () => { const p = byId(b.dataset.pgo).spec; launch(spec(complete(p))); }; });
     view.querySelectorAll('[data-pdel]').forEach((b) => { b.onclick = async () => {
       if (!confirm(`Delete preset "${byId(b.dataset.pdel).name}"?`)) return;
       Object.assign(data, await api(`/api/race/presets/${b.dataset.pdel}`, { method: 'DELETE' })); body();
@@ -373,9 +367,9 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
   }
   async function savePreset() {
     const c = st.car?.id ? carById(st.car.id) : null, tl = trackOf(st.track);
-    const name = await askText('Preset name', [c?.name, tl?.t.name, st.kind === 'mp' ? null : mode().label].filter(Boolean).join(', ') || 'My setup');
+    const name = await askText('Preset name', [c?.name, tl?.t.name, mode().label].filter(Boolean).join(', ') || 'My setup');
     if (!name) return;
-    try { Object.assign(data, await post('/api/race/presets', { name, spec: st.kind === 'mp' ? { kind: 'mp', car: st.car, serverId: st.serverId } : spec() })); body(); msg(`Saved "${name}"`); }
+    try { Object.assign(data, await post('/api/race/presets', { name, spec: spec() })); body(); msg(`Saved "${name}"`); }
     catch (e) { msg(e.message, true); }
   }
   function recentCard() {
@@ -391,47 +385,6 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
   function bindRecent() {
     view.querySelectorAll('[data-rload]').forEach((b) => { b.onclick = () => { useRecent(data.recent[+b.dataset.rload]); bodySolo(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
     view.querySelectorAll('[data-rgo]').forEach((b) => { b.onclick = () => { useRecent(data.recent[+b.dataset.rgo]); bodySolo(); launch(spec()); }; });
-  }
-
-  // ================================================================ ONLINE
-  function bodyOnline() {
-    $('#rBody').innerHTML = `
-      <div class="setup">
-        <div>${st.car ? carPanel() : `<div class="pick"><div class="pick-media" data-open-car><div class="empty-pick"><div><svg class="pick-ic" viewBox="0 0 96 34" aria-hidden="true"><path d="M5 26v-4c0-2.5 1.5-3.6 4-4.2l15-3.3C33 7.5 40 5.5 48 5.5h12c8 0 13 3 19 8.5l9 2.2c2.6.7 4 2.2 4 4.8v5"/><path d="M31 14.5c6-4.6 11-6 17-6h9c5 0 9 2 13 6z"/><circle cx="23" cy="26" r="6"/><circle cx="75" cy="26" r="6"/><path d="M5 26h12M29 26h40M81 26h11"/></svg>Using the car selected in the game<br><span style="font-size:12px">or choose one</span></div></div><button class="small change" data-open-car>Open garage</button></div></div>`}
-          ${st.car ? '<button class="ghost small" id="oKeep" style="margin-top:8px">Use the car selected in the game instead</button>' : ''}</div>
-        <div class="card" style="margin:0"><h2>Server</h2>
-          ${data.servers.length ? `<div style="display:flex;flex-direction:column;gap:8px">${data.servers.map((s) => `<label class="mode-card ${st.serverId === s.id ? 'on' : ''}" style="display:flex;align-items:center;gap:12px;cursor:pointer">
-            <input type="radio" name="srv" value="${s.id}" ${st.serverId === s.id ? 'checked' : ''}><span style="flex:1"><span class="t">${esc(s.name)}</span><span class="d">${esc(s.ip)}:${s.port}${s.hasPassword ? ', password saved' : ''}</span></span>
-            <button class="small ghost" data-sdel="${s.id}">Delete</button></label>`).join('')}</div>` : '<p class="muted">No saved servers yet.</p>'}
-          <h3 style="margin-top:18px">Add a server</h3>
-          <div class="fields"><label>Name</label><input id="sName" placeholder="e.g. league server">
-            <label>Address</label><input id="sIp" placeholder="IP or host name"><label>Port</label><input id="sPort" type="number" placeholder="9700">
-            <label>Password</label><input id="sPw" type="password" autocomplete="off" placeholder="if the server has one">
-            <span></span><div><button id="sAdd">Save server</button></div></div>
-          <p class="muted" style="font-size:12px;margin-bottom:0">The Paddock HUD opens the game's server list aimed at this address and presses Join. The server decides whether your car is allowed.</p>
-        </div>
-      </div>
-      <div class="actionbar"><div class="summary"><b id="rSummary"></b><span id="rMsg"></span></div><span class="spacer"></span>
-        <button id="rSave">Save preset</button><button class="primary big" id="oGo">Join server</button></div>
-      ${presetsCard()}`;
-    bindCarPanel(() => bodyOnline());
-    if ($('#oKeep')) $('#oKeep').onclick = () => { st.car = null; remember(); bodyOnline(); };
-    view.querySelectorAll('input[name=srv]').forEach((r) => { r.onchange = () => { st.serverId = r.value; remember(); bodyOnline(); }; });
-    view.querySelectorAll('[data-sdel]').forEach((b) => { b.onclick = async (e) => {
-      e.preventDefault();
-      if (!confirm('Delete this server?')) return;
-      Object.assign(data, await api(`/api/race/servers/${b.dataset.sdel}`, { method: 'DELETE' })); bodyOnline();
-    }; });
-    $('#sAdd').onclick = async () => {
-      try { Object.assign(data, await post('/api/race/servers', { name: $('#sName').value, ip: $('#sIp').value, port: $('#sPort').value, password: $('#sPw').value })); st.serverId = data.servers.at(-1)?.id; remember(); bodyOnline(); }
-      catch (e) { msg(e.message, true); }
-    };
-    $('#oGo').onclick = () => (st.serverId ? launch({ kind: 'mp', car: st.car, serverId: st.serverId }) : msg('Pick or add a server', true));
-    $('#rSave').onclick = savePreset;
-    summary();
-    const srv = data.servers.find((s) => s.id === st.serverId);
-    if (srv) $('#rSummary').textContent = `Online on ${srv.name}${st.car?.id ? ', ' + (carById(st.car.id)?.name || '') : ''}`;
-    bindPresets();
   }
 
   headInfo();

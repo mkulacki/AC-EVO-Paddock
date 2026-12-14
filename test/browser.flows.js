@@ -1275,26 +1275,26 @@ test('UI cleanup: folded Live switches, the combo bar across a track + car, the 
 test('Tests page: answer with a note, filter, undo, refused bad ids; the old Check drive address lands here (2026-12)', { skip }, async () => {
   await api('/api/ingametests', { method: 'POST', body: JSON.stringify({ clear: true }) });
   await js("localStorage.removeItem('tests.filter'); 1");
-  await go('#/checkdrive', "location.hash === '#/tests' && document.querySelector('details[data-test=race-online]')");
+  await go('#/checkdrive', "location.hash === '#/tests' && document.querySelector('details[data-test=race-pitstops]')");
   assert.equal(await js("document.querySelector('nav a.active').dataset.nav"), 'tests', 'the sidebar marks Tests');
   await waitFor("document.querySelector('#tstTelemetry .cd-step')", 'the telemetry checks are a section');
-  assert.match(await js("document.querySelector('details[data-test=race-online] summary').textContent"), /Never tested/);
+  assert.match(await js("document.querySelector('details[data-test=race-pitstops] summary').textContent"), /Never tested/);
   // answer with a note: saved with the versions, the badge says so, the next one opens
-  await js("{ const d = document.querySelector('details[data-test=race-online]'); d.open = true; d.querySelector('.tst-note').value = 'black screen'; d.querySelector('[data-ans=broken]').click(); } 1");
-  await waitFor("document.querySelector('details[data-test=race-online]').dataset.state === 'broken'", 'answered');
+  await js("{ const d = document.querySelector('details[data-test=race-pitstops]'); d.open = true; d.querySelector('.tst-note').value = 'black screen'; d.querySelector('[data-ans=broken]').click(); } 1");
+  await waitFor("document.querySelector('details[data-test=race-pitstops]').dataset.state === 'broken'", 'answered');
   const saved = (await api('/api/ingametests')).body;
-  assert.equal(saved.results['race-online'].state, 'broken');
-  assert.equal(saved.results['race-online'].note, 'black screen');
-  assert.equal(saved.results['race-online'].paddock, saved.paddock);
+  assert.equal(saved.results['race-pitstops'].state, 'broken');
+  assert.equal(saved.results['race-pitstops'].note, 'black screen');
+  assert.equal(saved.results['race-pitstops'].paddock, saved.paddock);
   assert.match(await js("document.querySelector('#tstTop').textContent"), /1 not working/);
   // filter: Not working shows only that one; the choice is remembered
   await js("document.querySelector('[data-filter=broken]').click(); 1");
   await waitFor("document.querySelectorAll('details[data-test]').length === 1", 'filtered');
   await js("document.querySelector('[data-filter=all]').click(); 1");
   // undo forgets it
-  await js("{ const d = document.querySelector('details[data-test=race-online]'); d.open = true; d.querySelector('[data-ans=reset]').click(); } 1");
-  await waitFor("document.querySelector('details[data-test=race-online]').dataset.state === 'todo'", 'undone');
-  assert.equal((await api('/api/ingametests')).body.results['race-online'], undefined);
+  await js("{ const d = document.querySelector('details[data-test=race-pitstops]'); d.open = true; d.querySelector('[data-ans=reset]').click(); } 1");
+  await waitFor("document.querySelector('details[data-test=race-pitstops]').dataset.state === 'todo'", 'undone');
+  assert.equal((await api('/api/ingametests')).body.results['race-pitstops'], undefined);
   // bad answers are refused by the server
   assert.equal((await api('/api/ingametests', { method: 'POST', body: JSON.stringify({ id: '../x', state: 'works' }) })).status, 400);
   assert.deepEqual(errors, []);

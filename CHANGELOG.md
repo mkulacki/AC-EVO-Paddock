@@ -2,6 +2,11 @@
 
 All notable changes to AC EVO Paddock. Newest first.
 
+## Unreleased
+
+### Removed
+- **Race → Online** is gone for now: joining a server needs AC EVO running anyway, so it is quicker in the game itself. Race is Solo only. Old online presets are no longer shown; saved servers in `race.json` are left untouched.
+
 ## 0.11.0-beta.1
 
 ### Tablet dash and button box (experimental)

@@ -8,7 +8,7 @@ Status key: **Done** = implemented · **Partial** = implemented in part · **Mis
 
 ## Already in the app (not in the requested list, kept as is)
 
-Race tab (Content-Manager-style launcher: practice, hotlap, quick race, race weekend, online join, presets, random), in-game Paddock HUD (delta, cues, corners, track limits), audio brake spotter, own brake points, Mods tab (mod manager), bundled ACE UI App Loader management, Tracks tab (EVO-native track models), desktop overlay, lap export/import, Cars page (0.7.0), online leaderboards with Steam sign-in, class boards, driver profiles, HUD leaderboard target and in-game board window (0.7.0, opt-in), System/Dark/Light theme switch (0.7.0).
+Race tab (Content-Manager-style launcher: practice, hotlap, quick race, race weekend, presets, random; online join removed 2026-12-14), in-game Paddock HUD (delta, cues, corners, track limits), audio brake spotter, own brake points, Mods tab (mod manager), bundled ACE UI App Loader management, Tracks tab (EVO-native track models), desktop overlay, lap export/import, Cars page (0.7.0), online leaderboards with Steam sign-in, class boards, driver profiles, HUD leaderboard target and in-game board window (0.7.0, opt-in), System/Dark/Light theme switch (0.7.0).
 
 ## User interface and experience
 
@@ -189,3 +189,10 @@ How the platform plan PL1–PL11 (a local operator plan, not in the repo; phase 
 | BMW M4 GT3 setups saved before 0.10 flagged on Setups | Built | `src/eras.js` `SETUP_RESETS` |
 | DRS button tone on the tablet dash | Built | `src/dash.js` (action 1704) |
 | The game's MoTeC logs compared with Paddock's laps (tyres, pressures, brakes, suspension, slip, G) on Tests | Built, untested on a real log (needs Telemetry Laps > 0 in the car setup) | `src/motec.js`, `GET /api/motec` |
+
+## Online join removed (2026-12-14, feature/remove-online, unreleased)
+
+| Capability | Status | Where / note |
+| --- | --- | --- |
+| Race → Online (saved servers, direct address, Join) | Removed (user decision: pointless while the game must be started to see servers; may come back) | Solo only on Race; `/api/race/servers` and online orders gone. Saved servers already in `race.json` are kept and still treated as secrets by backups, restores and diagnostics. The HUD's dormant join code (`launchMp`) is unchanged |
+| Online server browser (the game's full server list, allowed-car pick, setup hint in the pit, HUD 0.18.0) | Shelved, not merged | branch `feature/online-browser` (commit 63bcc1d) |
