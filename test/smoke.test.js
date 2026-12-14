@@ -59,7 +59,7 @@ const json = async (p) => JSON.parse(await get(p));
 
 test('the page loads with its title', async () => {
   assert.match(await get('/'), /<title>AC EVO Paddock<\/title>/);
-  for (const m of ['app', 'palette', 'sessions', 'compare', 'game', 'settingspage', 'system', 'util']) await get(`/${m}.js`);
+  for (const m of ['app', 'palette', 'sessions', 'compare', 'game', 'settingspage', 'system', 'util', 'setups', 'setupeditor', 'carsetup']) await get(`/${m}.js`);
   await get('/style.css');
   await get('/vendor/uplot/uPlot.iife.min.js');
 });
@@ -81,6 +81,10 @@ test('read-only API routes answer', async () => {
   const d = await json(`/api/setuphistory/diff?${q}&a=${encodeURIComponent(k)}&b=${encodeURIComponent(k)}`);
   assert.equal(d.a.key, k);
   assert.deepEqual((await json('/api/setuphistory/combos?carId=nope&trackId=nope')).combos, []);
+  // Setups → Recent sessions: the mock car and track are not in the game's catalogue, so none can be offered
+  const rec = await json('/api/setups/recent');
+  assert.ok(Array.isArray(rec.sessions));
+  assert.ok(rec.sessions.every((x) => x.carId && x.trackId && x.session));
 });
 
 test('coach: page data, what is sent (without the key), plan from a report, braking-point data; no Gemini call', async () => {
