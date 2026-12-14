@@ -48,10 +48,11 @@ Paddock also runs as a standalone Windows app (Electron) with its own window and
 
 ## Finding your way
 
+- **Simple and Full:** Paddock starts in **Simple**: Home, Race, Sessions, Leaderboards, Setups and Settings, a Home with your last session, the one thing to fix and a big Drive button, and a session page with the main corner and how you did against your best (**More detail** shows the rest). The **Simple / Full** switch at the top of the sidebar brings back every page and button; Paddock remembers your choice.
 - **Home** (where Paddock opens): what needs attention, your totals, recent sessions, next practice targets, your best lap per day for the cars and tracks you drive most, and your records. Everything on it comes from your own laps.
 - **Sidebar:** Home, Race, Sessions, Development, Leaderboards, Tracks, Cars and Setups, then Game, Mods and Settings. The live status (recording, game state) is at the bottom. Collapse it to icons with the arrow at the bottom or **Ctrl+B**; narrow windows get the icons automatically.
 - **Search (Ctrl+K):** type to jump to a page, a Settings section, a track and layout, a recent session, a car's setups, or the progress, consistency or best-against-ideal view of a car and track you have driven. Start with a kind to narrow it down, for example `track brands` or `session monza`. It never starts the game.
-- **Shortcuts:** press **?** for the list. **Alt+1…9** open the pages in sidebar order.
+- **Shortcuts:** press **?** for the list. **Alt+1…9** open the pages shown in the sidebar, in order.
 - **Setup guide** (Home before your first lap, Settings or Ctrl+K "setup guide"): find AC EVO, check the connections, choose the optional parts (AI, online leaderboards, game mods) and drive a first session.
 - **Try the demo** (Settings): look around without the game, with a mock car and two earlier sessions. The demo keeps its own data in `data\demo`; none of it reaches your laps, backups or the leaderboard.
 

@@ -205,6 +205,29 @@ html.side-collapsed #sideToggle svg { transform: rotate(180deg); }
 .status.live .dot { background: var(--good); box-shadow: 0 0 0 3px rgba(43, 210, 122, .2); animation: pulse 1.6s infinite; }
 .status.idle .dot { background: var(--warning); }
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(43, 210, 122, 0); } }
+/* Simple / Full (2026-12-14, public/app.js): Simple is the default. [data-full] shows only in Full, [data-simple] only in
+   Simple; buttons that open an analysis or tools page are hidden in Simple wherever they are (the pages still open) */
+html.simple [data-full], html:not(.simple) [data-simple] { display: none !important; }
+html.simple :is(a[href^="#/analysis"], a[href^="#/consistency"], a[href^="#/progress"], a[href^="#/setuphistory"], a[href^="#/experiment"], a[href^="#/coach"], a[href^="#/workbench"], a[href^="#/development"]):has(> button) { display: none !important; }
+html.simple .combo-bar .cb-tabs { display: none; }
+html.simple .home-next-row { grid-template-columns: 1fr; }
+.mode-sw { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; margin: -2px 0 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.mode-sw button { padding: 5px 6px; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .02em; color: var(--text-secondary); background: transparent; border: 0; border-radius: 8px; box-shadow: none; }
+.mode-sw button:hover:not([aria-pressed="true"]) { color: var(--text-primary); background: var(--surface-3); }
+.mode-sw button[aria-pressed="true"] { color: var(--sel-fg); background: var(--sel-bg); box-shadow: inset 0 0 0 1px var(--accent); }
+.mode-sw .m-short { display: none; }
+html.side-collapsed .mode-sw { grid-template-columns: 1fr; width: 40px; }
+html.side-collapsed .mode-sw .m-long { display: none; }
+html.side-collapsed .mode-sw .m-short { display: inline; }
+/* the one thing to work on (public/simple.js): Home and the session page in Simple */
+.one-thing h2 { margin: 0 0 6px; }
+.ot-corner { font-size: 20px; font-weight: 700; margin: 0; }
+.ot-corner small { font-size: var(--fs-sm); font-weight: 600; color: var(--text-secondary); }
+.ot-head { margin: 6px 0 2px; font-size: var(--fs-md); }
+.ot-why { margin: 2px 0 10px; color: var(--text-secondary); }
+.simple-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button.go.drive-big { font-size: 18px; padding: 12px 30px; }
+html.simple #view.sess-simple:not(.more) :is(#notesBox, .sess-tabs, #tabTele, #tabReport, #tabCar, #tabTimeline) { display: none !important; }
 /* the icon rail */
 html.side-collapsed .side { padding-left: 8px; padding-right: 8px; align-items: center; }
 html.side-collapsed .brand-txt, html.side-collapsed .side .lbl, html.side-collapsed .side-search kbd, html.side-collapsed .status .txt { display: none; }
