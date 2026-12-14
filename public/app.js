@@ -29,6 +29,7 @@ import { viewReport } from './reports.js';
 import { forgetCompare } from './telemetry.js';
 import { initShortcuts } from './palette.js';
 import { errorHtml } from './util.js';
+import { setMode, isSimple } from './simple.js';
 
 const view = $('#view');
 
@@ -194,6 +195,18 @@ updateBadge();
 setInterval(updateBadge, 3600e3);
 window.addEventListener('paddock:updates', updateBadge);
 
+// ------------------------------------------------------------------ Simple / Full (public/simple.js)
+// The switch under Search. Simple (the default) hides the pages and tools most drivers can do without; the page you are
+// on is drawn again, so Home and the session page show (or drop) their Simple cards at once.
+const modeSw = $('#modeSw');
+function drawMode() { modeSw.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mode === 'simple') === isSimple()))); }
+modeSw.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-mode]');
+  if (!b || (b.dataset.mode === 'simple') === isSimple()) return;
+  setMode(b.dataset.mode); drawMode(); render();
+});
+drawMode();
+
 // ------------------------------------------------------------------ combo bar
 // One bar across the pages about one track + car: back to that card on Sessions, and the other pages of the same combo,
 // so you can go from Analysis to Consistency without going back. A page that picks its combo itself (Analysis and
@@ -228,6 +241,7 @@ async function render() {
   const [path, query] = (location.hash.slice(1) || '/home').split('?'); // Paddock opens on Home; #/ is Sessions
   // the Check drive page became the telemetry section of Tests (2026-12): old links and bookmarks land there
   if (path === '/checkdrive') { view.classList.remove('busy'); location.replace('#/tests'); return; }
+  view.classList.remove('sess-simple', 'more'); // the session page's Simple layout (public/reports.js)
   delete view.dataset.combo; // set by a page about one track + car (the combo bar below reads it)
   const params = new URLSearchParams(query || '');
   const prevRoute = currentRoute;

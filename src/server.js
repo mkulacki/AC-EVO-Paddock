@@ -73,6 +73,8 @@ import { createDash, DEFAULT_BUTTONS } from './dash.js';
 import * as freeroam from './freeroam.js';
 import * as eras from './eras.js';
 import * as motec from './motec.js';
+import { createTestDrive } from './testdrive.js';
+import * as testlist from './testlist.js';
 import { pipeline } from 'node:stream/promises';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -188,7 +190,7 @@ function lapsForCatalogue(carId, trackId, layout = null) {
     return hit.get(k);
   });
 }
-function setupTelemetry(setup, trackId, layout) {
+function setupTelemetry(setup, trackId, layout, sessionId = null) {
   const laps = lapsForCatalogue(setup.carId, trackId, layout);
   if (!laps.length) return null;
   const valid = laps.filter((l) => l.valid);
@@ -203,11 +205,14 @@ function setupTelemetry(setup, trackId, layout) {
     out.by_setup_data_quality = channels.forAi(['setupProbe', 'conditions']);
     out.by_setup_note = `Setups are recognised from pit-box readings (${channels.trusted('setupProbe') ? 'checked against the game' : 'not checked against the game yet'}). this_setup = the laps driven with this setup's current values; this_setup_other_values = the same file with other (older) or unknown values. "Standard" = no saved setup matched; "Not recorded" = no setup recorded for those laps.`;
   } catch (e) { out.by_setup_note = `not available: ${e.message}`; }
-  // what the car did in the latest session with car data (tyres, brakes, suspension, balance)
-  for (const sid of [...new Set(laps.map((l) => l.session_id).filter(Boolean))].slice(0, 5)) {
+  // what the car did in the latest session with car data (tyres, brakes, suspension, balance); the session the driver
+  // asks from (session page → Car & setup, or picked in Setups) comes first
+  const sids = [...new Set(laps.map((l) => l.session_id).filter(Boolean))];
+  const chosen = sessionId && sids.includes(sessionId) ? sessionId : null;
+  for (const sid of [...(chosen ? [chosen] : []), ...sids.filter((x) => x !== chosen).slice(0, 5)]) {
     try {
       const r = carreport.build(sid);
-      if (r.available) { out.car_behaviour_latest_session = { session_laps: r.laps, setup_driven: channels.usable('setupProbe') ? laps.find((l) => l.session_id === sid)?.setup_name ?? 'unknown' : 'left out: setup recognition known to be wrong', ...carreport.forAi(r) }; break; }
+      if (r.available) { out.car_behaviour_latest_session = { ...(sid === chosen ? { chosen_by_driver: true } : {}), session_laps: r.laps, setup_driven: channels.usable('setupProbe') ? laps.find((l) => l.session_id === sid)?.setup_name ?? 'unknown' : 'left out: setup recognition known to be wrong', ...carreport.forAi(r) }; break; }
     } catch { /* skip */ }
   }
   if (best) {
@@ -216,6 +221,30 @@ function setupTelemetry(setup, trackId, layout) {
       const lap = cmp.laps.find((l) => l.id === best.id);
       if (lap) out.best_lap_vs_ideal = ai.buildSummary(cmp, lap);
     } catch (e) { out.note = e.message; }
+  }
+  return out;
+}
+
+// Setups → Recent sessions: the newest session of each car + track combo (own laps only), newest first
+function recentSetupSessions(limit) {
+  const out = [], seen = new Set();
+  for (const s of db.listSessions()) {
+    if (out.length >= limit) break;
+    const key = `${s.track}|${s.layout}|${s.car}`;
+    if (seen.has(key)) continue;
+    const laps = db.lapsOfSession(s.id).filter((l) => l.source === 'local');
+    if (!laps.length) continue;
+    const car = cars.match(s.car), h = trackdata.find(s.track, s.layout);
+    if (!car?.id || !h) continue; // not in the game's catalogue: the Setups page cannot open it
+    seen.add(key);
+    const valid = laps.filter((l) => l.valid);
+    out.push({
+      session: s.id, at: s.started_at ?? laps[0].recorded_at, laps: laps.length,
+      best: valid.length ? Math.min(...valid.map((l) => l.lap_time_ms)) : null,
+      carId: car.id, carName: car.brand ? `${car.brand} ${car.name}` : car.name || s.car,
+      trackId: h.track.id, trackName: h.track.name, layout: h.layout.key, layoutName: h.track.layouts.length > 1 ? h.layout.name : null,
+      setup: setups.setupOfSession(s.id),
+    });
   }
   return out;
 }
@@ -301,10 +330,17 @@ assist.onChange(switchesChanged);
 let lastFrame = null; // the latest telemetry frame (the tablet shows what the car's dash shows)
 const keys = createKeys({ onlyGame: () => dash?.onlyGame() ?? true });
 const evoInput = createEvoInput({ aceDir: ACE, archive: () => trackdata.archive(), dataDir: db.DATA_DIR, isRunning: () => game.isRunning(), isRunningNow: () => game.isRunningNow() });
+// Test & approve (Tests page, src/testdrive.js): the guided test drive, and what Paddock approves by itself
+const testCtx = () => { const safe = (f, d = null) => { try { return f(); } catch { return d; } }; return { game: safe(() => game.gameVersion()), paddock: VERSION, hud: safe(() => hudInstall.installedVersion()), running: safe(() => game.status().running, false) }; };
+const testDrive = createTestDrive({ aceDir: ACE, ctx: testCtx, setupLive: () => setupTracker.live(), session: () => recorder.session, liveCar: () => liveCar(),
+  hudStatus: () => hudInstall.status({ quick: true }), frame: () => (inSession() ? source.lastRaw?.frame ?? null : null), aids: () => aidsTracker.live(), driving: () => inSession() });
+setInterval(() => { try { testDrive.onSetupLive(); } catch (e) { console.log(`[tests] setup check: ${e.message}`); } }, 3000).unref?.();
+setTimeout(() => { try { testDrive.autoTests({ force: true }); if (!inSession()) testDrive.runMotec(true); } catch (e) { console.log(`[tests] ${e.message}`); } }, 30e3).unref?.();
 dash = createDash({
   dataDir: db.DATA_DIR, keys, evo: evoInput, parseKey,
   live: () => ({ snap: hud.snapshot(), frame: recorder.state.status === 'live' ? lastFrame : null, assistOff: assist.isOff() }),
   switches: { view: () => switches.view(), set: (k, v) => { switches.set(k, v); switchesChanged(); } },
+  tests: { list: () => testDrive.dashTests(), answer: (id, state) => testDrive.dashAnswer(id, state) },
   paddock: { ref: () => { if (!assist.isOff()) hud.setMode('cycle'); return hud.snapshot().ref?.label ?? null; }, mark: () => marker.press(), assist: () => assist.set('toggle') },
   publicDir: path.join(ROOT, 'public', 'dash'), fontsDir: path.join(ROOT, 'node_modules', '@fontsource'),
   host: process.env.PADDOCK_DASH_HOST || '0.0.0.0', // development and screenshots: 127.0.0.1 (no firewall prompt)
@@ -382,6 +418,8 @@ recorder.on('session', (s) => console.log(`[session] ${s.track} ${s.layout} / ${
 recorder.on('discarded', (e) => console.log(`[lap discarded] ${e.reason}`));
 // end of a session: keep its conditions, then the session report (needs a few laps and a valid one)
 recorder.on('sessionEnd', (s) => {
+  // the game writes its MoTeC log as the session ends: read it a little later (twice, it may take a moment)
+  for (const ms of [15e3, 60e3]) setTimeout(() => { try { testDrive.runMotec(true); testDrive.autoTests({ force: true }); } catch (e) { console.log(`[tests] ${e.message}`); } }, ms).unref?.();
   if (!s.id) return;
   try { if (db.lapsOfSession(s.id).length) drivenSession = s.id; } catch { /* not opened on game exit */ }
   setTimeout(() => checkGoals(s), 400); // the session is no longer "being driven" by then
@@ -834,12 +872,14 @@ async function route(req, res) {
       if (p === '/api/setups/copy' && m === 'POST') { const { id, track } = await readJson(req); return send(res, 200, setups.copyTo(id, track)); }
       // the AI setup engineer: proposes changes (nothing is saved until the driver saves them as a new setup)
       if (p === '/api/setups/ai' && m === 'POST') {
-        const { id, problem, track, layout } = await readJson(req);
+        const { id, problem, track, layout, session } = await readJson(req);
         const d = setups.detail(id);
         if (!d) throw new Error('Setup not found');
         if (!d.values) throw new Error(d.error || 'The values of this setup could not be read');
-        return send(res, 200, await ai.setupEngineer({ setup: d, problem, telemetry: setupTelemetry(d, track || d.track.id, layout) }));
+        return send(res, 200, await ai.setupEngineer({ setup: d, problem, telemetry: setupTelemetry(d, track || d.track.id, layout, Number(session) || null) }));
       }
+      // the latest sessions, one per car and track, with the ids the Setups page knows: picks both in one click
+      if (p === '/api/setups/recent' && m === 'GET') return send(res, 200, { sessions: recentSetupSessions(Math.min(20, Number(q.get('limit')) || 6)) });
       if (p === '/api/setups/export') {
         const { buf, filename } = setups.exportFile(q.get('id'));
         res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="${filename.replace(/["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(filename)}` });
@@ -977,6 +1017,19 @@ async function route(req, res) {
       .sort((a, b) => a.recorded_at - b.recorded_at).map((l) => db.getLap(l.id)).filter(Boolean);
     try { return send(res, 200, motec.checkAll({ aceDir: ACE, lapsBetween })); } catch (e) { return send(res, 500, { error: e.message }); }
   }
+  // the guided test drive (src/testdrive.js): GET its state (?refresh=1 reads the game's MoTeC logs again);
+  // POST {action: 'prepare', car, track, layout} writes the 'Paddock test' setup with the game's telemetry log on
+  if (p === '/api/testdrive') {
+    try {
+      if (m === 'POST') {
+        const b = await readJson(req, 4096);
+        if (b.action === 'prepare') testDrive.prepare({ car: b.car, track: b.track, layout: b.layout });
+        else if (b.action === 'forget') ingameTests.setDrive(null);
+        else return send(res, 400, { error: 'Unknown action' });
+      }
+      return send(res, 200, testDrive.view({ refresh: url.searchParams.get('refresh') === '1' }));
+    } catch (e) { return send(res, e.code >= 400 && e.code < 600 ? e.code : 500, { error: e.message }); }
+  }
   if (p === '/api/ingametests') {
     const safe = (f, d = null) => { try { return f(); } catch { return d; } };
     const ctx = () => ({ game: safe(() => game.gameVersion()), paddock: VERSION, hud: safe(() => hudInstall.installedVersion()), running: safe(() => game.status().running, false) });
@@ -986,9 +1039,10 @@ async function route(req, res) {
         const c = ctx();
         const v = b.clear === true ? ingameTests.clear() : b.state === undefined && typeof b.note === 'string' ? ingameTests.setNote(b.id, b.note)
           : ingameTests.set(b.id, b.state ?? null, b.note ?? '', c);
-        return send(res, 200, { ...v, ...c });
+        return send(res, 200, { ...v, ...c, groups: testlist.GROUPS });
       }
-      return send(res, 200, { ...ingameTests.view(), ...ctx() });
+      try { testDrive.autoTests(); } catch { /* answered next time */ }
+      return send(res, 200, { ...ingameTests.view(), ...ctx(), groups: testlist.GROUPS });
     } catch (e) { return send(res, e.code >= 400 && e.code < 600 ? e.code : 500, { error: e.message }); }
   }
   // ---- setup fingerprint check (Setups tab): what Paddock reads in the pits against the saved setups

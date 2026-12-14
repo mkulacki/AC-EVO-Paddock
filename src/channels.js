@@ -22,6 +22,11 @@ import * as settings from './settings.js';
 export const PARSER_REV = 1;
 export const OFFSETS_HASH = 'f682022fa5b1bc29';
 export const METHOD = 'in-game comparison';
+/** Checks Paddock made by itself start with this (src/autoverify.js): against the game's MoTeC log or the loaded setup file. */
+export const AUTO_PREFIX = 'automatic: ';
+export const isAutoMethod = (m) => typeof m === 'string' && m.startsWith(AUTO_PREFIX);
+/** Groups Paddock may approve by itself (never 'core' / 'trackLimits', checked during development, nor 'gforce', checked by calculation). */
+export const AUTO_GROUPS = ['setupProbe', 'conditions', 'tyres', 'brakes', 'suspension', 'aids', 'slip'];
 export const LEGACY_METHOD = 'in-game comparison, before Paddock recorded the game version';
 
 /**
@@ -137,8 +142,9 @@ export function evaluate(id, { car = null } = {}) {
   const out = (status, reason, extra = {}) => ({ status, state: status === 'mismatch' ? 'unsupported' : status, reason, needsRecheck: false, record: null, ...extra });
   const auto = g.builtIn === 'unverified' && autoChecks.get(id)?.();
   if (auto?.ok) return out('verified', auto.reason, { builtIn: true, auto: true });
-  if (g.builtIn) return out(g.builtIn, g.builtIn === 'verified' ? 'Checked in game during development.' : 'Cannot be checked against the game.', { builtIn: true });
   const r = records()[id];
+  // a built-in 'unverified' group (slip) counts as checked only through an automatic check (src/autoverify.js)
+  if (g.builtIn && !(g.builtIn === 'unverified' && r && isAutoMethod(r.method))) return out(g.builtIn, g.builtIn === 'verified' ? 'Checked in game during development.' : 'Cannot be checked against the game.', { builtIn: true });
   if (!r) return out('unverified', 'Not checked against the game yet.');
   const game = currentGame(), adapter = adapterOf(id);
   const made = `${r.game ? `on AC EVO ${r.game}` : 'on an unknown game version'}${r.at ? `, ${fmtWhen(r.at)}` : ''}`;
@@ -152,7 +158,8 @@ export function evaluate(id, { car = null } = {}) {
             : null;
   if (!r.ok) return out('mismatch', `Found not to match the game ${made}.${stale ? ' Undo it if a newer version reads it right.' : ''}`, { record: r, needsRecheck: !!stale });
   if (stale) return out('unverified', stale, { record: r, needsRecheck: true });
-  return out('verified', `Checked ${made}${g.perCar && r.car ? ` with ${r.car}` : ''}.`, { record: r });
+  const how = isAutoMethod(r.method) ? `Checked automatically (${r.method.slice(AUTO_PREFIX.length)}) ` : 'Checked ';
+  return out('verified', `${how}${made}${g.perCar && r.car ? ` with ${r.car}` : ''}.`, { record: r, auto: isAutoMethod(r.method) });
 }
 
 export const status = (id, opts) => evaluate(id, opts).status;
@@ -165,7 +172,7 @@ export const list = (opts) => Object.entries(GROUPS).map(([id, g]) => {
   const e = evaluate(id, opts);
   return { id, label: g.label, status: e.status, state: e.state, reason: e.reason, needsRecheck: e.needsRecheck,
     record: e.record ? { game: e.record.game, adapter: e.record.adapter, at: e.record.at, method: e.record.method, car: e.record.car } : null,
-    confirmable: !!g.confirmable, perCar: !!g.perCar, via: g.via, note: g.note, check: g.check || null,
+    auto: !!e.auto, confirmable: !!g.confirmable, perCar: !!g.perCar, via: g.via, note: g.note, check: g.check || null,
     confirmBlock: g.confirmable ? confirmBlock(id) : null };
 });
 export const summary = (opts) => Object.fromEntries(Object.keys(GROUPS).map((id) => [id, status(id, opts)]));
@@ -189,6 +196,27 @@ export function confirm(id, ok, { car = null } = {}) {
   if (id === 'setupProbe') patch.probeConfirmed = ok === true;
   settings.update(patch);
   return status(id, { car });
+}
+
+/**
+ * Paddock checked a group by itself and the readings match the game (src/autoverify.js). method: what it was checked
+ * against (stored as 'automatic: <method>'). Never replaces the driver's own check (a "does not match" stays, and so
+ * does a "matches"), nor an automatic check that still counts; skipped while the game version or the reader is not
+ * known. -> true when a record was written.
+ */
+export function confirmAuto(id, { method, car = null } = {}) {
+  if (!AUTO_GROUPS.includes(id)) throw new Error(`"${id}" cannot be checked automatically`);
+  if (confirmBlock(id)) return false;
+  const c = records();
+  const old = c[id];
+  if (old && !isAutoMethod(old.method)) return false; // the driver's own answer wins
+  if (old && evaluate(id, { car }).status === 'verified') return false;
+  c[id] = { ok: true, game: currentGame(), adapter: adapterOf(id), at: Date.now(), method: `${AUTO_PREFIX}${String(method || 'by Paddock').slice(0, 60 - AUTO_PREFIX.length)}`,
+    car: GROUPS[id].perCar ? str(car, 120) : null };
+  const patch = { channelChecks: toSave(c) };
+  if (id === 'setupProbe') patch.probeConfirmed = true;
+  settings.update(patch);
+  return true;
 }
 
 /** Readings the driver found wrong are not sent to the AI at all (relying on the prompt to ignore them is weaker). */

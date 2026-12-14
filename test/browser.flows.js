@@ -140,6 +140,8 @@ before(async () => {
   await cdp('Runtime.enable');
   // every page drawn by the router sends paddock:rendered (public/app.js); counted from the first document on
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: "window.__rendered = 0; addEventListener('paddock:rendered', () => { window.__rendered++; });" });
+  // the flows below were written for every page and button: Full mode, unless a test picks Simple (2026-12-14)
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: "try { if (!localStorage.getItem('ui.mode') && !sessionStorage.getItem('test.realDefault')) localStorage.setItem('ui.mode', 'full'); } catch { /* about:blank */ }" });
   await cdp('Page.navigate', { url: `${base}/#/home` });
   await waitFor('window.__rendered > 0', 'the first page');
 });
@@ -1297,5 +1299,39 @@ test('Tests page: answer with a note, filter, undo, refused bad ids; the old Che
   assert.equal((await api('/api/ingametests')).body.results['race-pitstops'], undefined);
   // bad answers are refused by the server
   assert.equal((await api('/api/ingametests', { method: 'POST', body: JSON.stringify({ id: '../x', state: 'works' }) })).status, 400);
+  assert.deepEqual(errors, []);
+});
+
+test('Simple mode: the default for a new browser; the switch; fewer pages; Home and the session page in short; deep links open the detail (2026-12-14)', { skip }, async () => {
+  const reload = async () => { await js('window.__rendered = 0; location.reload(); 1'); await sleep(300); await waitFor('window.__rendered > 0', 'the reloaded page'); };
+  await js("sessionStorage.setItem('test.realDefault', '1'); localStorage.removeItem('ui.mode'); 1");
+  await go('#/home'); await reload();
+  assert.equal(await js("document.documentElement.classList.contains('simple')"), true, 'Simple without a choice');
+  const shown = (sel) => js(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return !!e && e.offsetParent !== null; })()`);
+  for (const k of ['home', 'race', 'laps', 'leaderboard', 'setups', 'settings']) assert.equal(await shown(`nav a[data-nav=${k}]`), true, `${k} shown`);
+  for (const k of ['development', 'tracks', 'cars', 'game', 'mods', 'tabletdash', 'tests']) assert.equal(await shown(`nav a[data-nav=${k}]`), false, `${k} hidden`);
+  assert.equal(await js("document.querySelector('#modeSw [data-mode=simple]').getAttribute('aria-pressed')"), 'true');
+  // Home: the hero, one thing to fix, Drive; not the tiles or the records
+  await waitFor("document.querySelector('#homeOne h2')", 'one thing to fix');
+  assert.equal(await shown('.drive-big'), true);
+  assert.equal(await shown('.home-tiles'), false);
+  // Sessions: no Analysis / Consistency buttons; the session page: the short version, More detail opens the rest
+  await go('#/', "document.querySelector('a.sess-row')");
+  assert.equal(await js("[...document.querySelectorAll('#view a[href^=\"#/consistency\"]')].some((a) => a.offsetParent !== null)"), false);
+  const href = await js("document.querySelector('a.sess-row').getAttribute('href')");
+  await go(href, "document.querySelector('#rMore')");
+  assert.equal(await shown('.sess-tabs'), false);
+  await js("document.querySelector('#rMore').click(); 1");
+  assert.equal(await shown('.sess-tabs'), true, 'More detail');
+  await go(`${href}&notes=1`, "document.querySelector('#rMore')");
+  assert.equal(await shown('#notesBox'), true, 'a link to the notes opens the detail');
+  // Alt+digit follows the pages shown: Alt+4 is Leaderboards in Simple
+  await js('document.activeElement?.blur(); window.__rendered = 0; 1'); await press('4', { alt: true }); await waitFor("location.hash === '#/leaderboard'", 'Alt+4');
+  // Full: every page again, remembered
+  await js("document.querySelector('#modeSw [data-mode=full]').click(); 1");
+  await waitFor("!document.documentElement.classList.contains('simple')", 'Full');
+  assert.equal(await shown('nav a[data-nav=development]'), true);
+  assert.equal(await js("localStorage.getItem('ui.mode')"), 'full');
+  await js("sessionStorage.removeItem('test.realDefault'); 1");
   assert.deepEqual(errors, []);
 });

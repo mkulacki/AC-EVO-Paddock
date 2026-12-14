@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { isolate, ROOT } from './helpers.js';
+import { isolate } from './helpers.js';
 
 const env = isolate('ingametests');
 const it = await import('../src/ingametests.js');
@@ -43,12 +43,4 @@ test('clear forgets every answer', () => {
   assert.deepEqual(it.clear().results, {});
 });
 
-test('every test on the page has a unique, valid id', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'public/tests.js'), 'utf8');
-  const ids = [...src.matchAll(/\{ id: '([^']+)',(?! title: '[^']*', where)/g)].map((m) => m[1]);
-  const groups = new Set([...src.matchAll(/\{ id: '([^']+)', (?:telemetry: true, )?title: '[^']*', where/g)].map((m) => m[1]));
-  const tests = ids.filter((id) => !groups.has(id));
-  assert.ok(tests.length >= 30, `found ${tests.length} tests`);
-  assert.equal(new Set(tests).size, tests.length, 'ids are unique');
-  for (const id of tests) assert.match(id, /^[a-z0-9][a-z0-9-]{0,47}$/, id);
-});
+// the list of tests itself (src/testlist.js): test/testapprove.test.js

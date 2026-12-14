@@ -2,7 +2,7 @@
 // Design and threat model: docs/platform/TABLET_DASH.md.
 //
 // A second web server, separate from Paddock's own (which stays on 127.0.0.1 only), switched on in Paddock
-// (#/tabletdash) and off by default. It serves the dash page (public/dash/) and four routes, nothing else: no laps,
+// (#/tabletdash) and off by default. It serves the dash page (public/dash/) and these routes, nothing else: no laps,
 // no settings, no files from data\.
 //   POST /api/pair     {pin, name, screen} -> sets the device key cookie; the PIN is shown in Paddock on request,
 //                      lives PIN_TTL_MS and allows PIN_TRIES wrong tries
@@ -10,6 +10,7 @@
 //   GET  /api/live     the live stream (server-sent events): 'f' frames at FRAME_HZ, 'sw' switches, 'cfg' buttons,
 //                      'screen' (a wheel button flips the dash's screen)
 //   POST /api/action   a button pressed / released, or a Paddock switch
+//   GET  /api/tests    the checks still waiting for the driver (Tests screen); answered through /api/action {paddock: 'test'}
 //   POST /api/screen   the tablet's screen size (shown in Paddock)
 // The device key is a random 32-byte token in an HttpOnly cookie (the dash's own scripts cannot read it); Paddock keeps
 // only its SHA-256, in data\dash.json, which is never in backups. Writes need the X-Paddock-Dash header (a page on
@@ -122,7 +123,7 @@ export function liveFrame(snap, f, assistOff = false) {
  *   publicDir          the dash page's files (public/dash); fontsDir: node_modules/@fontsource
  *   host               where the LAN server listens ('0.0.0.0'; tests: '127.0.0.1'); listenPort: tests only (0 = any free port)
  */
-export function createDash({ dataDir, keys, evo = null, parseKey = null, live, switches, paddock, publicDir, fontsDir, host = '0.0.0.0', listenPort = null, log = console.log, now = () => Date.now() }) {
+export function createDash({ dataDir, keys, evo = null, parseKey = null, live, switches, paddock, tests = null, publicDir, fontsDir, host = '0.0.0.0', listenPort = null, log = console.log, now = () => Date.now() }) {
   const file = path.join(dataDir, 'dash.json');
   const loaded = loadJson(file, {});
   const canSave = loaded.canSave;
@@ -235,6 +236,10 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
       switches.set(a.key, a.value);
       return { ok: true, view: switches.view() };
     }
+    if (a.paddock === 'test') { // an answer on the Tests screen (Tests page of Paddock, src/testdrive.js)
+      if (!tests) throw Object.assign(new Error('Tests are not available'), { code: 404 });
+      return { ...tests.answer(String(a.id || ''), String(a.state || '')), tests: tests.list() };
+    }
     if (Object.hasOwn(PADDOCK_ACTIONS, a.paddock)) { const r = await paddock[a.paddock](); return { ok: true, result: r ?? null }; }
     throw Object.assign(new Error('Unknown action'), { code: 400 });
   }
@@ -306,6 +311,7 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
     if (!device) return send(res, 401, { error: 'This device is not paired', pairing: !!pairingView() });
     if (p === '/api/me' && m === 'GET') return send(res, 200, { device: { id: device.id, name: device.name }, ...configView() });
     if (p === '/api/screen' && m === 'POST') { device.screen = screenOf((await readJson(req)).screen); seenDirty = true; return send(res, 200, { ok: true }); }
+    if (p === '/api/tests' && m === 'GET') return send(res, 200, { tests: tests ? tests.list() : [] });
     if (p === '/api/action' && m === 'POST') return send(res, 200, await act(device, await readJson(req)));
     if (p === '/api/live' && m === 'GET') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });

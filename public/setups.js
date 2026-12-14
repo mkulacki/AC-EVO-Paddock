@@ -1,37 +1,24 @@
 // Setups tab: the game's own saved setups (Saved Games\ACE\Car Setups\<car>\<track>\*.carsetup), per car, with the
 // chosen track's setups first. Setups are loaded and saved in the game's own setup screen; here they are read,
-// edited (as files), explained and changed by the AI setup engineer, copied to other tracks and shared.
-import { $, esc, api, post, askText, prov, aiConfidence } from './util.js';
+// edited (as files), explained and changed by the AI setup engineer (public/setupeditor.js), copied to other tracks
+// and shared. Car and track are picked from the latest sessions in one click, or separately.
+import { $, esc, api, post, fmt, prov } from './util.js';
 import { openGarage, openTrackPicker, thumbUrl } from './garage.js';
+import { mountSetupEditor, FROM, ago } from './setupeditor.js';
 
-const FROM = { shared: 'Shared', paddock: 'Edited in Paddock', ai: 'AI engineer', copy: 'Copied' };
 const LS = 'setups.view3';
-const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 90 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`; };
-
-// ---------------------------------------------------------------- values as the game shows them (stored * scale)
-const decimals = (x) => { const s = String(x); const i = s.indexOf('.'); return i < 0 || /e/i.test(s) ? 0 : Math.min(4, s.length - i - 1); };
-const dpOf = (v) => (v.step > 0 ? decimals(+(v.step * v.scale).toFixed(6)) : 3);
-const show = (v, x) => +(x * v.scale).toFixed(dpOf(v));
-const snap = (v, x) => {
-  let r = Number(x);
-  if (!Number.isFinite(r)) return v.value;
-  if (v.step > 0) r = v.min + Math.round((r - v.min) / v.step) * v.step;
-  return +Math.min(v.max, Math.max(v.min, r)).toFixed(6);
-};
-const CORNER = { FL: 'FL', FR: 'FR', RL: 'RL', RR: 'RR', F3: 'front 3rd', R3: 'rear 3rd' };
 
 export async function viewSetups(view, params, cleanup) {
-  const [{ groups }, race] = await Promise.all([api('/api/setups/meta'), api('/api/race')]);
+  const [race, recentRes] = await Promise.all([api('/api/race'), api('/api/setups/recent').catch(() => ({ sessions: [] }))]);
   const cat = race.catalogue;
+  const recent = recentRes.sessions || [];
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(LS) || '{}'); } catch { /* none */ }
   const st = {
     car: params.get('car') || saved.car || null,
     track: params.get('track') ? { id: params.get('track'), layout: params.get('layout') || null } : saved.track || null,
-    open: params.get('id') || null, cars: [], list: [], game: [], folder: '', setup: null,
-    toAi: params.get('ai') === '1', // from "Ask the AI engineer": open a setup and go straight to the engineer
-    edit: null,   // {name: stored value} while values are being changed
-    ai: null,     // {busy, problem, result, error, pick: Set of names}
+    session: null, // picked from Recent sessions: the engineer reads that session's car data first
+    open: params.get('id') || null, cars: [], list: [], game: [], folder: '',
   };
   const remember = () => { try { localStorage.setItem(LS, JSON.stringify({ car: st.car, track: st.track })); } catch { /* ignore */ } };
   const carById = (id) => cat.cars.find((c) => c.id === id);
@@ -45,12 +32,22 @@ export async function viewSetups(view, params, cleanup) {
     <div class="setups-layout"><div><div id="sSide"></div><div id="sCheck"></div></div><div id="sMain"></div></div>`;
   const msg = (text, bad = false) => { $('#sMsg').innerHTML = text ? `<div class="card ${bad ? 'error' : ''}" style="padding:10px 16px">${esc(text)}</div>` : ''; };
 
-  // ---------------------------------------------------------------- side: car and track
+  // ---------------------------------------------------------------- side: recent sessions, car and track
+  const sessOn = (x) => (st.session ? st.session === x.session : false);
+  function recentHtml() {
+    if (!recent.length) return '';
+    return `<h3>Recent sessions</h3>
+      <div class="setup-recent">${recent.map((x) => `<button class="setup-sess ${sessOn(x) ? 'on' : ''}" data-sess="${x.session}" title="Work on this car at this track${x.setup ? ', starting from the setup you drove' : ''}">
+        <b>${esc(x.carName)}</b>
+        <span>${esc(x.trackName)}${x.layoutName ? ` <span class="muted">· ${esc(x.layoutName)}</span>` : ''}</span>
+        <span class="muted">${esc(ago(x.at))} · ${x.laps} lap${x.laps === 1 ? '' : 's'}${x.best ? ` · best ${fmt(x.best)}` : ''}</span></button>`).join('')}</div>`;
+  }
   function side() {
     const c = st.car ? carById(st.car) : null;
     const tl = trackOf(st.track);
     $('#sSide').innerHTML = `<div class="card">
-        <h3>Car</h3>
+        ${recentHtml()}
+        <h3 ${recent.length ? 'style="margin-top:14px"' : ''}>Car</h3>
         <button class="setup-pickbtn" data-pcar>${c ? `<img alt="" src="${thumbUrl(c.id)}"><span><span class="muted" style="font-size:12px">${esc(c.brand)}</span><br><b>${esc(c.name)}</b></span>` : st.car ? `<b>${esc(carLabel(st.car))}</b>` : '<span>Choose a car…</span>'}</button>
         ${st.cars.length ? `<h3 style="margin-top:14px">Cars with setups</h3><div class="setup-cars">${st.cars.map((x) => `<button class="pill ${x.carId === st.car ? 'on' : ''}" data-car="${esc(x.carId)}">${esc(x.carName)} <span class="muted">${x.count}</span></button>`).join('')}</div>` : ''}
         <h3 style="margin-top:14px">Track first</h3>
@@ -58,11 +55,12 @@ export async function viewSetups(view, params, cleanup) {
         ${tl ? '<button class="small ghost" data-notrack style="margin-top:6px">Clear track</button>' : ''}
         <p class="muted" style="font-size:12px;margin:14px 0 0">Files: <code style="word-break:break-all">${esc(st.folder)}</code></p>
       </div>`;
-    const pickCar = (id) => { st.car = id; st.open = null; st.setup = null; st.edit = null; st.ai = null; remember(); load(); };
+    const pickCar = (id) => { st.car = id; st.session = null; st.open = null; remember(); load(); };
+    $('#sSide').querySelectorAll('[data-sess]').forEach((b) => { b.onclick = () => pickSession(recent.find((x) => x.session === Number(b.dataset.sess))); });
     $('#sSide').querySelector('[data-pcar]').onclick = () => openGarage({ cars: cat.cars, selected: st.car ? { id: st.car } : null, title: 'Setups for which car?', onPick: (s) => pickCar(s.id) });
     $('#sSide').querySelectorAll('[data-car]').forEach((b) => { b.onclick = () => pickCar(b.dataset.car); });
-    $('#sSide').querySelector('[data-ptrack]').onclick = () => openTrackPicker({ tracks: cat.tracks, selected: st.track, onPick: (t) => { st.track = t; remember(); load(); } });
-    $('#sSide').querySelector('[data-notrack]')?.addEventListener('click', () => { st.track = null; remember(); load(); });
+    $('#sSide').querySelector('[data-ptrack]').onclick = () => openTrackPicker({ tracks: cat.tracks, selected: st.track, onPick: (t) => { st.track = t; st.session = null; remember(); load(); } });
+    $('#sSide').querySelector('[data-notrack]')?.addEventListener('click', () => { st.track = null; st.session = null; remember(); load(); });
     // laps with this car on this track: a link to their setup history (which setup was faster)
     if (st.car && tl) {
       const want = `${st.car}|${tl.t.id}`;
@@ -73,6 +71,12 @@ export async function viewSetups(view, params, cleanup) {
         $('#sSide .card')?.insertBefore(box, $('#sSide .card p.muted:last-child'));
       }).catch(() => { /* no link */ });
     }
+  }
+  // a recent session: its car and track, and the setup driven in it (when Paddock recognised one)
+  function pickSession(x) {
+    if (!x) return;
+    st.car = x.carId; st.track = { id: x.trackId, layout: x.layout }; st.session = x.session; st.open = x.setup || null;
+    remember(); load();
   }
 
   // ---------------------------------------------------------------- list
@@ -103,7 +107,7 @@ export async function viewSetups(view, params, cleanup) {
     const tl = trackOf(st.track);
     return `<div class="card">
       <div class="row"><h2 style="margin:0">${esc(carLabel(st.car))}</h2><span class="muted">${st.list.length} setup${st.list.length === 1 ? '' : 's'}</span></div>
-      ${tl ? table(`For ${tl.t.name}`, here) + (here.length ? '' : '<p class="muted" style="margin:4px 0 0">No setup saved for this track yet. Open one from another track below and use <b>Copy to track…</b>: the game lists only the current track\'s setups.</p>') : ''}
+      ${tl ? table(`For ${tl.t.name}`, here) + (here.length ? '' : '<p class="muted" style="margin:4px 0 0">No setup saved for this track yet. Open one from another track below and use <b>Copy to track…</b>, or start from the game default: the game lists only the current track\'s setups.</p>') : ''}
       ${[...byTrack].sort((a, b) => a[0].localeCompare(b[0])).map(([k, items]) => table(tl ? `From ${k}` : k, items)).join('')}
       ${gameCard}
     </div>`;
@@ -117,202 +121,34 @@ export async function viewSetups(view, params, cleanup) {
     view.querySelectorAll('.setups-cars img').forEach((img) => img.addEventListener('error', () => img.remove()));
   }
 
-  // ---------------------------------------------------------------- values
-  const valueOf = (v) => (st.edit && v.name in st.edit ? st.edit[v.name] : v.value);
-  const proposal = () => (st.ai?.result ? new Map(st.ai.result.changes.map((c) => [c.name, c])) : new Map());
-  function valuesHtml(values) {
-    const prop = proposal();
-    const row = (v) => {
-      const cur = valueOf(v), changed = Math.abs(cur - v.value) > 1e-9, p = prop.get(v.name);
-      const unit = `<span class="muted unit">${esc(v.unit)}</span>`;
-      let cell;
-      if (v.locked) cell = `<b>${show(v, cur)}</b> ${unit} <span class="muted" style="font-size:11.5px">${v.locked === 'clicks' ? '· change in game' : '· fixed'}</span>`;
-      else if (v.list) cell = `<select data-v="${esc(v.name)}">${Array.from({ length: Math.round((v.max - v.min) / (v.step || 1)) + 1 }, (_, i) => v.min + i * (v.step || 1))
-        .map((x) => `<option value="${x}" ${Math.abs(x - cur) < 1e-9 ? 'selected' : ''}>Compound ${x - v.min + 1}</option>`).join('')}</select>`;
-      else cell = `<input type="number" data-v="${esc(v.name)}" value="${show(v, cur)}" step="${v.step > 0 ? +(v.step * v.scale).toFixed(6) : 'any'}" min="${show(v, v.min)}" max="${show(v, v.max)}"> ${unit}`;
-      return `<tr class="${changed ? 'changed' : ''} ${p ? 'diff' : ''}" title="${esc(v.tip || '')}"><td>${esc(v.label)}${v.corner ? ` <span class="muted">${CORNER[v.corner] || v.corner}</span>` : ''}</td><td>${cell}</td>
-        <td class="muted range">${v.locked === 'clicks' ? '' : `${show(v, v.min)} – ${show(v, v.max)}`}${changed ? ` <span title="saved value">· was ${show(v, v.value)}</span>` : ''}</td></tr>`;
-    };
-    const out = [];
-    for (const g of groups) {
-      const rows = values.filter((v) => v.group === g.id);
-      if (rows.length) out.push(`<div class="setup-group"><h3>${esc(g.label)}</h3><table class="setup-values"><tbody>${rows.map(row).join('')}</tbody></table></div>`);
-    }
-    return `<div class="setup-values-wrap">${out.join('')}</div>`;
-  }
-  const changedCount = () => (st.setup?.values || []).filter((v) => Math.abs(valueOf(v) - v.value) > 1e-9).length;
-
-  // ---------------------------------------------------------------- the AI setup engineer
-  function aiHtml() {
-    const a = st.ai || {};
-    const s = st.setup;
-    const res = a.result;
-    const label = (name) => { const v = s.values.find((x) => x.name === name); return v ? `${v.label}${v.corner ? ` ${CORNER[v.corner] || v.corner}` : ''}` : name; };
-    const val = (name, x) => { const v = s.values.find((y) => y.name === name); return v ? `${show(v, x)} ${v.unit}` : x; };
-    return `<div class="card plain" style="margin-top:16px">
-      <div class="row"><h2 style="margin:0">AI setup engineer</h2><span class="spacer"></span><span class="muted" style="font-size:12px">Gemini, using your laps with this car at ${esc(((!s.track.id || trackOf(st.track)?.t.id === s.track.id) && trackOf(st.track)?.t.name) || s.track.name)}</span></div>
-      <p class="muted" style="margin:6px 0 8px;font-size:13px">Describe what the car does (e.g. "understeer in slow corners, rear steps out on throttle at T6"). The engineer proposes a few changes; nothing is saved until you save them as a new setup.</p>
-      <textarea id="aiProblem" rows="3" style="width:100%" placeholder="What should be better? Leave empty for a baseline for this track.">${esc(a.problem || '')}</textarea>
-      <div class="row" style="margin-top:8px"><span class="spacer"></span><button id="aiAsk" ${a.busy ? 'disabled' : ''}>${a.busy ? '<span class="spinner"></span> Thinking…' : res ? 'Ask again' : 'Ask the engineer'}</button></div>
-      ${a.error ? `<p class="error">${esc(a.error)}</p>` : ''}
-      ${res ? `<div class="ai-out" style="margin-top:10px">
-          <div class="md">${md(res.summary)}</div>${aiConfidence(res.confidence)}
-          ${res.changes.length ? `<h3 style="margin-top:12px">Proposed changes</h3><table class="setup-values"><tbody>${res.changes.map((c) => `<tr>
-              <td><label class="row" style="gap:6px"><input type="checkbox" data-aipick="${esc(c.name)}" ${a.pick?.has(c.name) ? 'checked' : ''}> ${esc(label(c.name))}</label></td>
-              <td style="white-space:nowrap">${esc(val(c.name, c.from))} → <b>${esc(val(c.name, c.to))}</b></td><td class="muted" style="font-size:12.5px">${esc(c.reason)}${c.confidence ? ` <span class="conf conf-${esc(c.confidence)}" style="white-space:nowrap">(confidence: ${esc(c.confidence)})</span>` : ''}</td></tr>`).join('')}</tbody></table>
-            <div class="row" style="margin-top:8px"><span class="spacer"></span><button id="aiApply">Put the ticked changes in the values ▾</button></div>`
-          : '<p class="muted">No setup changes proposed.</p>'}
-          ${res.skipped?.length ? `<p class="muted" style="font-size:12px">Ignored (not adjustable on this car): ${esc(res.skipped.join(', '))}</p>` : ''}
-          ${res.testPlan ? `<h3 style="margin-top:12px">On track</h3><div class="md">${md(res.testPlan)}</div>` : ''}
-          <p class="muted" style="font-size:12px">${esc(res.model)}, ${res.usedLaps ? `${res.usedLaps} lap${res.usedLaps === 1 ? '' : 's'} used` : 'no laps recorded on this track yet'}</p>
-        </div>` : ''}
-    </div>`;
-  }
-  // tiny Markdown: headings, bullets, bold
-  function md(text) {
-    const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`(.+?)`/g, '<code>$1</code>');
-    let html = '', list = false;
-    for (const raw of String(text || '').split('\n')) {
-      const line = raw.trimEnd();
-      const li = line.match(/^\s*[-*] (.*)$/);
-      if (li) { if (!list) { html += '<ul>'; list = true; } html += `<li>${inline(li[1])}</li>`; continue; }
-      if (list) { html += '</ul>'; list = false; }
-      const h = line.match(/^#{1,4} (.*)$/);
-      if (h) html += `<h4 style="margin:10px 0 4px">${inline(h[1])}</h4>`;
-      else if (line.trim()) html += `<p style="margin:4px 0">${inline(line)}</p>`;
-    }
-    return html + (list ? '</ul>' : '');
-  }
-  function bindAi() {
-    const s = st.setup;
-    $('#aiProblem').oninput = (e) => { st.ai = { ...(st.ai || {}), problem: e.target.value }; };
-    $('#aiAsk').onclick = async () => {
-      st.ai = { ...(st.ai || {}), busy: true, error: null };
-      main();
-      try {
-        const tr = trackOf(st.track);
-        const result = await post('/api/setups/ai', { id: s.id, problem: st.ai.problem || '', track: s.track.id || tr?.t.id, layout: tr && (!s.track.id || tr.t.id === s.track.id) ? tr.l.key : null });
-        if (st.setup?.id !== s.id) return;
-        st.ai = { ...st.ai, busy: false, result, pick: new Set(result.changes.map((c) => c.name)) };
-      } catch (e) { st.ai = { ...st.ai, busy: false, error: e.message }; }
-      main();
-    };
-    view.querySelectorAll('[data-aipick]').forEach((b) => { b.onchange = () => { if (b.checked) st.ai.pick.add(b.dataset.aipick); else st.ai.pick.delete(b.dataset.aipick); }; });
-    $('#aiApply')?.addEventListener('click', () => {
-      st.edit = { ...(st.edit || {}) };
-      for (const c of st.ai.result.changes) if (st.ai.pick.has(c.name)) st.edit[c.name] = c.to;
-      main();
-      document.querySelector('.setup-values-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // ---------------------------------------------------------------- one setup file (public/setupeditor.js)
+  let editor = null;
+  const closeSetup = () => { st.open = null; editor = null; main(); };
+  function mountEditor() {
+    $('#sMain').innerHTML = '<div class="setup-ed"></div>';
+    editor = mountSetupEditor($('#sMain .setup-ed'), {
+      track: () => { const tl = trackOf(st.track); return tl ? { id: tl.t.id, layout: tl.l.key, name: tl.t.name } : null; },
+      setTrack: (t) => { st.track = { id: t.id, layout: t.layout || null }; st.session = null; remember(); },
+      session: () => st.session,
+      onClose: closeSetup,
+      onSaved: async (d) => {
+        if (!d) { closeSetup(); return load(); }
+        st.open = d.id; await load(false); side();
+      },
+      msg,
     });
   }
-
-  // ---------------------------------------------------------------- one setup file
   async function openSetup(id) {
-    if (st.open !== id) { st.edit = null; st.ai = null; }
     st.open = id;
-    try { st.setup = await api(`/api/setups/file?id=${encodeURIComponent(id)}`); } catch (e) { msg(e.message, true); st.open = null; st.setup = null; }
-    main();
-  }
-  function detailHtml() {
-    const s = st.setup, n = changedCount();
-    if (s.builtin) return builtinHtml(s, n);
-    return `<div class="card plain setup-detail">
-      <div class="row"><button class="small ghost" data-close>All setups</button><span class="spacer"></span>
-        ${s.from && FROM[s.from] ? `<span class="badge">${esc(FROM[s.from])}</span>` : ''}<span class="muted" style="font-size:12px">saved ${esc(ago(s.updatedAt))}</span></div>
-      ${s.outdated ? `<p class="error" style="margin:10px 0 0">Saved before AC EVO ${esc(s.outdated.era)}. ${esc(s.outdated.why)}</p>` : ''}
-      <div class="fields" style="margin-top:12px">
-        <label>Name</label><div class="row" style="gap:8px"><input id="eName" value="${esc(s.name)}" style="flex:1"><button class="small" id="eRename">Rename</button></div>
-        <label>Car and track</label><div>${esc(s.carName)} at ${esc(s.track.name)} <span class="muted" style="font-size:12px">(folder ${esc(s.carFolder)}\\${esc(s.track.folder)})</span>
-          ${s.basedOn ? `<div class="muted" style="font-size:12px">made from ${esc(s.basedOn)}</div>` : ''}</div>
-        <label>Notes</label><div><textarea id="eNotes" rows="3" style="width:100%" placeholder="What it is good at, what to try next…">${esc(s.notes)}</textarea></div>
-      </div>
-      <div class="row" style="margin-top:16px"><h2 style="margin:0">Values</h2><span class="spacer"></span><span class="muted" style="font-size:12.5px">${n ? `${n} changed, not saved yet` : 'change any value, then save'}</span></div>
-      ${s.values ? valuesHtml(s.values) : `<p class="error">${esc(s.error || 'The values could not be read.')}</p>`}
-      <div class="actionbar">
-        <button class="ghost danger-ghost" id="eDel">Delete</button>
-        <button class="ghost" id="eCopy" title="the game lists only the current track's setups">Copy to track…</button>
-        <button class="ghost" id="eExport">Share</button>
-        <span class="spacer"></span>
-        <button class="ghost" id="eReset" ${n ? '' : 'disabled'}>Undo changes</button>
-        <button id="eOver" ${n ? '' : 'disabled'} title="replace this setup's values">Save</button>
-        <button class="primary" id="eNew" ${n ? '' : 'disabled'}>Save as new setup…</button>
-      </div></div>
-      ${s.values ? aiHtml() : ''}`;
-  }
-  // the game's own setup (from the car files): read-only; saved as a new file of your own for a track
-  function builtinHtml(s, n) {
-    const tl = trackOf(st.track);
-    return `<div class="card plain setup-detail">
-      <div class="row"><button class="small ghost" data-close>All setups</button><span class="spacer"></span><span class="badge">stock, from the game files</span></div>
-      <h2 style="margin:12px 0 4px">${esc(s.name)}</h2>
-      <p class="muted" style="margin:0;font-size:13px">${esc(s.carName)}: the setup the car comes with. Change any value (or ask the AI engineer below), then save it as your own setup${tl ? ` for <b>${esc(tl.t.name)}</b>` : ' for a track'}. The game lists it in its setup screen's <b>Load</b> list there.</p>
-      <div class="row" style="margin-top:16px"><h2 style="margin:0">Values</h2><span class="spacer"></span><span class="muted" style="font-size:12.5px">${n ? `${n} changed, not saved yet` : 'change any value, then save'}</span></div>
-      ${s.values ? valuesHtml(s.values) : `<p class="error">${esc(s.error || 'The values could not be read.')}</p>`}
-      <div class="actionbar">
-        <button class="ghost" id="eCopy" title="save it unchanged as your own setup for a track">Save unchanged to a track…</button>
-        <button class="ghost" id="eExport">Share</button>
-        <span class="spacer"></span>
-        <button class="ghost" id="eReset" ${n ? '' : 'disabled'}>Undo changes</button>
-        <button class="primary" id="eNew" ${n ? '' : 'disabled'}>Save as new setup…</button>
-      </div></div>
-      ${s.values ? aiHtml() : ''}`;
-  }
-  // the track a game setup is saved for: the chosen one, or ask
-  const trackFor = () => (st.track?.id ? Promise.resolve(st.track.id)
-    : new Promise((res) => openTrackPicker({ tracks: cat.tracks, selected: null, onPick: (t) => { st.track = { id: t.id, layout: t.layout || null }; remember(); res(t.id); } })));
-  async function saveValues(asName) {
-    const s = st.setup;
-    try {
-      const track = s.builtin ? await trackFor() : null;
-      const d = await post('/api/setups/values', { id: s.id, values: st.edit, asName, track, notes: asName && st.ai?.result ? aiNote(st.ai) : null, from: st.ai?.result ? 'ai' : 'paddock' });
-      st.edit = null; st.setup = d; st.open = d.id;
-      if (asName) st.ai = null;
-      await load(false); main();
-      msg(asName ? `Saved as "${d.name}". In the game it is in the setup screen's Load list for ${d.track.name}.` : `"${d.name}" saved.`);
-    } catch (e) { msg(e.message, true); }
-  }
-  const aiNote = (a) => `AI engineer: ${a.problem ? `"${a.problem.trim().slice(0, 300)}". ` : ''}${a.result.changes.filter((c) => st.edit && c.name in st.edit).map((c) => c.name).join(', ')}`;
-  function bindDetail() {
-    const s = st.setup;
-    $('[data-close]').onclick = () => { st.open = null; st.setup = null; st.edit = null; st.ai = null; main(); };
-    if (!s.builtin) { // the game's own setups are read-only: no rename, notes, overwrite or delete
-      $('#eRename').onclick = async () => {
-        try { st.setup = await api(`/api/setups/file?id=${encodeURIComponent(s.id)}`, { method: 'PUT', body: JSON.stringify({ name: $('#eName').value }) }); st.open = st.setup.id; await load(false); main(); msg('Renamed.'); } catch (e) { msg(e.message, true); }
-      };
-      let notesT = null;
-      $('#eNotes').oninput = (e) => { clearTimeout(notesT); notesT = setTimeout(() => api(`/api/setups/file?id=${encodeURIComponent(s.id)}`, { method: 'PUT', body: JSON.stringify({ notes: e.target.value }) }).catch((err) => msg(err.message, true)), 600); };
-      $('#eOver').onclick = () => { if (confirm(`Replace the values of "${s.name}"? To keep it as it is, use "Save as new setup…".`)) saveValues(null); };
-      $('#eDel').onclick = async () => {
-        if (!confirm(`Delete the setup "${s.name}"? This deletes the game's setup file.`)) return;
-        try { await api(`/api/setups/file?id=${encodeURIComponent(s.id)}`, { method: 'DELETE' }); st.open = null; st.setup = null; st.edit = null; st.ai = null; load(); } catch (e) { msg(e.message, true); }
-      };
-    }
-    view.querySelectorAll('[data-v]').forEach((el) => {
-      el.onchange = () => {
-        const v = s.values.find((x) => x.name === el.dataset.v);
-        const raw = el.tagName === 'SELECT' ? Number(el.value) : Number(el.value) / v.scale;
-        st.edit = { ...(st.edit || {}), [v.name]: snap(v, raw) };
-        if (Math.abs(st.edit[v.name] - v.value) < 1e-9) delete st.edit[v.name];
-        const keep = window.scrollY; main(); window.scrollTo(0, keep);
-      };
-    });
-    $('#eReset').onclick = () => { st.edit = null; main(); };
-    $('#eNew').onclick = async () => {
-      const name = await askText('Name of the new setup', st.ai?.result?.name || `${s.name} v2`);
-      if (name) saveValues(name);
-    };
-    $('#eExport').onclick = () => { location.href = `/api/setups/export?id=${encodeURIComponent(s.id)}`; };
-    $('#eCopy').onclick = () => openTrackPicker({ tracks: cat.tracks, selected: st.track, onPick: async (t) => {
-      try { const d = await post('/api/setups/copy', { id: s.id, track: t.id }); st.track = { id: t.id, layout: t.layout || null }; remember(); st.setup = d; st.open = d.id; st.edit = null; await load(false); main(); msg(`${s.builtin ? 'Saved' : 'Copied'} as "${d.name}" for ${d.track.name}. In the game it is in the setup screen's Load list there.`); }
-      catch (e) { msg(e.message, true); }
-    } });
-    if (s.values) bindAi();
+    side();
+    if (!editor || !$('#sMain .setup-ed')) mountEditor();
+    if (!(await editor.open(id)) && st.open === id) closeSetup();
   }
 
   function main() {
     side();
-    if (st.setup) { $('#sMain').innerHTML = detailHtml(); bindDetail(); }
-    else { $('#sMain').innerHTML = listHtml(); bindList(); }
+    if (st.open) { if (!editor || editor.id !== st.open || !$('#sMain .setup-ed')) openSetup(st.open); else editor.render(); }
+    else { editor = null; $('#sMain').innerHTML = listHtml(); bindList(); }
   }
 
   async function load(render = true) {
@@ -324,20 +160,9 @@ export async function viewSetups(view, params, cleanup) {
     if (!st.car && r.cars[0]?.carId) { st.car = r.cars[0].carId; return load(render); }
     if (!render) return;
     const known = (id) => st.list.some((s) => s.id === id) || st.game.some((g) => g.id === id);
-    if (st.toAi) { // "Ask the AI engineer": the session's setup, else the newest one for this track, else the game default
-      st.toAi = false;
-      const id = (st.open && known(st.open) && st.open) || st.list.find((s) => s.forTrack)?.id || st.game[0]?.id || st.list[0]?.id;
-      if (id) { await openSetup(id); return goToAi(); }
-    }
-    if (st.open && known(st.open)) return openSetup(st.open);
-    st.open = null; st.setup = null;
+    if (st.open && !known(st.open)) st.open = null;
+    if (!st.open) editor = null;
     main();
-  }
-  function goToAi() {
-    const box = $('#aiProblem');
-    if (!box) return;
-    box.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    box.focus({ preventScroll: true });
   }
 
   // ---------------------------------------------------------------- import: the game's own .carsetup files
@@ -359,7 +184,7 @@ export async function viewSetups(view, params, cleanup) {
       } catch (err) { failed.push(`${f.name}: ${err.message}`); }
     }
     e.target.value = '';
-    if (done.length) { st.car = done[0].carId; remember(); }
+    if (done.length) { st.car = done[0].carId; st.session = null; remember(); }
     await load();
     msg(`${done.length ? `Imported ${done.map((d) => `"${d.name}" (${d.track})`).join(', ')}.` : 'Nothing imported.'}${failed.length ? ` ${failed.join('; ')}` : ''}`, !done.length);
   };

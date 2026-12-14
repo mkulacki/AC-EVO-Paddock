@@ -205,6 +205,29 @@ html.side-collapsed #sideToggle svg { transform: rotate(180deg); }
 .status.live .dot { background: var(--good); box-shadow: 0 0 0 3px rgba(43, 210, 122, .2); animation: pulse 1.6s infinite; }
 .status.idle .dot { background: var(--warning); }
 @keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(43, 210, 122, 0); } }
+/* Simple / Full (2026-12-14, public/app.js): Simple is the default. [data-full] shows only in Full, [data-simple] only in
+   Simple; buttons that open an analysis or tools page are hidden in Simple wherever they are (the pages still open) */
+html.simple [data-full], html:not(.simple) [data-simple] { display: none !important; }
+html.simple :is(a[href^="#/analysis"], a[href^="#/consistency"], a[href^="#/progress"], a[href^="#/setuphistory"], a[href^="#/experiment"], a[href^="#/coach"], a[href^="#/workbench"], a[href^="#/development"]):has(> button) { display: none !important; }
+html.simple .combo-bar .cb-tabs { display: none; }
+html.simple .home-next-row { grid-template-columns: 1fr; }
+.mode-sw { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; margin: -2px 0 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.mode-sw button { padding: 5px 6px; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .02em; color: var(--text-secondary); background: transparent; border: 0; border-radius: 8px; box-shadow: none; }
+.mode-sw button:hover:not([aria-pressed="true"]) { color: var(--text-primary); background: var(--surface-3); }
+.mode-sw button[aria-pressed="true"] { color: var(--sel-fg); background: var(--sel-bg); box-shadow: inset 0 0 0 1px var(--accent); }
+.mode-sw .m-short { display: none; }
+html.side-collapsed .mode-sw { grid-template-columns: 1fr; width: 40px; }
+html.side-collapsed .mode-sw .m-long { display: none; }
+html.side-collapsed .mode-sw .m-short { display: inline; }
+/* the one thing to work on (public/simple.js): Home and the session page in Simple */
+.one-thing h2 { margin: 0 0 6px; }
+.ot-corner { font-size: 20px; font-weight: 700; margin: 0; }
+.ot-corner small { font-size: var(--fs-sm); font-weight: 600; color: var(--text-secondary); }
+.ot-head { margin: 6px 0 2px; font-size: var(--fs-md); }
+.ot-why { margin: 2px 0 10px; color: var(--text-secondary); }
+.simple-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button.go.drive-big { font-size: 18px; padding: 12px 30px; }
+html.simple #view.sess-simple:not(.more) :is(#notesBox, .sess-tabs, #tabTele, #tabReport, #tabCar, #tabTimeline) { display: none !important; }
 /* the icon rail */
 html.side-collapsed .side { padding-left: 8px; padding-right: 8px; align-items: center; }
 html.side-collapsed .brand-txt, html.side-collapsed .side .lbl, html.side-collapsed .side-search kbd, html.side-collapsed .status .txt { display: none; }
@@ -1562,6 +1585,12 @@ pre.raw { border-radius: 10px; }
 .setup-pickbtn { border-radius: 12px; padding: 8px; }
 .setup-pickbtn img { border-radius: 8px; }
 .setup-game { border-radius: 12px; }
+/* Recent sessions: car + track in one click */
+.setup-recent { display: flex; flex-direction: column; gap: 4px; }
+.setup-sess { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; padding: 7px 10px; border-radius: 12px; font-size: var(--fs-sm); line-height: 1.35; font-weight: 400; }
+.setup-sess b { font-weight: 650; }
+.setup-sess > .muted { font-size: var(--fs-xs); }
+.setup-sess.on, .setup-sess.on:hover:not(:disabled) { background: var(--sel-soft); border-color: var(--sel-line); box-shadow: inset 3px 0 0 var(--accent); }
 table.setups tbody tr.on td { background: var(--sel-soft); }
 table.setups tbody tr.on td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .chan { border-top-color: var(--row-line); }
@@ -1838,6 +1867,25 @@ html.side-collapsed button.lsw-ico { flex: none; width: 36px; height: 30px; }
 .tst-tag.never { background: var(--accent-soft); color: var(--accent-text); }
 .tst-body { font-size: 13px; }
 .tst-needs { margin: 2px 0 8px; color: var(--text-secondary); }
+.tst-auto { margin: 2px 0 8px; color: var(--good); }
+.tst-tag.auto { background: transparent; border: 1px solid var(--good); color: var(--good); }
+/* Test drive (public/tests.js mountTestDrive): steps that tick themselves */
+.td-steps { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 2px; }
+.td-step { display: grid; grid-template-columns: 26px 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
+.td-step:first-child { border-top: 0; }
+.td-ic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; border: 1.5px solid var(--border-strong); color: var(--text-muted); }
+.td-step.done .td-ic { background: var(--good); border-color: var(--good); color: #06150c; }
+.td-step.now .td-ic { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
+.td-step.warn .td-ic { border-color: var(--warning); color: var(--warning); }
+.td-step.wait { opacity: .55; }
+.td-step.done > div > b { color: var(--text-secondary); font-weight: 600; }
+.td-body { margin-top: 4px; color: var(--text-secondary); }
+.td-body select { max-width: 100%; }
+.td-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.td-chip { font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--text-secondary); }
+.td-chip.done { border-color: var(--good); color: var(--good); }
+.td-chip.warn { border-color: var(--warning); color: var(--warning); }
+.td-issues { margin: 2px 0 0; padding-left: 20px; font-size: 12.5px; }
 .tst-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; }
 .tst-cols ol { margin: 4px 0 0; padding-left: 20px; }
 .tst-cols ol li { margin: 2px 0; }

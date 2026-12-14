@@ -1,6 +1,8 @@
 // Car & setup tab of the session page: what the car did (tyres, brakes, suspension, balance, wheelspin) and setup
-// suggestions, from src/carreport.js.
-import { esc, api, fmt, prov } from './util.js';
+// suggestions, from src/carreport.js. "Ask the AI engineer" opens the engineer here, on the setup driven in this session
+// (public/setupeditor.js): proposals, the values and saving, without going to the Setups tab.
+import { $, esc, api, fmt, prov } from './util.js';
+import { mountSetupEditor } from './setupeditor.js';
 
 const WHEELS = ['FL', 'FR', 'RL', 'RR'];
 const AREA_ORDER = ['Balance', 'Tyres', 'Brakes', 'Suspension', 'Traction'];
@@ -64,8 +66,6 @@ export async function mountCarSetup(box, sessionId) {
   const firm = sug.filter((s) => s.confirmed !== false), weak = sug.filter((s) => s.confirmed === false);
   const sugList = (list, cls = '') => `<ol class="sugs ${cls}">${list.map((s) => `<li><span class="lvl l${s.level}" title="${['', 'worth a look', 'worth trying', 'important'][s.level]}"></span><span class="tag">${esc(s.area.toUpperCase())}</span>
         <div><b>${esc(s.text)}</b><div class="hint">${esc(s.why)}</div></div></li>`).join('')}</ol>`;
-  // straight to the AI engineer, on the setup this session was driven on (or the car's game default setup)
-  const setupLink = r.links?.car ? `#/setups?${new URLSearchParams({ car: r.links.car, ...(r.links.track ? { track: r.links.track } : {}), ...(r.links.layout ? { layout: r.links.layout } : {}), ...(r.links.setup ? { id: r.links.setup } : {}), ai: '1' })}` : '#/setups';
 
   box.innerHTML = `
     ${anyUnconfirmed ? `<div class="card plain note-warn">Readings marked ${prov('unverified')} come from the game's shared memory but have not been checked against what the game shows.
@@ -73,7 +73,8 @@ export async function mountCarSetup(box, sessionId) {
       Slip angles (balance, wheelspin) cannot be checked: the game does not show them.</div>` : ''}
     <div class="card">
       <div class="row" style="margin-bottom:6px"><h2 style="margin:0">Setup suggestions</h2><span class="spacer"></span>
-        <a href="${setupLink}"><button title="The AI engineer in Setups now sees this data too">Ask the AI engineer ›</button></a></div>
+        ${r.links?.car ? '<button id="csAi" title="Works on the setup you drove here, with this session\'s car data">Ask the AI engineer</button>'
+          : '<button disabled title="This car is not in the game\'s car list, so its setups cannot be opened">Ask the AI engineer</button>'}</div>
       <div class="hint" style="margin-bottom:8px">From ${r.laps} lap${r.laps === 1 ? '' : 's'}${r.warmupSkipped ? ' (temperatures and pressures without the first, warm-up lap)' : ''}. Rules of thumb: a hint of where to look, not a verdict. Change one thing at a time and drive a few laps.</div>
       ${firm.length ? sugList(firm)
         : weak.length ? '<p class="muted" style="margin:0">No suggestion rests on readings checked against the game yet.</p>'
@@ -81,6 +82,7 @@ export async function mountCarSetup(box, sessionId) {
       ${weak.length ? `<details class="unconfirmed-hints" ${firm.length ? '' : 'open'} style="margin-top:10px"><summary><b>Unconfirmed hints</b> ${prov('unverified')}
         <span class="hint">${weak.length} hint${weak.length === 1 ? '' : 's'} from readings not checked against the game</span></summary>${sugList(weak, 'unconfirmed')}</details>` : ''}
     </div>
+    <div id="csMsg"></div><div id="csEng" hidden></div>
     <div class="car-grid">
       <div class="card"><h2>Tyres, brakes and suspension</h2>
         <div class="row hint" style="margin:-6px 0 8px;gap:6px;flex-wrap:wrap">Tyres ${prov(P.tyres || 'unverified')} Brakes ${prov(P.brakes || 'unverified')} Suspension ${prov(P.suspension || 'unverified')}</div>
@@ -106,6 +108,43 @@ export async function mountCarSetup(box, sessionId) {
           ${l.core.map((v) => `<td>${t(v, '')}</td>`).join('')}${l.pressure.map((v) => `<td>${v != null ? v.toFixed(1) : '–'}</td>`).join('')}
           <td>${t(Math.max(l.brakePeak[0] ?? 0, l.brakePeak[1] ?? 0), '')} / ${t(Math.max(l.brakePeak[2] ?? 0, l.brakePeak[3] ?? 0), '')}</td></tr>`).join('')}</tbody></table></div>
     </details>`;
+  if (r.links?.car) $('#csAi', box).onclick = () => openEngineer(box, r.links, sessionId);
+}
+
+// the engineer on this page: the session's setup (or the newest for this track, or the car's stock setup), switchable
+async function openEngineer(box, links, sessionId) {
+  const el = $('#csEng', box), say = (text, bad = false) => { $('#csMsg', box).innerHTML = text ? `<div class="card ${bad ? 'error' : ''}" style="padding:10px 16px">${esc(text)}</div>` : ''; };
+  if (!el.hidden && el.dataset.ready) { el.querySelector('#aiProblem')?.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  el.hidden = false;
+  el.innerHTML = '<div class="card"><span class="spinner"></span> Opening the setup…</div>';
+  let choices = [], trackName = null;
+  const loadChoices = async () => {
+    const q = new URLSearchParams({ car: links.car, ...(links.track ? { track: links.track } : {}), ...(links.layout ? { layout: links.layout } : {}) });
+    const d = await api(`/api/setups?${q}`);
+    // only this track's setups: the game lists only those, and a new setup is saved for this track
+    const here = links.track ? d.list.filter((s) => s.forTrack) : d.list;
+    trackName ||= here[0]?.track.name || null;
+    choices = [...here.map((s) => ({ id: s.id, name: s.name, tag: s.id === links.setup ? 'driven in this session' : '' })),
+      ...(d.game || []).map((g) => ({ id: g.id, name: g.name, tag: 'stock' }))];
+    return d;
+  };
+  let first;
+  try {
+    const [d, race] = await Promise.all([loadChoices(), links.track ? api('/api/race').catch(() => null) : null]);
+    trackName = race?.catalogue.tracks.find((t) => t.id === links.track)?.name || trackName;
+    first = (links.setup && choices.some((c) => c.id === links.setup) && links.setup) || d.list.find((s) => s.forTrack)?.id || d.game?.[0]?.id;
+  } catch (e) { el.innerHTML = `<div class="card error">${esc(e.message)}</div>`; return; }
+  if (!first) { el.innerHTML = '<div class="card empty"><h2>No setup to work on</h2><p class="muted">Paddock found no saved setup for this car and track, and the game files have no default setup for it. Save one in the game\'s setup screen first.</p></div>'; return; }
+  const ed = mountSetupEditor(el, {
+    compact: true,
+    track: () => (links.track ? { id: links.track, layout: links.layout, name: trackName } : null),
+    session: () => sessionId,
+    choices: () => choices,
+    moreHref: (s) => `#/setups?${new URLSearchParams({ car: links.car, ...(links.track ? { track: links.track } : {}), ...(links.layout ? { layout: links.layout } : {}), id: s.id })}`,
+    onSaved: async () => { await loadChoices().catch(() => {}); },
+    msg: say,
+  });
+  if (await ed.open(first)) { el.dataset.ready = '1'; ed.focusAi(); }
 }
 
 function lockSummary(locks) {

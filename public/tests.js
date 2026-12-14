@@ -1,4 +1,7 @@
-// Tests (#/tests): what to check in AC EVO that Paddock's features really work there, in the order a drive goes.
+// Test & approve (#/tests): what to check in AC EVO that Paddock's features really work there, in the order a drive goes.
+// At the top the guided test drive (mountTestDrive, src/testdrive.js): Paddock approves by itself what it can compare
+// with the game's own data (src/autoverify.js); what is left waits for the driver ('Needs you', or the tablet dash).
+// The list of tests comes from the server (src/testlist.js), so the tablet dash shows the same ones.
 // Each test says what to do and what you should see; you answer Works / Doesn't work / Skip, with an optional note.
 // Answers are kept in data\ingame-tests.json with the game, Paddock and HUD version they were given on
 // (src/ingametests.js): after a game update (or a HUD update, for HUD tests) a test asks to be checked again.
@@ -7,98 +10,8 @@
 import { esc, api, post, fmt } from './util.js';
 import { mountCheckDrive } from './checkdrive.js';
 
-// needs: what must be in place first; hud: the answer goes stale when the Paddock HUD version changes;
-// never: never tried in AC EVO by anyone yet (the most useful ones to check)
-const GROUPS = [
-  { id: 'before', title: 'Before you drive', where: 'AC EVO closed, Paddock open', tests: [
-    { id: 'hud-install', title: 'Paddock installs the HUD and the App Loader', do: ['Close AC EVO.', 'Open Paddock and wait 15 seconds.', 'Open the Game page.'],
-      see: 'The ACE UI App Loader and Paddock HUD tiles say installed, with no red dot on Mods.' },
-    { id: 'setup-edit', title: 'A setup changed in Paddock is the one the game loads', needs: 'A saved setup for a car', do: ['On Setups, pick the car and open a saved setup.', 'Change one value you will recognise (e.g. front pressure +0.5 psi) and save.', 'Start AC EVO, go to the car\'s setup screen and load that setup.'],
-      see: 'The game shows the value you set in Paddock.' },
-    { id: 'mod-install', title: 'A mod installed on the Mods page shows up in the game', needs: 'A car or track mod (.zip or .kspkg)', do: ['With AC EVO closed, add the mod on Mods.', 'Start AC EVO.'],
-      see: 'The mod\'s car or track is in the game\'s lists. Removing or disabling it on Mods takes it out again.' },
-  ] },
-  { id: 'start', title: 'Starting a session from Paddock', where: 'Race tab, with AC EVO closed or in its menus', tests: [
-    { id: 'race-practice', title: 'Race tab: Practice', do: ['On Race, pick a car and a track, choose Practice, set the time of day and weather.', 'Press Start practice.'],
-      see: 'AC EVO starts (or switches) straight into practice with that car, track, time and weather. The Paddock HUD shows on track.' },
-    { id: 'race-quick', title: 'Race tab: Quick race with your own grid', do: ['Choose Quick race, set the opponents, and under Their cars pick the cars yourself.', 'Start.'],
-      see: 'The race starts with the number of AI cars you set, driving the cars you picked.' },
-    { id: 'race-ai-behaviour', title: 'Race tab: AI behaviour Balanced (AC EVO 0.10)', do: ['Choose Quick race, set Behaviour to Balanced.', 'Start, then open the race settings in the game (or look at the AI as it drives).'],
-      see: 'The game shows Balanced as the opponent behaviour, not Safe.' },
-    { id: 'race-pitstops', title: 'Race tab: mandatory pit stops (AC EVO 0.10)', never: true, do: ['Choose Quick race, set the race length to Time, 20 minutes or more.', 'Set Pit stops to 1 mandatory stop with "must change tyres" ticked, and start.'],
-      see: 'The game shows a mandatory pit stop for the race (with a tyre change), and the race result counts it.' },
-    { id: 'race-weekend', title: 'Race tab: Race weekend', do: ['Choose Race weekend, set the length of practice, qualifying, warm-up and race.', 'Start.'],
-      see: 'The weekend runs its sessions in that order with those lengths.' },
-    { id: 'race-running', title: 'Start a new session while one is running', do: ['While you are in a session in AC EVO, start another one from the Race tab.'],
-      see: 'Paddock asks first, then the game leaves the running session and starts the new one.' },
-    { id: 'race-sessions', title: 'Sessions: Start practice', do: ['On Sessions, press Start practice on a car and track card.'],
-      see: 'Practice starts with that car and track: 90 minutes, clear weather, optimum grip.' },
-    { id: 'race-beatit', title: 'Leaderboards: Beat it! and the weekly challenge', do: ['On Leaderboards, pick a board and press Beat it!.', 'Start the session from the Race tab that opens.', 'Also try the weekly challenge\'s Beat it! button.'],
-      see: 'The Race tab opens with the board\'s track and car picked, and the game starts with them.' },
-  ] },
-  { id: 'telemetry', telemetry: true, title: 'Telemetry readings', where: 'In the pit box and on track' },
-  { id: 'hud', title: 'The in-game HUD', where: 'On track, HUD switched on in the sidebar', tests: [
-    { id: 'hud-basics', hud: true, title: 'Lap, delta and times', do: ['Drive two or three laps.'],
-      see: 'The HUD shows the current lap, the delta (green ahead, red behind) and your best, last and session best. Its lap times match the game\'s.' },
-    { id: 'hud-ref', hud: true, title: 'Changing the reference with F8', needs: 'A best lap on this car and track', do: ['On track, press F8 a few times.'],
-      see: 'The reference label changes (best, ideal, session best) and the delta follows it.' },
-    { id: 'hud-cues', hud: true, title: 'Brake and throttle cues after each corner', needs: 'A best lap on this car and track', do: ['Brake clearly later or earlier than on your best lap into one corner.'],
-      see: 'After the corner the HUD says how much later or earlier you braked (e.g. "braked 6 m later") for about 6 seconds.' },
-    { id: 'hud-corners', hud: true, title: 'Corner names', do: ['Drive a lap at Brands Hatch Indy (it has default names), or name corners on Tracks first.'],
-      see: 'The corner line shows each corner\'s name as you reach it, without being cut off.' },
-    { id: 'hud-strip', hud: true, title: 'Sectors, shift lights, inputs and fuel', do: ['Drive two laps with these parts on (Settings → Paddock HUD).'],
-      see: 'Sector times turn purple / green / yellow, the shift lights fill as the revs rise, the pedal bars follow your inputs, fuel per lap and laps left appear after the first lap.' },
-    { id: 'hud-limits', hud: true, title: 'Track limits', do: ['Put four wheels off at one corner.'],
-      see: 'The HUD marks the lap invalid at the same moment as the game, and Sessions lists the lap as invalid.' },
-    { id: 'hud-target', hud: true, title: 'Leaderboard target', needs: 'Signed in with Steam, a board with other drivers', do: ['Set HUD target to Next in the sidebar and drive.', 'Switch it to P1, then Off.'],
-      see: 'Next shows the driver just above you with the predicted gap; P1 shows the fastest; Off hides it.' },
-    { id: 'hud-board', hud: true, title: 'Leaderboard window', needs: 'Leaderboard window switched on (Settings → Paddock HUD)', do: ['Drive on a board with other drivers.', 'Drag the window somewhere else.'],
-      see: 'A small window with P1–P3, you and the two drivers either side, and your gap. It stays where you dragged it.' },
-    { id: 'hud-boardref', hud: true, title: 'A board lap as the HUD reference', needs: 'Signed in, Leaderboards → Settings: a board lap as reference', do: ['Drive with a leaderboard lap set as the HUD reference.'],
-      see: 'The HUD labels the reference with that driver\'s lap, and the delta runs against it.' },
-    { id: 'hud-summary', hud: true, title: 'Post-lap summary and lap-time spread', do: ['Switch both on under Settings → Paddock HUD (they are off by default).', 'Drive three laps.'],
-      see: 'After each lap: the lap against your reference with the corner that gained most and the one that lost most; the spread of your recent laps.' },
-    { id: 'hud-stale', hud: true, title: 'Old data is labelled, not shown as live', do: ['On track, pause the game (Esc) for 5 seconds, then go on.', 'Alt+Tab out for a moment.'],
-      see: 'If the numbers stop updating, the HUD dims them and labels them (e.g. "TELEMETRY STALE" or "DATA 1.4 s OLD") instead of freezing silently. It recovers when you drive on.' },
-    { id: 'hud-switch', hud: true, title: 'The sidebar\'s In-game HUD switch', do: ['While driving, switch In-game HUD off in the sidebar, then on again.'],
-      see: 'The HUD disappears from the game within a second and comes back. The desktop overlay, if open, keeps running.' },
-    { id: 'hud-layout', hud: true, title: 'Layout quick pick', do: ['Pick another Layout in the sidebar while driving.'],
-      see: 'The HUD\'s size and parts change at once.' },
-    { id: 'hud-window', hud: true, title: 'The in-game settings window', do: ['Right-click the HUD strip (or open the loader\'s drawer) and switch one part off.'],
-      see: 'The part goes away in game, and Settings → Paddock HUD in Paddock shows it off too.' },
-    { id: 'hud-alloff', hud: true, title: 'All off (Alt+Q)', do: ['While driving, press Alt+Q in Paddock (or the shortcut you set for it in Settings), then again.'],
-      see: 'The HUD, the overlay and the spotter all go off; the sidebar button turns amber. Pressing again brings them back.' },
-  ] },
-  { id: 'aids', title: 'Spotter, brake marks and overlay', where: 'On track', tests: [
-    { id: 'spot-best', title: 'Brake spotter on your best lap', needs: 'A best lap on this car and track', do: ['Switch Brake spotter on in the sidebar, with Best lap.', 'Drive a lap.'],
-      see: 'A countdown (voice or beeps) before each braking point of your best lap, ending as you should brake.' },
-    { id: 'spot-mine', title: 'Brake spotter on your own marks', needs: 'Marked brake points on this car and track', do: ['Set the spotter to My marks and drive.'],
-      see: 'Cues only at the points you marked, nowhere else.' },
-    { id: 'mark-button', title: 'Marking brake points with a wheel button', needs: 'A mark button or key set in Settings → Brake spotter', do: ['Switch Mark brake points on in the sidebar.', 'Press your button where you want to brake.', 'Press it again near that point on the next lap.'],
-      see: 'Each press beeps; the point shows on the track\'s map (Tracks), and a press near a point moves it.' },
-    { id: 'overlay', title: 'Desktop overlay over the game', needs: 'AC EVO in borderless or windowed mode', do: ['Switch Desktop overlay on in the sidebar.', 'Press Ctrl+Shift+H twice.'],
-      see: 'A HUD window sits over the game and follows your laps; Ctrl+Shift+H hides it and shows it again.' },
-  ] },
-  { id: 'rec', title: 'Recording and sharing', where: 'On track', tests: [
-    { id: 'rec-laps', title: 'Every lap is saved with the game\'s time', do: ['Drive three laps.'],
-      see: 'Each lap appears on Sessions while you drive, with the same time as the game\'s timing screen, and invalid laps marked as in the game.' },
-    { id: 'rec-pause', title: 'Pausing recording', do: ['Switch Record laps off in the sidebar and finish a lap.', 'Switch it on again and finish another.'],
-      see: 'While off, the status line is amber ("Not recording") and that lap is not saved; the next one is.' },
-    { id: 'rec-freeroam', title: 'Free Roam: Paddock stays out of it (AC EVO 0.10)', do: ['With the HUD and the spotter switched on, drive in Free Roam (Eifel) for a few minutes.', 'Then go back to the menu and start a normal session.'],
-      see: 'In Free Roam the Paddock HUD is hidden, no cues play, the status line says Free Roam and no session or lap is saved. In the normal session everything is back.' },
-    { id: 'rec-share', title: 'Your best lap reaches the online board', needs: 'Signed in with Steam, Share laps online on', do: ['Drive a valid lap that beats your best on a board.'],
-      see: 'Within a minute it is on Leaderboards (and in Recent laps).' },
-  ] },
-  { id: 'after', title: 'After the session', where: 'Leaving the session or closing AC EVO', tests: [
-    { id: 'after-report', title: 'Session report', do: ['Drive at least three laps, then leave the session.'],
-      see: 'Sessions gets a dot and the session has its report (best, consistency, corners, targets).' },
-    { id: 'after-open', title: 'Paddock opens the session you just drove', needs: 'Desktop app; Settings → When the game closes switched on', do: ['Close AC EVO after a session with laps.'],
-      see: 'Paddock comes to the front on that session\'s page.' },
-    { id: 'after-recovery', title: 'A session cut short is recovered', optional: true, do: ['During a session, end Paddock in Task Manager.', 'Start Paddock again.'],
-      see: 'Home says an interrupted session was closed; its laps are there, with a report if it had enough laps.' },
-  ] },
-];
-const ALL = GROUPS.flatMap((g) => (g.tests || []).map((t) => ({ ...t, group: g })));
+let GROUPS = [], ALL = []; // from /api/ingametests (src/testlist.js)
+const useGroups = (d) => { if (d?.groups) { GROUPS = d.groups; ALL = GROUPS.flatMap((g) => (g.tests || []).map((t) => ({ ...t, group: g }))); } };
 const WORD = { works: 'Works', broken: "Doesn't work", skipped: 'Skipped', todo: 'Not checked', again: 'Check again' };
 const FILTER = 'tests.filter';
 
@@ -112,15 +25,16 @@ const when = (at) => new Date(at).toLocaleDateString(undefined, { day: 'numeric'
 
 function testHtml(t, r, ctx, open) {
   const s = stateOf(t, r, ctx);
-  const tags = [t.never ? '<span class="tst-tag never" title="Nobody has checked this in AC EVO yet">Never tested</span>' : '',
+  const tags = [r?.by === 'paddock' && s === 'works' ? '<span class="tst-tag auto" title="Paddock checked this by itself">By Paddock</span>' : '', t.never ? '<span class="tst-tag never" title="Nobody has checked this in AC EVO yet">Never tested</span>' : '',
     t.optional ? '<span class="tst-tag">Optional</span>' : ''].join('');
   return `<details class="cd-step tst" data-test="${esc(t.id)}" data-state="${s}" ${open ? 'open' : ''}>
     <summary><span class="tst-badge ${s}">${WORD[s]}</span> <b>${esc(t.title)}</b> ${tags}</summary>
     <div class="cd-body tst-body">
+      ${t.auto ? `<p class="tst-auto">${esc(t.auto)}</p>` : ''}
       ${t.needs ? `<p class="tst-needs"><b>Needs:</b> ${esc(t.needs)}</p>` : ''}
       <div class="tst-cols"><div><div class="tst-k">Do this</div><ol>${t.do.map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>
         <div><div class="tst-k">You should see</div><p>${esc(t.see)}</p></div></div>
-      ${r ? `<p class="muted tst-last">${WORD[r.state]} · ${esc(when(r.at))}${r.game ? ` · AC EVO ${esc(r.game)}` : ''}${r.paddock ? ` · Paddock ${esc(r.paddock)}` : ''}${t.hud && r.hud ? ` · HUD ${esc(r.hud)}` : ''}${s === 'again' ? ' · <b>updated since: check again</b>' : ''}</p>` : ''}
+      ${r ? `<p class="muted tst-last">${WORD[r.state]}${r.by === 'paddock' ? ' (checked by Paddock)' : ''} · ${r.by === 'paddock' && r.note ? `${esc(r.note)} · ` : ''}${esc(when(r.at))}${r.game ? ` · AC EVO ${esc(r.game)}` : ''}${r.paddock ? ` · Paddock ${esc(r.paddock)}` : ''}${t.hud && r.hud ? ` · HUD ${esc(r.hud)}` : ''}${s === 'again' ? ' · <b>updated since: check again</b>' : ''}</p>` : ''}
       <input class="tst-note" type="text" maxlength="500" placeholder="Note (optional): what happened, which car and track…" value="${esc(r?.note || '')}" aria-label="Note for ${esc(t.title)}">
       <div class="row chan-btns">
         <button class="small" data-ans="works">Works</button>
@@ -144,12 +58,130 @@ function resultsText(d, cd) {
   return lines.join('\n');
 }
 
+// ---- the guided test drive (src/testdrive.js): one car and track, the "Paddock test" setup, a few laps. Paddock
+// approves what it can compare with the game's own data as you go; each step ticks itself.
+const LOG_GROUPS = ['tyres', 'brakes', 'suspension', 'slip', 'conditions', 'aids'];
+const SHORT = { setupProbe: 'Pit-box readings', conditions: 'Air and track temperature', tyres: 'Tyres', brakes: 'Brakes', suspension: 'Suspension',
+  slip: 'Slip', aids: 'TC and ABS levels', gforce: 'G', assists: 'Assists' };
+const ICON = { done: '✓', now: '▸', wait: '', warn: '!' };
+const comboText = (c) => `${c.car} · ${c.track}${c.layout ? ` ${c.layout}` : ''}`;
+
+function mountTestDrive(el, cleanup, { onFilter }) {
+  let td = null, busy = false, changing = false, last = '', msg = '';
+  async function load(refresh = false) {
+    if (busy || !el.isConnected) return;
+    busy = true;
+    try { td = await api(`/api/testdrive${refresh ? '?refresh=1' : ''}`); } catch (e) { busy = false; el.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+    busy = false;
+    draw();
+  }
+  function draw() {
+    if (!td || !el.isConnected) return;
+    const html = render();
+    if (html === last) return; // nothing new: the picker keeps its choice
+    last = html;
+    el.innerHTML = html;
+  }
+  const step = (state, title, body = '') => `<li class="td-step ${state}"><span class="td-ic" aria-hidden="true">${ICON[state]}</span><div><b>${title}</b>${body ? `<div class="td-body">${body}</div>` : ''}</div></li>`;
+  function render() {
+    const ch = Object.fromEntries((td.channels || []).map((c) => [c.id, c]));
+    const ok = (id) => ch[id]?.status === 'verified';
+    const how = (id) => (ch[id]?.auto ? 'approved by Paddock' : 'approved by you');
+    const dr = td.drive, s = td.session;
+    const same = !!(dr && s && s.car === dr.car && s.track === dr.track && (s.layout || '') === (dr.layout || ''));
+    const want = dr?.telemetryLaps || 5, laps = same ? s.laps : 0;
+    const logDone = LOG_GROUPS.every(ok);
+
+    // 1 prepare
+    let one;
+    if (dr && !changing) {
+      one = step('done', `“${esc(dr.setup)}” is ready for ${esc(comboText(dr))}`,
+        `The game default setup with the game's own telemetry log on (${esc(String(dr.telemetryLaps ?? '?'))} laps). <button class="small ghost" data-td="change">Another car or track</button>`);
+    } else if (!td.combos.length) {
+      one = step('now', 'Pick a car and a track', 'Drive one session with any car first: Paddock offers the cars and tracks you have driven.');
+    } else {
+      one = step('now', 'Pick the car and track to test with', `<div class="row" style="flex-wrap:wrap;margin-top:6px"><select id="tdCombo" aria-label="Car and track">${td.combos.map((c, i) => `<option value="${i}"${c.ready ? '' : ' disabled'}>${esc(comboText(c))}${c.ready ? '' : ' (not in the game files)'}</option>`).join('')}</select>
+        <button class="go" data-td="prepare">Prepare</button>${dr ? '<button class="small ghost" data-td="keep">Keep the current one</button>' : ''}</div>
+        <p class="muted" style="margin:6px 0 0">Paddock saves a setup called “${esc(td.setupName)}” for it: the game default with the game's own telemetry log switched on, so the game records the laps you drive and Paddock can compare its readings with the game's.${td.running ? ' <b>AC EVO is running:</b> if the setup is missing from the game\'s list, leave the session and come back.' : ''}</p>`);
+    }
+    const ready = dr && !changing;
+    // 2 start the session
+    const two = !ready ? step('wait', 'Start a practice session')
+      : same ? step('done', `You are driving ${esc(comboText(dr))}`)
+        : step('now', `Start a practice with ${esc(comboText(dr))}`, `<button class="small" data-td="race">Open it in Race</button>${s ? ` <span class="muted">Now driving ${esc(comboText(s))}: Paddock needs the car and track above.</span>` : ''}`);
+    // 3 load the setup in the pit box
+    const ev = td.setup?.evidence;
+    const three = !ready ? step('wait', `Load “${esc(td.setupName)}” in the pit box`)
+      : ok('setupProbe') ? step('done', `Pit-box readings ${how('setupProbe')}`, esc(ch.setupProbe.reason))
+        : !same ? step('wait', `Load “${esc(dr.setup)}” in the pit box`)
+          : step(td.setup?.name === dr.setup && ev && !ev.ok ? 'warn' : 'now', `In the pit box, open the setup screen and load “${esc(dr.setup)}”`,
+            `Stand still for a few seconds. ${ev ? `<span class="muted">${esc(ev.why)}</span>` : ''}`);
+    // 4 drive the laps
+    const g = ch.gforce;
+    const fourState = !ready ? 'wait' : logDone || (same && laps >= want) ? 'done' : same ? 'now' : 'wait';
+    const four = fourState === 'wait' ? step('wait', `Drive ${want} laps`)
+      : step(fourState, `Drive ${want} laps${same ? ` (${laps} so far)` : ''}`,
+        `Lap timing and G are checked on every lap${g ? `: G ${g.status === 'verified' ? 'checks out' : 'not checked yet (it needs 10 laps of this game version)'}` : ''}.`);
+    // 5 leave the session: the game's log
+    const m = td.motec || {};
+    const chip = (id) => {
+      const v = m.verdicts?.[id] || {};
+      if (ok(id)) return `<span class="td-chip done" title="${esc(ch[id].reason)}">✓ ${SHORT[id]}</span>`;
+      if (v.fail) return `<span class="td-chip warn" title="${esc(v.issues.join('\n'))}">! ${SHORT[id]}</span>`;
+      if (v.pass) return `<span class="td-chip">${SHORT[id]} ${v.pass} of ${td.minLaps} laps</span>`;
+      return `<span class="td-chip">${SHORT[id]}</span>`;
+    };
+    const issues = LOG_GROUPS.filter((id) => !ok(id) && m.verdicts?.[id]?.fail).map((id) => `<li><b>${SHORT[id]}</b>: ${esc(m.verdicts[id].issues.join('; '))}</li>`).join('');
+    const seen = LOG_GROUPS.some((id) => m.verdicts?.[id]?.pass || m.verdicts?.[id]?.fail);
+    const five = step(logDone ? 'done' : ready && ((same && laps >= want) || (!s && seen)) ? 'now' : 'wait', 'Leave the session: Paddock reads the game\'s own log',
+      `<div class="td-chips">${LOG_GROUPS.map(chip).join('')}</div>
+      ${issues ? `<p style="margin:6px 0 2px">These differ from the game's log, so they wait for you (Telemetry readings below):</p><ul class="td-issues">${issues}</ul>` : ''}
+      <div class="row" style="margin-top:6px"><button class="small ghost" data-td="refresh">Read the game's log now</button><span class="muted">${m.error ? esc(m.error) : m.logs ? `${m.logs} log${m.logs === 1 ? '' : 's'} with laps` : m.found ? `${m.found} log${m.found === 1 ? '' : 's'}, none with laps yet` : 'No log from the game yet'}${m.checked ? ` · read ${esc(new Date(m.checked).toLocaleTimeString())}` : ''}</span></div>`);
+    // 6 what needs the driver
+    const six = step('now', 'What is left needs your eyes', `Answer it below, or on the tablet dash's <b>Tests</b> screen while you sit in the car. <button class="small" data-td="needs">Show only what needs me</button>`);
+    return `<div class="row"><h2 style="margin:0">Test drive</h2><span class="muted">· about 10 minutes, most of it approves itself</span></div>
+      ${msg ? `<p class="error">${esc(msg)}</p>` : ''}<ol class="td-steps">${one}${two}${three}${four}${five}${six}</ol>`;
+  }
+  el.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-td]');
+    if (!b) return;
+    const a = b.dataset.td;
+    msg = '';
+    if (a === 'change') { changing = true; last = ''; draw(); return; }
+    if (a === 'keep') { changing = false; last = ''; draw(); return; }
+    if (a === 'needs') { onFilter('open'); return; }
+    if (a === 'refresh') { b.disabled = true; await load(true); return; }
+    if (a === 'prepare') {
+      const c = td.combos[Number(el.querySelector('#tdCombo')?.value)];
+      if (!c) return;
+      b.disabled = true;
+      try { td = await post('/api/testdrive', { action: 'prepare', car: c.car, track: c.track, layout: c.layout }); changing = false; } catch (err) { msg = `Not prepared: ${err.message}`; }
+      last = ''; draw(); return;
+    }
+    if (a === 'race') {
+      const dr = td.drive;
+      try {
+        const r = await api(`/api/race/resolve?${new URLSearchParams({ track: dr.track, layout: dr.layout, car: dr.car })}`);
+        if (!r.track) { msg = `${dr.track} is not in your game's track list.`; last = ''; draw(); return; }
+        const to = new URLSearchParams({ track: r.track.id, layout: r.track.layout });
+        if (r.car) to.set('car', r.car.id);
+        location.hash = `#/race?${to}`;
+      } catch (err) { msg = `Could not open the Race tab: ${err.message}`; last = ''; draw(); }
+    }
+  });
+  load();
+  const timer = setInterval(() => load(), 3000);
+  cleanup.push(() => clearInterval(timer));
+}
+
 export async function viewTests(view, cleanup) {
   let d = await api('/api/ingametests');
+  useGroups(d);
   let filter = 'all';
   try { filter = localStorage.getItem(FILTER) || 'all'; } catch { /* private mode */ }
   let cd = null; // telemetry progress, from the check drive section
-  view.innerHTML = `<div class="race-head"><div><h1>Tests</h1><div class="sub">What to check in AC EVO, in the order a drive goes. Each answer is kept with the game version it was given on, so after an update you see what to check again.</div></div></div>
+  view.innerHTML = `<div class="race-head"><div><h1>Test &amp; approve</h1><div class="sub">What to check in AC EVO, in the order a drive goes. Paddock approves by itself whatever it can compare with the game's own data; the rest waits for you, here or on the tablet dash. Each answer is kept with the game version it was given on, so after an update you see what to check again.</div></div></div>
+    <section class="card tst-drive" id="tstDrive"><div class="state-loading"><span class="spinner"></span> Loading…</div></section>
     <div class="card cd-progress" id="tstTop"></div>
     <div id="tstGroups"></div>`;
   const top = view.querySelector('#tstTop'), groupsEl = view.querySelector('#tstGroups');
@@ -165,13 +197,15 @@ export async function viewTests(view, cleanup) {
         <span class="spacer"></span>
         <span class="muted">AC EVO ${d.game ? esc(d.game) : '<i>version not known yet</i>'}${d.running ? ' (running)' : ''} · Paddock ${esc(d.paddock)} · HUD ${d.hud ? esc(d.hud) : 'not installed'}</span></div>
       <div class="cd-bar" role="progressbar" aria-label="Tests checked" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><span style="width:${total ? Math.round((done / total) * 100) : 0}%"></span></div>
-      <div class="row tst-tools"><span class="seg" role="group" aria-label="Show">${[['all', 'All'], ['open', 'To check'], ['broken', 'Not working']].map(([k, l]) => `<button type="button" class="${filter === k ? 'on' : ''}" data-filter="${k}">${l}</button>`).join('')}</span>
+      <div class="row tst-tools"><span class="seg" role="group" aria-label="Show">${[['all', 'All'], ['open', 'Needs you'], ['broken', 'Not working']].map(([k, l]) => `<button type="button" class="${filter === k ? 'on' : ''}" data-filter="${k}">${l}</button>`).join('')}</span>
         <span class="spacer"></span><span class="muted" id="tstCopied" role="status"></span><button class="small ghost" id="tstCopy" title="A plain-text list of every test and its answer, for a bug report">Copy results</button></div>`;
   }
 
   function drawGroups() {
     const openNow = new Set([...groupsEl.querySelectorAll('details[data-test][open]')].map((x) => x.dataset.test));
-    const show = (t) => { const s = stateOf(t, d.results[t.id], d); return filter === 'all' || (filter === 'open' ? s === 'todo' || s === 'again' : s === 'broken'); };
+    // Needs you: not answered (or to check again), leaving out what Paddock answers by itself
+    const mine = (t) => !(t.auto && (!d.results[t.id] || d.results[t.id].by === 'paddock'));
+    const show = (t) => { const s = stateOf(t, d.results[t.id], d); return filter === 'all' || (filter === 'open' ? (s === 'todo' || s === 'again') && mine(t) : s === 'broken'); };
     // the first test still to check opens by itself on the first draw
     const first = firstOpen ? ALL.find((t) => ['todo', 'again'].includes(stateOf(t, d.results[t.id], d))) : null;
     firstOpen = false;
@@ -227,7 +261,7 @@ export async function viewTests(view, cleanup) {
 
   async function answer(id, state, note, btn) {
     btn.disabled = true;
-    try { d = await post('/api/ingametests', { id, state, note }); } catch (e) { alert(`Not saved: ${e.message}`); btn.disabled = false; return; }
+    try { d = await post('/api/ingametests', { id, state, note }); useGroups(d); } catch (e) { alert(`Not saved: ${e.message}`); btn.disabled = false; return; }
     drawTop(); drawGroups();
     // after an answer, the next test still to check in that group opens
     if (state && state !== 'reset') {
@@ -261,6 +295,7 @@ export async function viewTests(view, cleanup) {
     // the note only: the answer keeps the versions it was given on
     try { d = await post('/api/ingametests', { id: box.dataset.test, note: inp.value }); } catch (err) { alert(`Note not saved: ${err.message}`); }
   });
+  mountTestDrive(view.querySelector('#tstDrive'), cleanup, { onFilter: (f) => { filter = f; try { localStorage.setItem(FILTER, filter); } catch { /* private mode */ } drawTop(); drawGroups(); view.querySelector('#tstTop')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
   drawTop();
   drawGroups();
 }

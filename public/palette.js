@@ -26,6 +26,8 @@ export const SHORTCUTS = [
   ['← / →', 'Telemetry: previous or next lap of the session; Replay: step (Shift: 10 samples)'], ['Space', 'Replay: play or pause'], ['[ / ]', 'Replay: previous or next corner'],
   ['F8', 'In game: switch the HUD reference (best, ideal, session best)'], ['F5 · F11 · F12', 'Desktop app: reload, full screen, developer tools'],
 ];
+// Alt+1…9 follow the pages the sidebar shows (Simple hides some: public/simple.js)
+const visibleNav = () => [...document.querySelectorAll('nav a[data-nav]')].filter((x) => x.offsetParent !== null).map((x) => x.getAttribute('href')).filter((h) => h !== '#/settings');
 export const NAV_ORDER = ['#/home', '#/race', '#/', '#/development', '#/leaderboard', '#/tracks', '#/cars', '#/setups', '#/game', '#/mods', '#/tabletdash', '#/tests', '#/settings'];
 
 // subsequence match with bonuses for word starts and runs; -1 = no match
@@ -224,6 +226,6 @@ export function initShortcuts() {
     if (e.key === '?' && !e.ctrlKey && !e.altKey) { e.preventDefault(); showShortcuts(); return; }
     // by key position, so it also works on keyboards where the digits need Shift (AZERTY)
     const digit = /^Digit([0-9])$/.exec(e.code)?.[1];
-    if (e.altKey && !e.ctrlKey && digit) { e.preventDefault(); location.hash = digit === '0' ? '#/settings' : NAV_ORDER[+digit - 1]; } // 1-9: the first nine pages; 0: Settings
+    if (e.altKey && !e.ctrlKey && digit) { e.preventDefault(); location.hash = digit === '0' ? '#/settings' : visibleNav()[+digit - 1] || NAV_ORDER[+digit - 1]; } // 1-9: the first nine pages; 0: Settings
   });
 }

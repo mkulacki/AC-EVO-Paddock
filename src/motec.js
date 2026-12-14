@@ -14,8 +14,8 @@
 // 32s name, 8s short name, 12s unit, 40x}; value = (raw / scale * 10^-dec + shift) * mul.
 //
 // A comparison lines a Paddock lap up with the log (clock first, then the speed traces, which must agree), then
-// compares each wheel's readings at the same moments. It only reports: whether a group counts as checked stays the
-// driver's call on the Tests page.
+// compares each wheel's readings at the same moments. It only reports; src/autoverify.js decides from these reports
+// whether a group counts as checked (it approves, it never rejects: a difference goes to the driver on the Tests page).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -116,6 +116,9 @@ export function align(log, lap, { searchS = 30, stepS = 1 / 60 } = {}) {
 const GROUPS = [
   { group: 'tyres', what: 'tyre surface temperatures', unit: '°C', tol: 2.5, side: true, pairs: [['i', 'inner'], ['m', 'C'], ['o', 'outer']] },
   { group: 'tyres', what: 'tyre pressures', unit: 'psi', tol: 0.3, pairs: [['p', 'TYRE_PRESS']] },
+  // Paddock's "core" against the game's tyre air temperature: the closest the log has; if they measure different
+  // things this reads "differs", and the tyres then wait for the driver's own look (never approved by themselves)
+  { group: 'tyres', what: 'tyre core temperatures (game: tyre air)', unit: '°C', tol: 3, pairs: [['c', 'TYRE_TAIR']] },
   { group: 'brakes', what: 'brake temperatures', unit: '°C', tol: 15, pairs: [['b', 'BRAKE_TEMP']] },
   { group: 'suspension', what: 'suspension travel', unit: 'mm', tol: 3, peak: true, pairs: [['s', 'SUS_TRAVEL']] },
   { group: 'slip', what: 'slip ratios', unit: '', tol: 0.03, pairs: [['r', 'WHEEL_SR']] },
@@ -183,7 +186,55 @@ export function compareLap(log, lap) {
     const verdict = s <= tol ? 'match' : f <= tol ? 'swapped' : 'differs';
     groups.push({ group: 'gforce', what, unit: 'g', n: same.length, diff: Math.round(Math.min(s, f) * 1000) / 1000, tol, verdict, note: verdict === 'swapped' ? 'The sign is the other way round.' : null });
   }
+  const lock = compareLocks(log, data, tAt);
+  if (lock) groups.push(lock);
+  // air and track temperature: the lap's average (laps.cond) against the log's over the same lap
+  let cond = null; try { cond = typeof lap.cond === 'string' ? JSON.parse(lap.cond) : lap.cond; } catch { /* old row */ }
+  for (const [key, name, what] of [['airC', 'AIR_TEMP', 'air temperature'], ['roadC', 'ROAD_TEMP', 'track temperature']]) {
+    const ch = log.channels.get(name), mine = cond?.[key];
+    if (!ch?.n || !Number.isFinite(mine)) continue;
+    const vals = []; for (let k = 0; k < data.t.length; k += 30) { const v = at(ch, a.offset + data.t[k] / 1000); if (v != null) vals.push(v); }
+    if (!vals.length) continue;
+    const diff = Math.abs(vals.reduce((x, y) => x + y, 0) / vals.length - mine), tol = 1;
+    groups.push({ group: 'conditions', what, unit: '°C', n: vals.length, diff: Math.round(diff * 100) / 100, tol, verdict: diff <= tol ? 'match' : 'differs', note: null });
+  }
+  // TC and ABS levels (from the game's car display through the HUD, laps.aids) against the log's TC / ABS channels.
+  // What the log's channels hold is not known for sure: only a level that stays the same all lap on both sides is
+  // compared; a channel that moves during the lap (it may be "acting", not the level) gives no verdict
+  let aids = null; try { aids = typeof lap.aids === 'string' ? JSON.parse(lap.aids) : lap.aids; } catch { /* old row */ }
+  for (const [key, name] of [['tc', 'TC'], ['abs', 'ABS']]) {
+    const ch = log.channels.get(name), lv = aids?.lv?.[key];
+    if (!ch?.n || !Number.isFinite(lv) || aids.partial || aids.min?.[key] !== lv) continue;
+    const vals = []; for (let k = 0; k < data.t.length; k += 6) { const v = at(ch, a.offset + data.t[k] / 1000); if (v != null) vals.push(Math.round(v)); }
+    if (vals.length < 10 || Math.min(...vals) !== Math.max(...vals)) continue;
+    groups.push({ group: 'aids', what: `${name} level`, unit: '', n: vals.length, diff: Math.abs(vals[0] - lv), tol: 0, verdict: vals[0] === lv ? 'match' : 'differs',
+      note: vals[0] === lv ? null : `The HUD says ${name} ${lv}, the log ${vals[0]}.` });
+  }
   return { aligned: true, offset: Math.round(a.offset * 100) / 100, speedErrKmh: a.speedErrKmh, groups };
+}
+
+// Lock-ups: Paddock's flag (any lock in each 100 ms, lap.data.car.w[w].l) against the log's wheel slip ratio (a wheel
+// counts as locked below LOCK_SR). Compared only where either side saw a lock: no lock-ups in the lap gives no verdict.
+const LOCK_SR = -0.3;
+function compareLocks(log, data, tAt) {
+  const ks = data.car.k;
+  let either = 0, both = 0;
+  for (let w = 0; w < 4; w++) {
+    const flags = data.car.w?.[w]?.l, ch = log.channels.get(`WHEEL_SR_${WHEELS[w]}`);
+    if (!Array.isArray(flags) || !ch?.n) continue;
+    for (let j = 0; j < Math.min(flags.length, ks.length); j++) {
+      const s = tAt(j);
+      let game = false, seen = false;
+      for (let q = 0; q <= 6; q++) { const v = at(ch, s - q / 60); if (v == null) continue; seen = true; if (v <= LOCK_SR) game = true; }
+      if (!seen) continue;
+      const mine = flags[j] === 1;
+      if (mine || game) { either++; if (mine && game) both++; }
+    }
+  }
+  if (either < 3) return null;
+  const share = both / either;
+  return { group: 'brakes', what: 'lock-ups', unit: '', n: either, diff: Math.round((1 - share) * 100) / 100, tol: 0.4, verdict: share >= 0.6 ? 'match' : 'differs',
+    note: `Both saw ${both} of ${either} moments with a locked wheel.` };
 }
 
 const cache = new Map(); // file|mtime|laps -> result
@@ -208,7 +259,8 @@ export function checkAll({ aceDir, lapsBetween, maxLogs = 8, maxLaps = 6 }) {
     if (!cache.has(key)) {
       const compared = laps.map((l) => {
         let r; try { r = compareLap(log, l); } catch (e) { r = { aligned: false, reason: e.message }; }
-        return { id: l.id, car: l.car, track: l.track, layout: l.layout, lapTimeMs: l.lap_time_ms, recordedAt: l.recorded_at, ...r };
+        let game = null; try { game = JSON.parse(l.cond || 'null')?.game ?? null; } catch { /* old row */ }
+        return { id: l.id, car: l.car, track: l.track, layout: l.layout, game, lapTimeMs: l.lap_time_ms, recordedAt: l.recorded_at, ...r };
       });
       cache.set(key, { file: path.basename(f.file), car: f.car, track: f.track, mtime: f.mtime, ...s, laps: compared });
       if (cache.size > 50) cache.delete(cache.keys().next().value);

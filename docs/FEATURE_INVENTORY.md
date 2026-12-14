@@ -196,3 +196,24 @@ How the platform plan PL1–PL11 (a local operator plan, not in the repo; phase 
 | --- | --- | --- |
 | Race → Online (saved servers, direct address, Join) | Removed (user decision: pointless while the game must be started to see servers; may come back) | Solo only on Race; `/api/race/servers` and online orders gone. Saved servers already in `race.json` are kept and still treated as secrets by backups, restores and diagnostics. The HUD's dormant join code (`launchMp`) is unchanged |
 | Online server browser (the game's full server list, allowed-car pick, setup hint in the pit, HUD 0.18.0) | Shelved, not merged | branch `feature/online-browser` (commit 63bcc1d) |
+
+## Test & approve (2026-12-14, feature/test-approve, unreleased)
+
+| Capability | Status | Where / note |
+| --- | --- | --- |
+| Guided test drive: "Paddock test" setup (game default + game telemetry log), steps that tick themselves | Built | `src/testdrive.js`, `public/tests.js` mountTestDrive, `GET/POST /api/testdrive` |
+| Automatic approval: pit-box readings from the loaded setup file; tyres, brakes, suspension, slip, temperatures, TC/ABS from the game's MoTeC log (2 laps, none differing); never rejects | Built, untested on a real log | `src/autoverify.js`, `channels.confirmAuto` (method "automatic: ..."), new MoTeC comparisons in `src/motec.js` |
+| Feature tests Paddock answers itself (HUD installed, lap timing, session report) | Built | `src/testlist.js` `auto`, `ingametests.autoSet` (by: paddock) |
+| Tablet dash Tests screen: what needs the driver, Works / Doesn't work / Skip | Built | `public/dash`, `GET /api/tests`, action `{paddock: 'test'}` |
+| Assists group can be confirmed on the page | Built (was missing) | `public/checkdrive.js` |
+| Temporary: the user will ask to remove the Tests page once every test is done | Decided | no release gate |
+
+## Simple mode (2026-12-14, feature/simple-mode, unreleased)
+
+| Capability | Status | Where / note |
+| --- | --- | --- |
+| Simple / Full switch (Simple is the default) | Built | `#modeSw` at the top of the sidebar; `localStorage ui.mode`; `html.simple` hides `[data-full]`, Full hides `[data-simple]` (public/index.html, style.css, simple.js) |
+| Fewer pages in Simple | Built | Home, Race, Sessions, Leaderboards, Setups, Settings; Alt+1…9 follow the visible pages (palette.js `visibleNav`); Ctrl+K still finds every page |
+| Home in Simple: last session, one thing to fix, Drive | Built | home.js `simpleHtml`; `mountOneThing` (simple.js) shows the top corner from `/api/analysis` |
+| Session page in Simple: main corner, against your best, More detail | Built | reports.js; links with `notes`, `tab`, `laps` or `c` open the detail at once |
+| Analysis / consistency / progress buttons hidden in Simple | Built | style.css `html.simple … :has(> button)` |

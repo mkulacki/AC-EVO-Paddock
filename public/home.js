@@ -1,6 +1,7 @@
 // Home (#/home, where Paddock opens): your driving at a glance, built only from your own laps and reports
 // (src/service.js dashboard): what needs attention, totals, recent sessions, open practice targets, the best lap per
 // driving day for your most driven cars and tracks, and your records. Every number links to where it comes from.
+import { mountOneThing } from './simple.js';
 import { esc, api, post, fmt, fmtGap, prettyName, emptyHtml, info, getMirror } from './util.js';
 import { mountChallenge } from './challenge.js';
 import { thumbUrl } from './garage.js';
@@ -108,9 +109,11 @@ export async function viewHome(view, cleanup) {
         <span class="rec-links"><a href="#/progress?combo=${encodeURIComponent(c.key)}">Progress</a>${c.bestLapId && c.idealMs ? `<a href="#/compare?laps=${c.bestLapId}&ref=ideal">Best against ideal</a>` : ''}</span></td></tr>`).join('')}</tbody></table></div></div>`;
 
   view.innerHTML = `<div class="race-head"><div><h1>Home</h1></div><span class="spacer"></span><a href="#/race"><button>Set up a session</button></a></div>
-    ${hero}<div class="home-next-row${warnings && next ? '' : ' one'}">${next}${warnings}</div>${tiles}
-    <div class="card ch-card" id="homeChallenge" hidden></div>
-    <div class="grid-2"><div>${sessions}${boardCard(board)}</div><div>${goals}${targets}</div></div>${trends}${records}`;
+    ${hero}${simpleHtml(d)}<div class="home-next-row${warnings && next ? '' : ' one'}">${next}${warnings}</div><div data-full>${tiles}</div>
+    <div class="card ch-card" id="homeChallenge" hidden data-full></div>
+    <div class="grid-2" data-full><div>${sessions}${boardCard(board)}</div><div>${goals}${targets}</div></div><div data-full>${trends}${records}</div>`;
+  // Simple (public/simple.js): the biggest repeatable gain of the last car and track
+  if (d.hero?.key) { const [track, layout, car] = d.hero.key.split('|'); mountOneThing(view.querySelector('#homeOne'), { track, layout, car }, { title: 'One thing to fix' }); }
   mountChallenge(view.querySelector('#homeChallenge'), { compact: true }); // TL8: the week's challenge (hidden when the board has none)
   bindSparks(view, d.trends, cleanup);
   // the car render is optional: no render (a mod car, or the game's files can't be read) leaves the track alone
@@ -174,6 +177,16 @@ function outlineSvg(o) {
     ${still ? '' : `<circle class="hm-car" r="13"><animateMotion dur="14s" begin="1.4s" repeatCount="indefinite" path="${path}"/></circle>`}</svg>`;
 }
 
+// ---------------------------------------------------------------- Simple: one thing to fix and a big Drive button
+function simpleHtml(d) {
+  const record = d.records.find((c) => c.key === d.hero?.key);
+  const drive = record ? `<button class="go drive-big" data-beat="${esc(record.key)}" title="Start a practice session on this car and track in AC EVO now (90 minutes, clear weather, optimum grip)">Drive ▸</button>
+      <span class="muted s">${esc(prettyName(record.track))} ${esc(prettyName(record.layout))} · ${esc(prettyName(record.car))}</span>`
+    : '<a href="#/race"><button class="go drive-big">Drive ▸</button></a>';
+  return `<div class="grid-2" data-simple><section class="card one-thing" id="homeOne">${d.hero?.key ? '' : '<h2>One thing to fix</h2><p class="muted" style="margin:0">Drive a few laps first.</p>'}</section>
+    <section class="card"><h2>Drive</h2><p class="muted" style="margin:0 0 10px">Straight back on track with your last car and track, or pick another on Race.</p><div class="simple-actions">${drive}</div></section></div>`;
+}
+
 // ---------------------------------------------------------------- your next session: one card with what to do next
 function nextHtml(d) {
   const o = d.objective, a = d.nextAction, p = d.recentProgress;
@@ -194,7 +207,7 @@ function nextHtml(d) {
   const step = a ? `<div class="nx-step"><span class="nx-arrow" aria-hidden="true">→</span><div><b>${esc(a.text)}</b> ${info(a.evidence, 'Why')}</div>
       <a href="${esc(a.href)}"><button class="small">${esc(a.label)}</button></a></div>` : '';
   const prog = p ? `<p class="muted s nx-prog">Last ${p.days} days: ${plural(p.combos, 'car and track')} driven, ${p.newBests ? `<b class="best">${plural(p.newBests, 'new personal best')}</b>` : 'no new personal best yet'}.${p.latest.length ? ` ${info(`Latest: ${p.latest.map((x) => `${prettyName(x.track)} · ${prettyName(x.car)} ${fmt(x.bestMs)}`).join('; ')}`)}` : ''}</p>` : '';
-  return `<section class="card nx" aria-labelledby="nxT">
+  return `<section class="card nx" aria-labelledby="nxT" data-full>
     <div class="row nx-head"><h2 id="nxT">Your next session</h2><span class="spacer"></span>${c ? `<span class="muted s">${combo(c)} · ${esc(prettyName(c.car))}</span>` : ''}</div>
     ${focus}${more}${step}
     <div class="row nx-foot">${record ? `<button class="primary" data-beat="${esc(record.key)}" title="Start a practice session on this car and track in AC EVO now">Practise now ▸</button>` : ''}
