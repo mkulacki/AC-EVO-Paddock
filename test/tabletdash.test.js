@@ -164,6 +164,8 @@ test('live frame: car data, timing, and no assistance while the kill switch is o
 });
 
 let dash, base, pressed, sw, fake;
+let testsLeft = ['hud-basics', 'overlay'];
+const answers = [];
 before(async () => {
   pressed = [];
   sw = { hud: true, share: false };
@@ -171,6 +173,7 @@ before(async () => {
   const keys = { tap: async (k) => { pressed.push(['tap', k]); return k; }, down: (o, k) => { pressed.push(['down', k]); return k; }, up: (o, k) => { pressed.push(['up', k]); return true; }, releaseAll: (o) => { pressed.push(['release', o ?? 'all']); return 0; } };
   dash = dashMod.createDash({ dataDir: env.ACEVO_DATA, keys, evo: { keyFor: (a) => (a === '138:0' ? { spec: 'PageUp' } : a === '427:0' ? { spec: 'F14' } : null) }, parseKey: keysMod.parse,
     live: liveFrameArgs, switches: { view: () => ({ ...sw }), set: (k, val) => { sw[k] = val; } }, paddock: { ref: () => 'Ideal', mark: () => true, assist: () => ({ off: true }) },
+    tests: { list: () => testsLeft.map((id) => ({ id, kind: 'test', title: id, do: ['x'], see: 'y' })), answer: (id, state) => { if (!testsLeft.includes(id)) throw Object.assign(new Error('Unknown test'), { code: 400 }); answers.push([id, state]); testsLeft = testsLeft.filter((x) => x !== id); return { ok: true }; } },
     publicDir: path.join(ROOT, 'public', 'dash'), fontsDir: path.join(ROOT, 'node_modules', '@fontsource'), host: '127.0.0.1', listenPort: 0, log: quiet });
   const st = await dash.setOn(true);
   assert.equal(st.listening, true);
@@ -250,6 +253,16 @@ test('a paired tablet: its buttons, presses, holds and Paddock switches (only th
   r = await req('/api/action', { cookie, body: { paddock: 'ref' } });
   assert.equal((await r.json()).result, 'Ideal');
   assert.equal((await req('/api/action', { body: { paddock: 'ref' } })).status, 401); // no cookie
+});
+
+test('the Tests screen: the checks waiting for the driver, answered from the tablet (paired only)', async () => {
+  assert.equal((await req('/api/tests')).status, 401);
+  assert.deepEqual((await (await req('/api/tests', { cookie })).json()).tests.map((t) => t.id), ['hud-basics', 'overlay']);
+  const r = await (await req('/api/action', { cookie, body: { paddock: 'test', id: 'hud-basics', state: 'works' } })).json();
+  assert.deepEqual(r.tests.map((t) => t.id), ['overlay']);
+  assert.deepEqual(answers, [['hud-basics', 'works']]);
+  assert.equal((await req('/api/action', { cookie, body: { paddock: 'test', id: 'nope', state: 'works' } })).status, 400);
+  assert.equal((await req('/api/action', { cookie, body: { paddock: 'test', id: 'overlay', state: 'works' }, header: false })).status, 403);
 });
 
 test('the live stream sends the buttons, then frames; leaving it releases the device\'s keys', async () => {

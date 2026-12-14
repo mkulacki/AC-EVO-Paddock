@@ -24,7 +24,7 @@ Tests: `test/tabletdash.test.js`.
 
 - **Two servers.** Paddock's own server stays on `127.0.0.1:8080`. The tablet dash is a second `http.Server` on
   `0.0.0.0:<port>` (8090 by default), started only when switched on in Paddock. It serves `public/dash/*`, the Barlow
-  fonts and five routes (`/api/pair`, `/api/me`, `/api/screen`, `/api/action`, `/api/live`). Nothing else of Paddock
+  fonts and six routes (`/api/pair`, `/api/me`, `/api/screen`, `/api/action`, `/api/live`, `/api/tests`; since 2026-12-14 the Tests screen reads the checks waiting for the driver and answers them through `/api/action` `{paddock: 'test'}`: Works / Doesn't work / Skip on a known test id only). Nothing else of Paddock
   is reachable through it: no laps, settings, setups or files from `data\`.
 - **Live data.** Server-sent events (`/api/live`): `f` frames at 30 Hz from the HUD snapshot and the latest telemetry
   frame, `sw` (Live switches changed), `cfg` (buttons changed), `screen` (a wheel button flips the screen). A tablet whose

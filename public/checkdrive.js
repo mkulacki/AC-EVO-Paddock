@@ -11,8 +11,10 @@ const n = (v, d = 0) => (Number.isFinite(v) ? v.toFixed(d) : '–');
 const table = (rows) => `<table class="cd-vals"><thead><tr><th></th>${W.map((w) => `<th>${w}</th>`).join('')}</tr></thead><tbody>${rows.map(([l, f]) => `<tr><td>${l}</td>${W.map((_, i) => `<td>${f(i)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 
 // where to stand and what to look at, in the order a drive goes (pit box first, then on track)
-const ORDER = ['setupProbe', 'conditions', 'tyres', 'brakes', 'suspension', 'aids'];
-const WHERE = { setupProbe: 'In the pit box', conditions: 'In the pit box or on track', tyres: 'Standing still after a few laps', brakes: 'On track and after braking', suspension: 'On track', aids: 'On track, HUD on' };
+const ORDER = ['setupProbe', 'conditions', 'tyres', 'brakes', 'suspension', 'aids', 'assists'];
+// Paddock approves these by itself during the test drive (src/autoverify.js): by hand only when it reports a difference
+const SELF = new Set(['setupProbe', 'conditions', 'tyres', 'brakes', 'suspension', 'aids']);
+const WHERE = { setupProbe: 'In the pit box', conditions: 'In the pit box or on track', tyres: 'Standing still after a few laps', brakes: 'On track and after braking', suspension: 'On track', aids: 'On track, HUD on', assists: 'In the game\'s menus, HUD on' };
 
 function liveValues(id, c) {
   const p = c.probe, cd = c.carData;
@@ -22,7 +24,7 @@ function liveValues(id, c) {
   if (id === 'tyres') return cd?.tyres ? table([['Inner / mid / outer °C', (w) => `${n(cd.tyres[w].i)} / ${n(cd.tyres[w].m)} / ${n(cd.tyres[w].o)}`], ['Core °C', (w) => n(cd.tyres[w].core)], ['Pressure psi', (w) => n(cd.tyres[w].p, 1)]]) : '';
   if (id === 'brakes') return cd?.tyres ? table([['Brake °C', (w) => n(cd.tyres[w].brake)], ['Locked now', (w) => (cd.tyres[w].lock ? '<b class="pos">yes</b>' : 'no')]]) : '';
   if (id === 'suspension') return cd?.susp ? table([['Travel mm', (w) => n(cd.susp[w], 1)]]) : '';
-  if (id === 'aids') return aidsCheck(c.aids);
+  if (id === 'aids' || id === 'assists') return aidsCheck(c.aids);
   return '';
 }
 
@@ -62,7 +64,7 @@ export async function mountCheckDrive(body, cleanup, onProgress = () => {}) {
         <p class="muted" style="margin-top:0">For each group: get to where it says, compare Paddock's live values with what the game shows, then say whether they match. A check counts for this game version.</p>
         ${groups.map((g) => `<details class="cd-step" data-id="${esc(g.id)}" ${open.has(g.id) || (!open.size && g === first) ? 'open' : ''}>
           <summary>${prov(g.status)} <b>${esc(g.label)}</b> <span class="muted">· ${esc(WHERE[g.id] || '')}${done(g) ? ' · done' : g.needsRecheck ? ' · check again' : ''}</span></summary>
-          <div class="cd-body"><p class="muted chan-hint">${esc(g.check || '')}</p>
+          <div class="cd-body">${SELF.has(g.id) && !done(g) ? '<p class="tst-auto" style="margin:0 0 4px">Paddock approves this by itself during the test drive (top of the page). Compare it by hand only if Paddock reports a difference.</p>' : ''}<p class="muted chan-hint">${esc(g.check || '')}</p>
             ${g.reason && (g.record || g.needsRecheck) ? `<div class="chan-reason${g.needsRecheck ? ' again' : ''}">${esc(g.reason)}</div>` : ''}
             ${c.inSession ? liveValues(g.id, c) || '<p class="muted">No live values yet.</p>' : '<p class="muted">Live values show here while AC EVO runs a session.</p>'}
             <div class="row chan-btns">${done(g) ? `<button class="small ghost" data-group="${esc(g.id)}" data-ok="reset">Undo</button>`

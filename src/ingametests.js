@@ -19,7 +19,8 @@ function load() {
   const r = loadJson(FILE, { results: {} });
   canSave = r.canSave;
   const results = r.value.results && typeof r.value.results === 'object' && !Array.isArray(r.value.results) ? r.value.results : {};
-  data = { results: Object.fromEntries(Object.entries(results).filter(([id, x]) => ID.test(id) && x && STATES.includes(x.state))) };
+  const drive = r.value.drive && typeof r.value.drive === 'object' && !Array.isArray(r.value.drive) ? r.value.drive : null;
+  data = { results: Object.fromEntries(Object.entries(results).filter(([id, x]) => ID.test(id) && x && STATES.includes(x.state))), drive };
   return data;
 }
 const ver = (v) => (typeof v === 'string' && v ? v.slice(0, 64) : null);
@@ -45,6 +46,22 @@ export function set(id, state, note = '', ctx = {}) {
   return view();
 }
 
+/**
+ * Paddock checked a test by itself and it works (src/server.js autoTests): recorded as 'works' with by: 'paddock'.
+ * Never over the driver's own answer; an earlier automatic answer is renewed only when it was given on another game
+ * version. -> true when written.
+ */
+export function autoSet(id, note, ctx = {}) {
+  if (typeof id !== 'string' || !ID.test(id)) throw err('Unknown test');
+  const d = load();
+  if (!canSave || !ver(ctx.game)) return false; // tied to a game version, like the driver's answers
+  const old = d.results[id];
+  if (old && (old.by !== 'paddock' || (old.game && old.game === ver(ctx.game)))) return false;
+  d.results[id] = { state: 'works', by: 'paddock', note: String(note || '').trim().slice(0, MAX_NOTE), game: ver(ctx.game), paddock: ver(ctx.paddock), hud: ver(ctx.hud), at: Date.now() };
+  writeJsonAtomic(FILE, d);
+  return true;
+}
+
 /** Changes only the note of an answer (it keeps its state, versions and time). */
 export function setNote(id, note) {
   if (typeof id !== 'string' || !ID.test(id)) throw err('Unknown test');
@@ -55,6 +72,16 @@ export function setNote(id, note) {
   d.results[id].note = note.trim().slice(0, MAX_NOTE);
   writeJsonAtomic(FILE, d);
   return view();
+}
+
+/** The test drive's prepared car and track (Tests → Test drive, src/testdrive.js), or null. */
+export const getDrive = () => structuredClone(load().drive ?? null);
+export function setDrive(drive) {
+  const d = load();
+  if (!canSave) throw err('ingame-tests.json could not be read, so it is not saved over.', 503);
+  d.drive = drive && typeof drive === 'object' ? drive : null;
+  writeJsonAtomic(FILE, d);
+  return getDrive();
 }
 
 /** Forgets every answer. */
