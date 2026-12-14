@@ -48,15 +48,16 @@ export function set(id, state, note = '', ctx = {}) {
 
 /**
  * Paddock checked a test by itself and it works (src/server.js autoTests): recorded as 'works' with by: 'paddock'.
- * Never over the driver's own answer; an earlier automatic answer is renewed only when it was given on another game
- * version. -> true when written.
+ * An answer given on this game version is kept. One from another game version is renewed, unless it is the
+ * driver's "does not work" (that stays until the driver changes it). -> true when written.
  */
 export function autoSet(id, note, ctx = {}) {
   if (typeof id !== 'string' || !ID.test(id)) throw err('Unknown test');
   const d = load();
   if (!canSave || !ver(ctx.game)) return false; // tied to a game version, like the driver's answers
   const old = d.results[id];
-  if (old && (old.by !== 'paddock' || (old.game && old.game === ver(ctx.game)))) return false;
+  if (old && (!old.game || old.game === ver(ctx.game))) return false;
+  if (old && old.by !== 'paddock' && old.state === 'broken') return false;
   d.results[id] = { state: 'works', by: 'paddock', note: String(note || '').trim().slice(0, MAX_NOTE), game: ver(ctx.game), paddock: ver(ctx.paddock), hud: ver(ctx.hud), at: Date.now() };
   writeJsonAtomic(FILE, d);
   return true;

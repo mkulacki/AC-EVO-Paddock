@@ -76,11 +76,16 @@ export function approveFromMotec(verdicts) {
 export function setupEvidence(live) {
   const m = live?.result;
   if (!m || m.match !== 'matched') return { ok: false, why: 'No saved setup recognised in the pit box yet.' };
-  const parts = (m.scores || []).find((s) => s.name === m.name)?.parts || [];
+  const score = (m.scores || []).find((s) => s.name === m.name);
+  const parts = score?.parts || [];
   const kind = (k) => k.replace(/_(FL|FR|RL|RR)$/, '');
   const n = (k) => parts.filter((p) => kind(p.k) === k).length;
   if (n('pressure') < 4 || n('camber') < 4) return { ok: false, why: 'Not every tyre pressure and camber was read.' };
-  if (!n('brake_bias')) return { ok: false, why: 'The brake bias was not read.' };
+  if (!n('brake_bias')) {
+    return { ok: false, why: score?.bias === false
+      ? `"${m.name}" has no brake bias (this car's bias is not adjustable), so the bias reading cannot be checked: do the test drive with a car that has adjustable brake bias, such as a GT3 car.`
+      : 'The brake bias was not read, or it reads far from the setup.' };
+  }
   const off = parts.filter((p) => Math.abs(p.you - p.file) > (EXACT[kind(p.k)] ?? 0));
   if (off.length) return { ok: false, why: `Close to "${m.name}", but not exact: ${off.map((p) => `${p.k} ${p.you} against ${p.file}`).join(', ')}.` };
   return { ok: true, why: `Every pressure, camber and the brake bias read exactly what "${m.name}" says.`, setup: m.name };
