@@ -280,3 +280,20 @@ test('buttons are checked when saved', () => {
   const saved = dash.setButtons([{ id: 'a', kind: 'key', key: 'ctrl+f5', label: 'Mine' }, { id: 'b', kind: 'key', key: 'Hyper+X' }, { id: 'c', kind: 'paddock', paddock: 'rm -rf' }, { id: 'd', kind: 'game', action: '138:0', label: 'x'.repeat(40) }]);
   assert.deepEqual(saved.map((b) => [b.id, b.kind, b.key ?? b.action, b.label.length]), [['a', 'key', 'Ctrl+F5', 4], ['d', 'game', '138:0', 24]]);
 });
+
+test('buttons are coloured by what they do', () => {
+  const { toneOf, DEFAULT_BUTTONS } = dashMod;
+  const tone = Object.fromEntries(DEFAULT_BUTTONS.map((b) => [b.label, toneOf(b)]));
+  assert.equal(tone['Pit limiter'], 'pit');
+  assert.equal(tone.Ignition, 'ign');
+  assert.equal(tone.Starter, 'start');
+  assert.equal(tone['TC +'], 'tc');
+  assert.equal(tone['ABS −'], 'abs');
+  assert.equal(tone['Bias front'], 'bias');
+  assert.equal(tone['Map +'], 'map');
+  assert.equal(tone.Lights, 'light');
+  assert.equal(tone['Look back'], 'view');
+  assert.equal(toneOf({ kind: 'key', key: 'F5' }), 'key');
+  assert.equal(toneOf({ kind: 'paddock', paddock: 'ref' }), 'paddock');
+  assert.equal(toneOf({ kind: 'game', action: '9999:0' }), 'key');
+});

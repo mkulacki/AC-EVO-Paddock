@@ -118,8 +118,9 @@ function drawButtons() {
   const list = config?.buttons || [];
   g.innerHTML = list.length ? list.map((b) => {
     const none = (b.kind === 'game' && !b.key);
-    const sub = b.kind === 'paddock' ? 'Paddock' : none ? 'no key in AC EVO' : `${b.key}${b.mode === 'hold' ? ' · hold' : ''}`;
-    return `<button class="tile${none ? ' none' : ''}" data-btn="${esc(b.id)}" data-mode="${b.mode}"><b>${esc(b.label)}</b><small>${esc(sub)}</small></button>`;
+    const sub = b.kind === 'paddock' ? 'Paddock' : none ? 'No key in AC EVO' : b.key;
+    const tone = /^[a-z]+$/.test(b.tone || '') ? b.tone : 'key';
+    return `<button class="tile cap t-${tone}${none ? ' none' : ''}" data-btn="${esc(b.id)}" data-mode="${b.mode}">${b.mode === 'hold' ? '<i class="hold">Hold</i>' : ''}<b>${esc(b.label)}</b><small>${esc(sub)}</small></button>`;
   }).join('') : '<p class="muted">No buttons yet: add them in Paddock (Tablet dash).</p>';
   layoutGrids();
 }
@@ -185,7 +186,12 @@ let padActs = new Map();
 function drawPaddock() {
   const tiles = padTiles();
   padActs = new Map(tiles.map((x) => [x.id, x.act]));
-  $('#padGrid').innerHTML = tiles.map((x) => `<button class="tile${x.on ? ' on' : ''}${x.warn ? ' warn' : ''}" data-pad="${x.id}"><b>${esc(x.label)}</b><small>${esc(x.sub)}</small></button>`).join('');
+  // switches: dark keys with a status light; one-shot actions: Paddock's lime
+  $('#padGrid').innerHTML = tiles.map((x) => {
+    const sw = 'on' in x;
+    const cls = sw ? `t-key sw${x.on ? ' on' : ''}${x.warn ? ' warn' : ''}` : 't-paddock';
+    return `<button class="tile cap ${cls}" data-pad="${x.id}">${sw ? '<i class="led"></i>' : ''}<b>${esc(x.label)}</b><small>${esc(x.sub)}</small></button>`;
+  }).join('');
   layoutGrids();
 }
 $('#padGrid').addEventListener('click', async (e) => {
@@ -209,11 +215,14 @@ const fmt = (ms) => {
 };
 const set = (id, v) => { const el = document.getElementById(id); if (el.textContent !== v) el.textContent = v; };
 let lastFrameAt = 0;
+// why there is no live data (Paddock's telemetry state: src/recorder.js, src/server.js)
+const WHY = { pause: 'Paused', replay: 'Replay', menu: 'In the menus', 'game not running': 'AC EVO is not running',
+  'waiting for game': 'Waiting for AC EVO', 'recording off': 'Paddock is not reading telemetry: see Paddock' };
 function drawFrame(f) {
   lastFrameAt = Date.now();
   const live = f.game === 'live' && f.speed != null;
   $('#stale').hidden = live && f.tel !== 'stale';
-  if (!live) set('stale', f.game === 'pause' ? 'Paused' : f.game === 'replay' ? 'Replay' : 'Waiting for AC EVO');
+  if (!live) set('stale', WHY[f.game] ?? 'Waiting for AC EVO');
   else if (f.tel === 'stale') set('stale', 'Telemetry stopped');
   set('combo', f.combo ? `${f.combo.track} · ${f.combo.car}` : '');
   set('gear', f.gear == null ? '–' : f.gear < 0 ? 'R' : f.gear === 0 ? 'N' : String(f.gear));
