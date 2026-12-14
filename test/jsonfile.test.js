@@ -33,10 +33,10 @@ test('a damaged settings.json is kept aside, not overwritten by the next save', 
 
 test('a damaged race.json is kept aside too; saving writes a whole file', () => {
   assert.equal(asideOf('race.json').length, 1);
-  assert.deepEqual(race.lists().servers, []);
-  race.saveServer({ name: 'x', ip: '1.2.3.4', port: 9600, password: 'p' });
+  assert.deepEqual(race.lists().presets, []);
+  race.savePreset('x', { kind: 'solo', mode: 'practice' });
   const saved = JSON.parse(fs.readFileSync(path.join(ACEVO_DATA, 'race.json'), 'utf8'));
-  assert.equal(saved.servers[0].ip, '1.2.3.4');
+  assert.equal(saved.presets[0].name, 'x');
   assert.equal(fs.readFileSync(path.join(ACEVO_DATA, asideOf('race.json')[0]), 'utf8'), '[1,2');
 });
 
@@ -135,7 +135,7 @@ test('race: presets and the last setup reach the page without passwords; the ser
   assert.ok(!JSON.stringify(l).includes('secret-pw'));
   const p = l.presets.find((x) => x.name === 'Online');
   assert.equal(p.spec.server.password, '');
-  assert.equal(p.spec.serverId, 'x', 'an online start still names its saved server');
+  assert.equal(p.spec.serverId, 'x', 'an old online preset keeps what it had');
   assert.equal(race.presetById(p.id).spec.server.password, 'secret-pw');
   assert.equal(l.last, null);
 });

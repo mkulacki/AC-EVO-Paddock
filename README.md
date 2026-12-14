@@ -64,7 +64,6 @@ The in-game HUD (see below) must be installed.
 - **Solo:** pick a car in the garage (filters, variants, liveries and the game's own spec sheet) and a track and layout. Then choose the session type: *Practice*, *Hotlap*, *Quick race* or *Race weekend*.
   Next set the time of day and how fast it passes, the weather (static or dynamic) and the track grip. The session lengths, race length (laps or time) and your start position are set here too, along with the AI opponents: count, strength, behaviour, and whether the game picks their cars, uses your car or uses cars you choose.
   The values and limits are the game's own. Only layouts the game offers for the chosen session type can be picked.
-- **Online:** save servers (address, port, password) and join one, with the car selected in the game or one you choose.
 - **Presets:** save a setup and start it again in one click.
 - **Quick picks:** your recent car/track combos, started with the conditions on the page.
 - **🎲 Random:** any car and track, combos you've driven, or new combos only.
@@ -158,7 +157,7 @@ The setups you save in AC EVO's own setup screen are the library. They are files
 
 - **Goals** per track and car, checked against every lap you drive after setting one: a lap time, a number of laps within a window of a time in one session, valid laps in a row in one session, or a session consistency score (the report's formula; checked when the session ends). Paddock tells you when one is met, on Home and with a desktop notification.
 - **Challenges** are goals with a deadline (3 to 30 days). Paddock suggests a few for your most driven cars and tracks of the last 30 days: a bit faster than your best (towards your ideal lap), laps close to your best, a longer clean run, a better consistency score. An active training plan's lap target is offered as a goal.
-- **Session planner:** a car and track you drove, a goal, and a Race tab preset (or hotlap / practice with clear weather and optimum grip); Paddock sets it up in AC EVO like the Race tab. Online presets are started from the Race tab.
+- **Session planner:** a car and track you drove, a goal, and a Race tab preset (or hotlap / practice with clear weather and optimum grip); Paddock sets it up in AC EVO like the Race tab.
 - **Achievements:** milestones worked out from your laps, sessions, goals and race weekends, each with the day you reached it. Locked ones show how far you are. Nothing is stored for them: they follow your data.
 - **Race weekends:** each race weekend started from Paddock, with the sessions driven in it (by time, car and track, since the game does not say which part of the weekend a session was) and their best laps.
 
@@ -318,7 +317,7 @@ Everything lives in `data\` (for the desktop app: next to the `.exe`; `ACEVO_DAT
 | --- | --- |
 | `telemetry.db` | laps, sessions and saved AI answers (SQLite) |
 | `settings.json` | driver name, Gemini key and model, coach language, game folders, port, HUD look, brake spotter |
-| `race.json` | Race tab presets, saved servers and the last setup |
+| `race.json` | Race tab presets and the last setup (and saved servers from older versions) |
 | `setup-meta.json` | Setups tab notes and where each setup came from (the setups themselves are the game's files in `Saved Games\ACE\Car Setups`) |
 | `game-catalogue.json`, `game-applied.json` | what the HUD read in game: track lists per session type, AI cars, the last applied settings |
 | `mods.json`, `mods-disabled\`, `mod-uploads\` | Mods tab manifest, disabled mods' files, uploads in progress |
