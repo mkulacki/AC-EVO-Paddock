@@ -68,8 +68,40 @@ export function launchConditions() {
 }
 
 const live = () => (launch.order && Date.now() - launch.order.issued < ORDER_TTL_MS && launch.done !== launch.order.issued ? launch.order : null);
-// the launch order travels to the game inside the live slot files (see gamebridge.js)
-export const currentOrder = live;
+// the launch order travels to the game inside the live slot files (see gamebridge.js). A direct start (-startup_season)
+// has nothing for the HUD to click: it must not set up the menus if the player goes back to them
+export const currentOrder = () => { const o = live(); return o && !o.viaSeason ? o : null; };
+
+const DRIVE_MS = 10 * 60 * 1000;
+/** The HUD presses Drive once on the pit screen after a start from Paddock that asked for it: {issued} or null. */
+export function driveRequest() {
+  const o = launch.order;
+  return o?.drive && Date.now() - o.issued < DRIVE_MS ? { issued: o.issued } : null;
+}
+
+/**
+ * Lines of the game log about season files (src/gamebridge.js): 'loaded' when the game starts from one, 'saved' when
+ * it writes last_season. A direct start counts as started once the game has loaded Paddock's file.
+ */
+export function onSeasonLine(kind, file) {
+  const o = launch.order;
+  if (!o?.viaSeason || launch.done === o.issued) return;
+  if (kind === 'loaded' && /paddock_start/i.test(file || '')) onLaunchEvent({ step: 'started', msg: 'session loading (direct start)' });
+  // the game came up on its main menu instead (it did not take the file): the HUD sets the session up from there
+  else if (kind === 'menu') {
+    delete o.viaSeason;
+    onLaunchEvent({ step: 'menu', msg: 'the game did not start the session itself: setting it up from the menu' });
+  }
+}
+
+function steamExe() {
+  try {
+    const out = execFileSync('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'SteamExe'], { encoding: 'utf8', windowsHide: true });
+    const exe = out.match(/SteamExe\s+REG_SZ\s+(.+)/)?.[1]?.trim().replace(/\//g, '\\');
+    return exe && fs.existsSync(exe) ? exe : null;
+  } catch { return null; }
+}
+export const canStartDirect = () => !!steamExe();
 
 export function status() {
   const o = live();
@@ -89,14 +121,26 @@ function runningNow() {
   return running.value;
 }
 
-// order: null = just start the game; otherwise {kind: 'scan'|'probe'|'solo'|'mp', ...} for the in-game launcher
-export function start(order) {
+// order: null = just start the game; otherwise {kind: 'scan'|'probe'|'solo'|'mp', ...} for the in-game launcher.
+// season: the name of a season file Paddock wrote (src/seasons.js): the game is started straight into it
+export function start(order, { season = null } = {}) {
   const isRunning = runningNow();
   if (order) {
-    launch.order = { ...order, issued: Date.now(), ttlMs: ORDER_TTL_MS };
+    launch.order = { ...order, issued: Date.now(), ttlMs: ORDER_TTL_MS, ...(season && !isRunning ? { viaSeason: true } : {}) };
     launch.events = [];
   } else {
     launch.order = null;
+  }
+  if (season && !isRunning) {
+    const exe = steamExe();
+    if (exe) {
+      // only Steam may start it: started directly the game fails Steam's ownership check. The "=" form is needed
+      spawn(exe, ['-applaunch', String(STEAM_APP_ID), `-startup_season=${season}`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+      running.at = 0;
+      launch.events.push({ step: 'direct', msg: 'starting AC EVO straight into the session', at: Date.now() });
+      return { started: true, direct: true, msg: 'Starting AC EVO straight into the session…' };
+    }
+    delete launch.order.viaSeason; // no Steam found: the menus, as before
   }
   const what = !order ? '' : order.kind === 'scan' || order.kind === 'probe' ? 'the game check' : order.kind === 'mp' ? 'joining the server' : 'the session';
   if (isRunning) {

@@ -20,6 +20,7 @@ import * as wheel from './wheel.js';
 import { cornerMetrics, TECHNIQUE } from './analysis.js';
 import * as game from './game.js';
 import * as race from './race.js';
+import * as seasons from './seasons.js';
 import * as cars from './cars.js';
 import * as mods from './mods.js';
 import * as hudInstall from './hudinstall.js';
@@ -116,9 +117,21 @@ const runCommand = (c) => {
 let bridge = null; // the in-game HUD bridge (its stats go to Integration health and Diagnostics)
 if (mockIdx < 0 || process.env.ACE_BRIDGE) {
   hudInstall.startAuto(); // keeps the App Loader and the in-game HUD installed and current while the game is closed
-  bridge = new GameBridge({ snapshot: () => ({ ...gameHudSnapshot(), order: game.currentOrder() }), onCommand: runCommand,
-    onLaunchEvent: game.onLaunchEvent, onCatalogue: race.onCatalogue }).start();
+  bridge = new GameBridge({ snapshot: () => ({ ...gameHudSnapshot(), order: game.currentOrder(), drive: game.driveRequest() }), onCommand: runCommand,
+    onLaunchEvent: game.onLaunchEvent, onCatalogue: race.onCatalogue, onSeason: onSeasonLine }).start();
 }
+// direct starts (src/seasons.js): the game saved the session it just started, so the next start of it can skip the menus
+function onSeasonLine(kind, file) {
+  game.onSeasonLine(kind, file);
+  if (kind === 'saved' && /last_season/i.test(file)) {
+    setTimeout(() => {
+      try { const k = seasons.capture(); if (k?.kept.length) console.log(`[launch] kept for direct starts: ${k.kept.join(', ')} (${k.track} ${k.layout}, ${k.carId})`); }
+      catch (e) { console.log(`[launch] session file not kept: ${e.message}`); }
+    }, 1000);
+  }
+}
+// a race or weekend started through the menus: the game's file of it is kept, so the same setup starts directly next time
+game.onStarted((order) => { if (!order.viaSeason && order.direct) seasons.expect(order.direct); });
 // this Paddock's version, and the daily update check (never in mock runs or tests, unless PADDOCK_UPDATE_CHECK is set)
 const STARTED_AT = Date.now();
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
@@ -137,7 +150,20 @@ try { if (channels.migrate()) console.log('[channels] earlier telemetry checks k
 if (mockIdx < 0 || process.env.PADDOCK_UPDATE_CHECK) updates.schedule(VERSION);
 if (db.restoreResult) console.log(`[backup] restore at start: ${db.restoreResult.ok ? `done (${db.restoreResult.files.join(', ')})` : `FAILED: ${db.restoreResult.error}`}`);
 // every start of the game goes through here: the HUD is brought up to date first (the game is still closed)
-function startGame(order) { if ((mockIdx < 0 || process.env.ACE_BRIDGE) && !game.isRunningNow()) hudInstall.autoUpdate('before starting the game'); return game.start(order); }
+// With the game closed, a session Paddock can build a season file for starts without the menus (src/seasons.js)
+function startGame(order) {
+  const closed = !game.isRunningNow();
+  if ((mockIdx < 0 || process.env.ACE_BRIDGE) && closed) hudInstall.autoUpdate('before starting the game');
+  let season = null;
+  if (closed && order?.direct && settings.get().directStart && game.canStartDirect()) {
+    try {
+      const r = seasons.build(order.direct);
+      if (r.season) { seasons.install(r.season); season = seasons.SEASON_NAME; console.log(`[launch] direct start (${r.how}): ${order.summary || ''}`); }
+      else console.log(`[launch] through the menus: ${r.why}`);
+    } catch (e) { console.log(`[launch] direct start not possible, through the menus: ${e.message}`); }
+  }
+  return game.start(order, { season });
+}
 /**
  * What the AI setup engineer gets from the driver's laps with this car on this track: lap times and, for the best
  * valid lap, the corner-by-corner comparison with the ideal lap (null when there are no laps), and the laps split by
@@ -739,7 +765,7 @@ async function route(req, res) {
 
   // ---- Race tab
   if (p === '/api/race' && m === 'GET') {
-    return send(res, 200, { catalogue: race.publicCatalogue(), ...race.lists(), recent: race.recent(), game: { ...game.status(), inSession: inSession() } });
+    return send(res, 200, { catalogue: race.publicCatalogue(), ...race.lists(), recent: race.recent(), game: { ...game.status(), inSession: inSession() }, autoDrive: settings.get().autoDrive });
   }
   if (p === '/api/race/status') return send(res, 200, { ...game.status(), inSession: inSession() });
   if (p === '/api/race/combo') {

@@ -25,6 +25,8 @@ import { stripRace } from './sensitive.js';
 import * as trackdata from './trackdata.js';
 import * as svc from './service.js';
 import * as carsDb from './cars.js';
+import * as seasons from './seasons.js';
+import * as settings from './settings.js';
 
 const FILE = path.join(DATA_DIR, 'race.json');
 const SCAN_FILE = path.join(DATA_DIR, 'game-catalogue.json');
@@ -286,6 +288,14 @@ export function buildOrder(spec) {
     : mode.id === 'race' ? raceMin
       : clamp(spec.practiceMin, ...L.practiceMin, D.practiceMin) + clamp(spec.qualifyingMin, ...L.qualifyingMin, D.qualifyingMin) + clamp(spec.warmupMin, ...L.warmupMin, D.warmupMin) + raceMin;
   order.meta = { mode: mode.id, trackId: t.id, layoutKey: l.key, car: order.car.id || order.car.display, plannedMin, goalId: Number.isInteger(spec.goalId) ? spec.goalId : null };
+  // for a start without the menus (src/seasons.js): the same choices in the game's own terms; the HUD ignores it
+  if (order.car.id) {
+    order.direct = { mode: mode.id, track: t.name, layout: l.name, car: { id: order.car.id, mech: order.car.mech, visual: order.car.visual },
+      minuteOfDay: st, mult, practiceMs: mode.id === 'practice' ? minutes(spec.practiceMin, L.practiceMin, D.practiceMin) * 1000 : null,
+      weather: `GameModeSelectionWeatherType_${w.id}`, dynamic: !!spec.dynamic, grip: `InitialGrip_${grip.id}` };
+    order.direct.exactKey = seasons.exactKey(order);
+  }
+  if (spec.autoDrive !== undefined ? spec.autoDrive : settings.get().autoDrive) order.drive = true;
   if (Buffer.byteLength(JSON.stringify(order)) > MAX_ORDER_BYTES) throw new Error('This setup is too large to send to the game (fewer grid cars?)');
   if (!spec.noRemember) { // one-click starts keep the Race tab's own setup; not being able to remember it never stops a start
     store.last = spec;

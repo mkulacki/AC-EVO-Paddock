@@ -1802,7 +1802,7 @@ const TrainerHud = (function () {
     const readOrder = function (done) {
         readSlot(me && me.base ? me.base : "ACEUIAppLoader/trainerhud/", function (err, data) {
             const o = !err && data ? data.order : null;
-            done(o && o.issued && Date.now() - o.issued < (o.ttlMs || 300000) ? o : null);
+            done(o && o.issued && Date.now() - o.issued < (o.ttlMs || 300000) ? o : null, !err && data ? data.drive : null);
         });
     };
 
@@ -2385,13 +2385,53 @@ const TrainerHud = (function () {
             } catch (e) {
                 log("assists: " + e.message);
             }
-            readOrder(function (order) {
+            readOrder(function (order, drive) {
                 handleOrder(root, order);
+                maybeDrive(drive);
             });
         };
         check();
         state.timer = setInterval(check, 1000);
         return state;
+    };
+
+    let pitSeen = 0;
+    /**
+     * After a start from Paddock that asked for it ({issued}, Paddock's "Drive straight away"): press Drive on the pit
+     * screen once, the way its Drive button does. The screen gets a moment to settle first.
+     */
+    const maybeDrive = function (drive) {
+        if (PAGE !== "ingame.html" || !drive || !drive.issued || Date.now() - drive.issued > 600000 || flag("drive", drive.issued)) {
+            return;
+        }
+        let where = "";
+        try {
+            where = window.ksUI.menuState.get().path;
+        } catch (e) {
+            return;
+        }
+        if (where !== "pitlane/main") {
+            pitSeen = 0;
+            return;
+        }
+        if (!pitSeen) {
+            pitSeen = Date.now();
+            return;
+        }
+        if (Date.now() - pitSeen < 1500) {
+            return;
+        }
+        setFlag("drive", drive.issued);
+        report("drive", "pressing Drive");
+        try {
+            if (typeof window.ksUI.request === "function") {
+                window.ksUI.request("GameMode", "Start", function () { });
+            } else {
+                window.ksUI.requestNoResponse("GameMode", "Start");
+            }
+        } catch (e) {
+            report("error", "could not press Drive: " + errText(e));
+        }
     };
 
     const handleOrder = function (root, order) {
