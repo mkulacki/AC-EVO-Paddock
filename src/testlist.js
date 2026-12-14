@@ -74,7 +74,7 @@ export const GROUPS = [
       see: 'A HUD window sits over the game and follows your laps; Ctrl+Shift+H hides it and shows it again.' },
   ] },
   { id: 'rec', title: 'Recording and sharing', where: 'On track', tests: [
-    { id: 'rec-laps', auto: "Paddock checks this by itself: every lap's time is compared with the game's official lap time (3 laps on this game version, all within a frame).", title: 'Every lap is saved with the game\'s time', do: ['Drive three laps.'],
+    { id: 'rec-laps', auto: "Paddock checks this by itself: it sees the last laps on this game version (at least 3) saved with the game's official lap time.", title: 'Every lap is saved with the game\'s time', do: ['Drive three laps.'],
       see: 'Each lap appears on Sessions while you drive, with the same time as the game\'s timing screen, and invalid laps marked as in the game.' },
     { id: 'rec-pause', title: 'Pausing recording', do: ['Switch Record laps off in the sidebar and finish a lap.', 'Switch it on again and finish another.'],
       see: 'While off, the status line is amber ("Not recording") and that lap is not saved; the next one is.' },

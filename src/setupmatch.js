@@ -153,7 +153,7 @@ export function match(fp, cands, { useFuel = false } = {}) {
   // brake bias may be reported with a car-specific offset: use it only if some setup is close to it
   const useBias = fp.bias != null && cands.some((c) => c.values.brakesfront_bias != null && Math.abs(c.values.brakesfront_bias - fp.bias) <= 5 * TOL.bias);
   const scored = cands.map((c) => ({ c, ...distance(fp, c.values, useBias, useFuel) })).sort((a, b) => a.d - b.d || b.c.file.mtime - a.c.file.mtime);
-  const scores = scored.map((s) => ({ name: s.c.file.name, d: Math.round(s.d * 100) / 100, parts: s.parts }));
+  const scores = scored.map((s) => ({ name: s.c.file.name, d: Math.round(s.d * 100) / 100, parts: s.parts, bias: s.c.values.brakesfront_bias != null }));
   const ok = scored.filter((s) => s.d <= 1);
   if (!ok.length) return { name: STANDARD, rel: null, id: null, match: 'standard', snap: null, probe: fp, scores };
   // equal fingerprints (files that differ only in things the fingerprint cannot see): the newest one, the others named

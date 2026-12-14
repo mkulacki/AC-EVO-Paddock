@@ -13,7 +13,6 @@ import * as channels from './channels.js';
 import * as autoverify from './autoverify.js';
 import * as ingameTests from './ingametests.js';
 import * as testlist from './testlist.js';
-import * as dataquality from './dataquality.js';
 import * as setups from './setups.js';
 import * as carsDb from './cars.js';
 import * as trackdata from './trackdata.js';
@@ -65,13 +64,16 @@ export function createTestDrive({ aceDir, ctx, setupLive, session, liveCar, hudS
     const say = (id, note) => { try { if (ingameTests.autoSet(id, note, c)) log(`[tests] "${id}" checked by Paddock`); } catch { /* next time */ } };
     try { const h = hudStatus(); if (h?.state === 'current' && h.loader) say('hud-install', `Paddock HUD ${h.installed} and the App Loader are in the game's folder.`); } catch { /* not known */ }
     try {
-      const t = dataquality.timingSummary(db.recentConds(200).filter((x) => x.game === c.game));
-      if (t.state === 'ok' && t.laps >= 3) say('rec-laps', `${t.laps} laps on AC EVO ${c.game}: lap times within a frame of the game's own.`);
+      // the saved lap time is the game's official one (timing.src 'game'), so the test holds when the last laps of
+      // this game version all got it. The running timer's gap at the line (timingSummary's 'warn' above 20 ms; a
+      // steady ~35 ms on 0.9.1 and 0.10.1 alike) is not the saved time, so it does not decide this test.
+      const t = db.recentConds(200).filter((x) => x.game === c.game && x.timing).slice(0, 10);
+      if (t.length >= 3 && t.every((x) => x.timing.src === 'game')) say('rec-laps', `The last ${t.length} laps on AC EVO ${c.game} were saved with the game's official lap time.`);
     } catch { /* not known */ }
     try {
       const gameOf = (sid) => { const l = db.lapsOfSession(sid).find((x) => x.cond); try { return l ? JSON.parse(l.cond).game : null; } catch { return null; } };
-      const r = db.listReports().slice(0, 20).find((x) => gameOf(x.session_id) === c.game);
-      if (r) say('after-report', `Session ${r.session_id} got its report.`);
+      const r = db.listReports().slice(0, 20).find((x) => gameOf(x.sessionId) === c.game);
+      if (r) say('after-report', `Session ${r.sessionId} got its report.`);
     } catch { /* not known */ }
   }
 

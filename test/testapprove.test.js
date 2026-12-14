@@ -107,6 +107,8 @@ test('pit-box readings: approved only when they read the recognised setup file e
   const live = (p, match = 'matched') => ({ at: 1, result: { name: 'Paddock test', match, scores: [{ name: 'Paddock test', d: 0, parts: p }] } });
   assert.equal(autoverify.setupEvidence(live(parts(), 'standard')).ok, false);
   assert.equal(autoverify.setupEvidence(live(parts(0, false))).ok, false, 'brake bias not read');
+  const noBias = { at: 1, result: { name: 'Paddock test', match: 'matched', scores: [{ name: 'Paddock test', d: 0, parts: parts(0, false), bias: false }] } };
+  assert.match(autoverify.setupEvidence(noBias).why, /has no brake bias/);
   assert.match(autoverify.setupEvidence(live(parts(0.3))).why, /not exact: pressure_FL 26\.8 against 26\.5/);
   assert.equal(autoverify.setupEvidence(live(parts(0.05))).ok, true);
   assert.equal(autoverify.approveFromSetup(live(parts())), true);
@@ -125,6 +127,12 @@ test('feature tests Paddock answers by itself never replace the driver\'s answer
   ingameTests.set('rec-laps', 'broken', 'times are off', ctx);
   assert.equal(ingameTests.autoSet('rec-laps', 'fine', { ...ctx, game: '0.10.2' }), false);
   assert.equal(ingameTests.view().results['rec-laps'].state, 'broken');
+  // the driver's "works" on an older game version is renewed (otherwise the Tests page asks again); on this one, kept
+  ingameTests.set('after-report', 'works', 'seen', { ...ctx, game: '0.9.1' });
+  assert.equal(ingameTests.autoSet('after-report', 'checked', ctx), true, 'older game version: renewed');
+  assert.equal(ingameTests.view().results['after-report'].by, 'paddock');
+  ingameTests.set('after-report', 'works', 'seen', ctx);
+  assert.equal(ingameTests.autoSet('after-report', 'checked', ctx), false, 'this game version: the driver\'s answer stays');
   // the prepared test drive is kept with the answers
   ingameTests.setDrive({ car: 'Car A', track: 'Track', layout: 'GP', setup: 'Paddock test' });
   assert.equal(ingameTests.getDrive().setup, 'Paddock test');
@@ -190,4 +198,28 @@ test('MoTeC: tyre core, lock-ups, air and track temperature and TC / ABS levels 
   // Paddock seeing no lock-up where the game does: differs
   const noLocks = { ...lap, data: { ...lap.data, car: { k, w: w.map((x) => ({ ...x, l: x.l.map(() => 0) })) } } };
   assert.equal(motec.compareLap(log, noLocks).groups.find((g) => g.what === 'lock-ups').verdict, 'differs');
+});
+
+test('the test drive answers "laps saved with the game\'s time" and "session report" by itself (real data shape)', async () => {
+  const db = await import('../src/db.js');
+  const { createTestDrive } = await import('../src/testdrive.js');
+  const g = '0.10.1+release.112';
+  const sid = db.createSession({ track: 'Brands Hatch', layout: 'Indy', car: 'Car T', sessionType: 'practice', driver: 'Me', startedAt: Date.now() });
+  const data = { t: [0, 1], spd: [0, 1] };
+  for (let i = 1; i <= 3; i++) {
+    const id = db.insertLap({ sessionId: sid, track: 'Brands Hatch', layout: 'Indy', car: 'Car T', lapNumber: i, lapTimeMs: 58000 + i, valid: true, driver: 'Me', recordedAt: Date.now() + i, trackLength: 1900, data });
+    // the gap of the running timer at the line was ~35 ms on the driver's own laps: the saved time is still the game's
+    db.setLapCond(id, { game: g, timing: { src: 'game', gapMs: -35, endMs: -35, distPct: -1 } });
+  }
+  db.saveReport(sid, { best: 58001 });
+  const logs = [];
+  const td = createTestDrive({ aceDir: '/nowhere', ctx: () => ({ game: g, paddock: '0.11.0', hud: '0.18.0' }), setupLive: () => null, session: () => null,
+    liveCar: () => null, hudStatus: () => null, log: (s) => logs.push(s) });
+  ingameTests.set('rec-laps', null, '', {});
+  ingameTests.set('after-report', null, '', {});
+  td.autoTests({ force: true });
+  const r = ingameTests.view().results;
+  assert.equal(r['rec-laps']?.by, 'paddock', logs.join('\n'));
+  assert.equal(r['after-report']?.by, 'paddock');
+  assert.match(r['after-report'].note, new RegExp(`Session ${sid} `));
 });
