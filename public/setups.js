@@ -94,7 +94,7 @@ export async function viewSetups(view, params, cleanup) {
     const here = st.list.filter((s) => s.forTrack), byTrack = new Map();
     for (const s of st.list.filter((x) => !x.forTrack)) { if (!byTrack.has(s.track.name)) byTrack.set(s.track.name, []); byTrack.get(s.track.name).push(s); }
     const row = (s) => `<tr class="${s.id === st.open ? 'on' : ''}" data-open="${esc(s.id)}">
-        <td><b>${esc(s.name)}</b>${s.from && FROM[s.from] ? ` <span class="badge">${esc(FROM[s.from])}</span>` : ''}
+        <td><b>${esc(s.name)}</b>${s.from && FROM[s.from] ? ` <span class="badge">${esc(FROM[s.from])}</span>` : ''}${s.outdated ? ` <span class="badge warn" title="${esc(s.outdated.why)}">before ${esc(s.outdated.era)}</span>` : ''}
           ${s.basedOn ? `<div class="muted" style="font-size:12px">from ${esc(s.basedOn)}</div>` : ''}</td>
         <td class="muted" style="font-size:12.5px">${esc(s.notes ? s.notes.split('\n')[0].slice(0, 90) : '')}</td>
         <td class="muted" style="font-size:12.5px;white-space:nowrap">${esc(ago(s.updatedAt))}</td></tr>`;
@@ -219,6 +219,7 @@ export async function viewSetups(view, params, cleanup) {
     return `<div class="card plain setup-detail">
       <div class="row"><button class="small ghost" data-close>All setups</button><span class="spacer"></span>
         ${s.from && FROM[s.from] ? `<span class="badge">${esc(FROM[s.from])}</span>` : ''}<span class="muted" style="font-size:12px">saved ${esc(ago(s.updatedAt))}</span></div>
+      ${s.outdated ? `<p class="error" style="margin:10px 0 0">Saved before AC EVO ${esc(s.outdated.era)}. ${esc(s.outdated.why)}</p>` : ''}
       <div class="fields" style="margin-top:12px">
         <label>Name</label><div class="row" style="gap:8px"><input id="eName" value="${esc(s.name)}" style="flex:1"><button class="small" id="eRename">Rename</button></div>
         <label>Car and track</label><div>${esc(s.carName)} at ${esc(s.track.name)} <span class="muted" style="font-size:12px">(folder ${esc(s.carFolder)}\\${esc(s.track.folder)})</span>

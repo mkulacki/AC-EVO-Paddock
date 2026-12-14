@@ -19,6 +19,7 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
     practiceMin: D.practiceMin, qualifyingMin: D.qualifyingMin, warmupMin: D.warmupMin, race: { ...D.race }, ai: { ...D.ai }, grid: { custom: false, cars: [] } });
   // any saved or older setup is completed with the defaults
   const complete = (s) => { const f = fresh(); const o = { ...f, ...(s || {}) }; o.race = { ...f.race, ...(s?.race || {}) }; o.ai = { ...f.ai, ...(s?.ai || {}) };
+    o.ai.aggression = M.aggressionAliases?.[o.ai.aggression] || o.ai.aggression; if (!M.aggression.some((a) => a.id === o.ai.aggression)) o.ai.aggression = D.ai.aggression;
     o.grid = { custom: !!(s?.grid?.custom ?? s?.grid?.cars?.length), cars: s?.grid?.cars || [] }; if (!M.modes.some((m) => m.id === o.mode)) o.mode = 'practice'; delete o.endSession; delete o.values; return o; };
   let st = initialState();
   let driven, trackDriven;
@@ -164,6 +165,16 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
   const num = (id, key, [lo, hi], unit, obj = 'st') => `<div class="row" style="gap:8px"><input type="number" id="${id}" data-num="${key}" data-obj="${obj}" min="${lo}" max="${hi}" step="1" style="width:90px"><span class="muted">${unit}</span></div>`;
   const seg = (name, options, value) => `<div class="seg" data-seg="${name}">${options.map((o) => `<button data-v="${esc(o.id)}" class="${String(o.id) === String(value) ? 'on' : ''}">${esc(o.label)}</button>`).join('')}</div>`;
 
+  // AC EVO 0.10: mandatory pit stops, only in a race run on time of at least 20 minutes (as in the game)
+  function pitsField() {
+    const ok = st.race.type === 'time' && Number(st.race.minutes) >= (LIM.pitMinRaceMin ?? 20);
+    if (!LIM.pitStops) return '';
+    if (!ok) return `<label>Pit stops</label><div class="muted" style="font-size:12px;align-self:center">Mandatory stops need a race on time of ${LIM.pitMinRaceMin} minutes or more.</div>`;
+    const n = Number(st.race.pits) || 0;
+    return `<label>Pit stops</label><div><select id="fPits">${Array.from({ length: LIM.pitStops[1] + 1 }, (_, i) => `<option value="${i}" ${i === n ? 'selected' : ''}>${i === 0 ? 'None required' : `${i} mandatory stop${i > 1 ? 's' : ''}`}</option>`).join('')}</select>
+      ${n ? `<div class="row" style="gap:14px;margin-top:6px"><label class="rand-cond"><input type="checkbox" id="fPitTyres" ${st.race.pitTyres ? 'checked' : ''}> must change tyres</label><label class="rand-cond"><input type="checkbox" id="fPitFuel" ${st.race.pitFuel ? 'checked' : ''}> must refuel</label></div>` : ''}</div>`;
+  }
+
   function bodySolo() {
     const m = mode(), tl = trackOf(st.track);
     const blocked = tl && !offered(tl.l);
@@ -185,13 +196,14 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
           ${m.qualifying ? `<label>Qualifying</label>${num('fQuali', 'qualifyingMin', LIM.qualifyingMin, 'minutes')}` : ''}
           ${m.warmup ? `<label>Warm-up</label>${num('fWarm', 'warmupMin', LIM.warmupMin, 'minutes (0 = none)')}` : ''}
           ${m.race ? `<label>Race length</label><div>${seg('raceType', [{ id: 'laps', label: 'Laps' }, { id: 'time', label: 'Time' }], st.race.type)}</div>
-            <label></label>${st.race.type === 'time' ? num('fRaceMin', 'minutes', LIM.raceMin, 'minutes', 'race') : num('fRaceLaps', 'laps', LIM.raceLaps, 'laps', 'race')}` : ''}
+            <label></label>${st.race.type === 'time' ? num('fRaceMin', 'minutes', LIM.raceMin, 'minutes', 'race') : num('fRaceLaps', 'laps', LIM.raceLaps, 'laps', 'race')}
+            ${pitsField()}` : ''}
           ${m.startPos ? `<label>You start</label><div><select id="fStart"><option value="0">Random place</option>${Array.from({ length: st.ai.count + 1 }, (_, i) => `<option value="${i + 1}" ${Number(st.race.startPos) === i + 1 ? 'selected' : ''}>P${i + 1}${i === 0 ? ' (pole)' : i === st.ai.count ? ' (last)' : ''}</option>`).join('')}</select></div>` : ''}
         </div></div>
         ${m.ai ? `<div class="card"><h2>AI opponents</h2><div class="fields">
           <label>Opponents</label>${num('fCount', 'count', [1, gridMax()], `cars (up to ${gridMax()} here)`, 'ai')}
           <label>Strength</label><div class="row" style="gap:8px"><input type="number" data-num="min" data-obj="ai" min="${LIM.strength[0]}" max="${LIM.strength[1]}" style="width:74px"><span class="muted">to</span><input type="number" data-num="max" data-obj="ai" min="${LIM.strength[0]}" max="${LIM.strength[1]}" style="width:74px"><span class="muted">% (${LIM.strength[0]}–${LIM.strength[1]})</span></div>
-          <label>Behaviour</label><div>${seg('aggression', M.aggression, st.ai.aggression)}</div>
+          <label>Behaviour</label><div>${seg('aggression', M.aggression, st.ai.aggression)}<p class="muted" style="font-size:12px;margin:6px 0 0">${esc(M.aggression.find((a) => a.id === st.ai.aggression)?.hint || '')}. Strength picks which of the game's drivers join the grid (each has their own pace and character); it does not speed them up or slow them down.</p></div>
           <label>Their cars</label><div>${seg('gridMode', [{ id: 'auto', label: 'Game picks' }, { id: 'same', label: 'Same as mine' }, { id: 'custom', label: 'I pick' }], st.grid.custom ? 'custom' : st.ai.singleMake ? 'same' : 'auto')}</div></div>
           <div id="gPick" ${st.grid.custom ? '' : 'hidden'} style="margin-top:14px">
             <div class="row"><button class="small" id="gGarage">+ Add cars</button><button class="small ghost" id="gMine" title="add the car you drive">+ My car</button></div>
@@ -219,6 +231,9 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
     $('#fMult').onchange = (e) => { st.timeMult = Number(e.target.value); remember(); };
     $('#fWeather').onchange = (e) => { st.weather = e.target.value; remember(); };
     if ($('#fStart')) $('#fStart').onchange = (e) => { st.race.startPos = Number(e.target.value); remember(); };
+    if ($('#fPits')) $('#fPits').onchange = (e) => { st.race.pits = Number(e.target.value); remember(); bodySolo(); };
+    if ($('#fPitTyres')) $('#fPitTyres').onchange = (e) => { st.race.pitTyres = e.target.checked; remember(); };
+    if ($('#fPitFuel')) $('#fPitFuel').onchange = (e) => { st.race.pitFuel = e.target.checked; remember(); };
     view.querySelectorAll('[data-num]').forEach((el) => {
       const o = el.dataset.obj === 'st' ? st : st[el.dataset.obj];
       el.value = o[el.dataset.num];
@@ -227,7 +242,7 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
         o[el.dataset.num] = v; el.value = v;
         if (el.dataset.obj === 'ai' && st.ai.min > st.ai.max) { if (el.dataset.num === 'min') st.ai.max = v; else st.ai.min = v; }
         remember();
-        if (el.dataset.obj === 'ai') bodySolo(); // the start places follow the grid size
+        if (el.dataset.obj === 'ai' || el.dataset.num === 'minutes') bodySolo(); // the start places follow the grid size; pit stops the race length
       };
     });
     const SEG = {

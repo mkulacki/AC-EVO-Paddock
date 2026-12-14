@@ -121,6 +121,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 .t-abs { --c: #ff6416; --ink: #1d0b00; }
 .t-bias { --c: #13b5e6; --ink: #001a22; }
 .t-map { --c: #7d45f2; }
+.t-drs { --c: #2ee88f; --ink: #00210f; }
 .t-light { --c: #e8ebee; --ink: #15171a; }
 .t-view { --c: #3b4a5e; --ink: #e3ebf5; }
 .t-key { --c: #2b3038; }

@@ -61,12 +61,29 @@ export const MODEL = {
   ],
   grips: [{ id: 'GREEN', label: 'Green' }, { id: 'FAST', label: 'Fast' }, { id: 'OPTIMUM', label: 'Optimum' }],
   multipliers: [1, 2, 4, 6, 12, 24, 48],
-  aggression: [{ id: 'Safe', label: 'Safe' }, { id: 'Preview', label: 'Aggressive (preview)' }],
-  limits: { practiceMin: [1, 90], qualifyingMin: [5, 90], warmupMin: [0, 90], raceMin: [5, 180], raceLaps: [1, 100], strength: [80, 100] },
+  // AC EVO 0.10: "Safe" and "Balanced" (the game's own value for Balanced is "Normal", its default since 0.10).
+  // "Preview" was 0.9's aggressive preview: saved setups that still say so get Balanced (aggressionId).
+  aggression: [{ id: 'Safe', label: 'Safe', hint: 'more careful, gives room and avoids contact' }, { id: 'Normal', label: 'Balanced', hint: 'the game\'s default since 0.10' }],
+  aggressionAliases: { Preview: 'Normal' },
+  limits: { practiceMin: [1, 90], qualifyingMin: [5, 90], warmupMin: [0, 90], raceMin: [5, 180], raceLaps: [1, 100], strength: [80, 100],
+    // AC EVO 0.10: mandatory pit stops, for races run on time of at least 20 minutes (the game's own rule)
+    pitStops: [0, 3], pitMinRaceMin: 20 },
   defaults: { time: '14:00', timeMult: 1, weather: 'CLEAR', dynamic: false, grip: 'GREEN', practiceMin: 20, qualifyingMin: 15, warmupMin: 10,
-    race: { type: 'laps', laps: 10, minutes: 20, startPos: 0 }, ai: { count: 15, min: 88, max: 95, aggression: 'Safe', singleMake: false } },
+    race: { type: 'laps', laps: 10, minutes: 20, startPos: 0, pits: 0, pitTyres: false, pitFuel: false }, ai: { count: 15, min: 88, max: 95, aggression: 'Safe', singleMake: false } },
 };
 const modeOf = (id) => MODEL.modes.find((m) => m.id === id) || null;
+/** Mandatory pit stops of a race spec: none unless it is a time race of at least pitMinRaceMin minutes. */
+export function pitPlan(race = {}) {
+  const L = MODEL.limits;
+  const allowed = race.type === 'time' && clamp(race.minutes, ...L.raceMin, MODEL.defaults.race.minutes) >= L.pitMinRaceMin;
+  const count = allowed ? clamp(race.pits, ...L.pitStops, 0) : 0;
+  return { allowed, count, tyres: count > 0 && !!race.pitTyres, fuel: count > 0 && !!race.pitFuel };
+}
+/** The game's AI behaviour value for a saved choice: a known one, an older name mapped (0.9 "Preview"), else Safe. */
+export function aggressionId(v) {
+  const id = MODEL.aggressionAliases[v] || v;
+  return MODEL.aggression.some((a) => a.id === id) ? id : 'Safe';
+}
 
 // ---------------------------------------------------------------- data read in game
 const pending = new Map();
@@ -242,6 +259,11 @@ export function buildOrder(spec) {
     const laps = race.type !== 'time';
     set(i, 'duration_type', laps ? 'GameModeSelectionDuration_LAPS' : 'GameModeSelectionDuration_TIME');
     set(i, 'duration', laps ? clamp(race.laps, ...L.raceLaps, D.race.laps) : clamp(race.minutes, ...L.raceMin, D.race.minutes) * 60);
+    // always written, so a race never keeps the stops of the game's last race by accident
+    const p = pitPlan(race);
+    set(i, 'mandatory_pitstop_count', p.count);
+    set(i, 'mandatory_pitstop_requires_tyre_change', p.tyres);
+    set(i, 'mandatory_pitstop_requires_refuelling', p.fuel);
   };
   const minutes = (v, lim, dflt) => clamp(v, lim[0], lim[1], dflt) * 60;
   if (mode.id === 'practice') { set(0, 'duration', minutes(spec.practiceMin, L.practiceMin, D.practiceMin)); at(0, start); }
@@ -262,7 +284,7 @@ export function buildOrder(spec) {
     const lo = clamp(ai.min, ...L.strength, D.ai.min), hi = clamp(ai.max, ...L.strength, D.ai.max);
     set(0, 'num_opponents', count);
     set(0, 'min_strength', Math.min(lo, hi)); set(0, 'max_strength', Math.max(lo, hi));
-    set(0, 'aggressivness', MODEL.aggression.some((a) => a.id === ai.aggression) ? ai.aggression : 'Safe');
+    set(0, 'aggressivness', aggressionId(ai.aggression));
     set(0, 'single_make', !!ai.singleMake && !custom.length);
     set(0, 'grid_type', 'GameModeSelectionGridType_AUTO');
     if (mode.startPos) set(0, 'starting_position', clamp(race.startPos, 0, count + 1, 0));
@@ -281,7 +303,8 @@ export function buildOrder(spec) {
   order.summary = [mode.label, tlabel, order.car.label].filter(Boolean).join(' · ');
   // for the session report (src/game.js launchConditions); the HUD ignores it
   const st = Math.max(0, Math.min(1435, start));
-  order.conditions = { weather: w.label, dynamic: !!spec.dynamic, grip: grip.label, time: `${String(Math.floor(st / 60)).padStart(2, '0')}:${String(st % 60).padStart(2, '0')}`, mode: mode.label };
+  const pits = mode.race ? pitPlan(race) : null;
+  order.conditions = { ...(pits?.count ? { pitStops: pits.count } : {}), weather: w.label, dynamic: !!spec.dynamic, grip: grip.label, time: `${String(Math.floor(st / 60)).padStart(2, '0')}:${String(st % 60).padStart(2, '0')}`, mode: mode.label };
   // for the race weekend history (src/weekends.js): what was started and roughly how long it runs; the HUD ignores it
   const raceMin = race.type !== 'time' ? clamp(race.laps, ...L.raceLaps, D.race.laps) * 3 : clamp(race.minutes, ...L.raceMin, D.race.minutes);
   const plannedMin = mode.id === 'hotlap' ? 60 : mode.id === 'practice' ? clamp(spec.practiceMin, ...L.practiceMin, D.practiceMin)

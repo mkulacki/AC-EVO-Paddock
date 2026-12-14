@@ -15,6 +15,7 @@ const DEFAULTS = { geminiApiKey: '', geminiModel: 'gemini-2.5-flash', driverName
   probeConfirmed: false, // the driver checked in game that the setup fingerprint / temperatures read right (Setups tab; before 0.6)
   directStart: true, // Race tab starts with AC EVO closed go straight into the session (-startup_season, src/seasons.js) when they can
   autoDrive: false, // after a start from Paddock, the HUD presses Drive on the pit screen
+  eraBests: true, // physics eras (src/eras.js): bests and ideal laps from laps on the current physics (AC EVO 0.10's tyre model) once there is one
   openLastSession: true, // desktop app: when AC EVO closes, bring Paddock to the front on the session just driven (src/server.js)
   updateCheck: true, // once a day, ask GitHub whether a newer Paddock is out (nothing is downloaded; src/updates.js)
   channelChecks: null, // per telemetry group, whether the readings match the game: {group: true|false} (src/channels.js)

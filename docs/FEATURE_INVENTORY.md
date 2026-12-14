@@ -177,3 +177,15 @@ How the platform plan PL1–PL11 (a local operator plan, not in the repo; phase 
 | Sidebar: status under the logo, Live switches folded to an icon row (`side.liveOpen`), Ko-fi as an icon | Built | `public/index.html`, `public/switches.js` |
 | Combo bar across Analysis, Consistency, Progress, Setup history (+ experiments), Coach; Sessions takes `?track=&car=` | Built | `public/app.js` `comboBar` |
 | Sessions ⋯ menu (remove invalid laps); board Beat it! as `button.go` | Built | `public/sessions.js`, `public/leaderboard.js` |
+
+## AC EVO 0.10 follow-ups (2026-12-14, feature/evo-010, unreleased)
+
+| Capability | Status | Where / note |
+| --- | --- | --- |
+| Race tab AI behaviour Safe / Balanced (game value `Normal`; 0.9's `Preview` mapped to it); strength explained as driver selection | Built, in-game check pending | `src/race.js` `aggressionId`, Tests `race-ai-behaviour` |
+| Mandatory pit stops (count, tyre change, refuelling) for races on time of 20 min or more | Built, in-game check pending | `src/race.js` `pitPlan`, Tests `race-pitstops` |
+| Free Roam: Paddock stays out (no recording, HUD, overlay, spotter, brake marks) | Built, in-game check pending | `src/freeroam.js` (log scene line + traffic.roadcache, telemetry name fallback), Tests `rec-freeroam` |
+| Physics eras: bests, ideal laps, HUD reference, spotter, report PBs from the current physics (0.10 tyre model) once there is a lap on it; Home records labelled; setting `eraBests` | Built | `src/eras.js`, `src/service.js` `comboSteps`, `src/report.js` |
+| BMW M4 GT3 setups saved before 0.10 flagged on Setups | Built | `src/eras.js` `SETUP_RESETS` |
+| DRS button tone on the tablet dash | Built | `src/dash.js` (action 1704) |
+| The game's MoTeC logs compared with Paddock's laps (tyres, pressures, brakes, suspension, slip, G) on Tests | Built, untested on a real log (needs Telemetry Laps > 0 in the car setup) | `src/motec.js`, `GET /api/motec` |

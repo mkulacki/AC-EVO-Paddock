@@ -107,7 +107,7 @@ export async function viewReport(view, params, cleanup) {
     </div>
     <div class="tiles">
       <div class="card stat"><span class="k">Best lap${r.best.lapNumber != null ? ` (lap ${r.best.lapNumber})` : ''}</span><span class="v best">${fmt(r.best.ms)}</span>
-        ${imp.newPb ? `<span class="badge best" style="align-self:flex-start;margin-top:4px">New PB ${fmtGap(imp.pbDeltaMs)}</span>` : imp.firstSession ? '<span class="muted" style="font-size:12px">first session here</span>' : `<span class="muted" style="font-size:12px">PB ${fmt(imp.allTimeBeforeMs)} <span class="${cls(imp.pbDeltaMs)}">${fmtGap(imp.pbDeltaMs)}</span></span>`}</div>
+        ${imp.newPb ? `<span class="badge best" style="align-self:flex-start;margin-top:4px">New PB${imp.pbEra ? ` on ${esc(imp.pbEra)}` : ''} ${fmtGap(imp.pbDeltaMs)}</span>` : imp.firstSession ? '<span class="muted" style="font-size:12px">first session here</span>' : imp.firstOnEra ? `<span class="muted" style="font-size:12px" title="AC EVO ${esc(imp.pbEra)} changed the tyre model: your PB here now counts laps on ${esc(imp.pbEra)} only">first session here on ${esc(imp.pbEra)}</span>` : `<span class="muted" style="font-size:12px">PB ${fmt(imp.allTimeBeforeMs)} <span class="${cls(imp.pbDeltaMs)}">${fmtGap(imp.pbDeltaMs)}</span></span>`}</div>
       <div class="card stat"><span class="k">Session average</span><span class="v">${fmt(r.average.cleanMs)}</span><span class="muted" style="font-size:12px">${r.laps.clean} clean laps · all valid ${fmt(r.average.validMs)}</span></div>
       <div class="card stat"><span class="k">Against last session</span><span class="v ${cls(imp.bestDeltaMs)}">${imp.prev ? fmtGap(imp.bestDeltaMs) : '–'}</span><span class="muted" style="font-size:12px">${imp.prev ? `average <span class="${cls(imp.avgDeltaMs)}">${fmtGap(imp.avgDeltaMs)}</span>` : 'no earlier session'}</span></div>
       <div class="card stat"><span class="k">Theoretical best</span><span class="v">${fmt(r.theoretical?.ms)}</span><span class="muted" style="font-size:12px" title="Your best pass of every corner in this session, put together">${r.theoretical ? `${s3(r.theoretical.gapMs)} left on the table` : ''}</span></div>
@@ -127,7 +127,7 @@ export async function viewReport(view, params, cleanup) {
     <div class="card"><h2>Improvement</h2>${imp.prev ? `<div class="tablewrap"><table>
       <thead><tr><th></th><th>This session</th><th>${esc(prevTxt)}</th><th>Change</th></tr></thead>
       <tbody>${improvementRows.map(([k, a, b, d, f]) => `<tr><td>${k}</td><td><b>${f(a)}</b></td><td>${f(b)}</td><td class="${cls(d)}">${d == null ? '–' : fmtGap(d)}</td></tr>`).join('')}
-      <tr><td>All-time best before this session</td><td colspan="2">${fmt(imp.allTimeBeforeMs)}</td><td class="${cls(imp.pbDeltaMs)}">${fmtGap(imp.pbDeltaMs)}</td></tr></tbody></table></div>`
+      <tr><td>${imp.pbEra ? `Best on ${esc(imp.pbEra)} before this session` : 'All-time best before this session'}</td><td colspan="2">${fmt(imp.allTimeBeforeMs)}</td><td class="${cls(imp.pbDeltaMs)}">${fmtGap(imp.pbDeltaMs)}</td></tr></tbody></table></div>`
       : '<p class="muted" style="margin:0">Your first session with this car on this track: the next report compares against this one.</p>'}</div>
 
     <div class="grid-2">${cornerCard('Best corners', r.corners.best, false)}${cornerCard('Weakest corners', r.corners.weakest, true)}</div>

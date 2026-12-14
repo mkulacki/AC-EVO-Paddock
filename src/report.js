@@ -6,6 +6,7 @@
 import { cn } from './cornerlabel.js';
 import * as db from './db.js';
 import * as svc from './service.js';
+import * as eras from './eras.js';
 import { cornerMetrics, lateralOffsets, turnSign, techniqueMetrics } from './analysis.js';
 
 export const MIN_LAPS = 3;               // saved laps a session needs for an automatic report
@@ -193,7 +194,11 @@ export function build(sessionId, { withPrevTargets = true } = {}) {
   // ---- earlier sessions on this track with this car
   const all = db.lapsForCombo(combo.track, combo.layout, combo.car, true).sort((a, b) => a.recorded_at - b.recorded_at);
   const before = all.filter((l) => l.recorded_at < startAt && l.session_id !== sessionId);
-  const allTimeBefore = before.filter((l) => l.valid).reduce((a, b) => (a == null || b.lap_time_ms < a ? b.lap_time_ms : a), null);
+  // physics eras (src/eras.js): a session on the current physics is a PB against laps on the current physics only
+  const eraOnly = svc.eraBestsOn() && S.best && eras.eraOfLap(S.best) === eras.CURRENT;
+  const pbPool = eraOnly ? before.filter((l) => eras.eraOfLap(l) === eras.CURRENT) : before;
+  const pbEra = eraOnly && pbPool.length !== before.length ? eras.ERAS[eras.CURRENT - 1].id : null;
+  const allTimeBefore = pbPool.filter((l) => l.valid).reduce((a, b) => (a == null || b.lap_time_ms < a ? b.lap_time_ms : a), null);
   const prevSessionId = [...before].reverse().find((l) => l.valid)?.session_id ?? null;
   const prevLaps = prevSessionId != null ? all.filter((l) => l.session_id === prevSessionId) : [];
   const P = prevLaps.length ? lapStats(prevLaps) : null;
@@ -292,6 +297,7 @@ export function build(sessionId, { withPrevTargets = true } = {}) {
       sdDeltaMs: P?.sdMs != null && S.sdMs != null ? S.sdMs - P.sdMs : null,
       allTimeBeforeMs: allTimeBefore, pbDeltaMs: allTimeBefore != null ? S.best.lap_time_ms - allTimeBefore : null,
       newPb: allTimeBefore != null && S.best.lap_time_ms < allTimeBefore, firstSession: !before.length,
+      pbEra, firstOnEra: !!pbEra && !pbPool.some((l) => l.valid), // the PB counts laps on this physics only (null = all laps)
     },
     theoretical: theo != null ? { ms: r0(theo), gapMs: r0(S.best.lap_time_ms - theo) } : null,
     consistency,

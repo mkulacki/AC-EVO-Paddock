@@ -44,10 +44,11 @@ export const DEFAULT_BUTTONS = [
 
 // a button's colour on the tablet, by what it does (AC EVO action ids, src/evoinput.js), so a button box can be read
 // at a glance: pit limiter hazard yellow, ignition red, starter green, TC amber, ABS orange, bias cyan, maps purple,
-// lights white, cameras and game UI steel, Paddock's own lime
+// lights white, DRS green (AC EVO 0.10 gave it its own control), cameras and game UI steel, Paddock's own lime
 const TONES = [
   ['pit', [138]], ['ign', [136, 104]], ['start', [137]], ['tc', [140, 142, 149]], ['abs', [144]], ['bias', [148, 235]],
-  ['map', [146, 165, 169, 231, 232, 233, 234, 236, 237, 1700, 1701, 1702, 1703, 1704, 110]],
+  ['map', [146, 165, 169, 231, 232, 233, 234, 236, 237, 1700, 1701, 1702, 1703, 110]],
+  ['drs', [1704]],
   ['light', [120, 121, 131, 132, 133, 134, 135, 139, 155]],
 ];
 const TONE_OF = new Map(TONES.flatMap(([t, ids]) => ids.map((id) => [id, t])));

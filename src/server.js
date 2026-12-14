@@ -70,6 +70,9 @@ import * as benchmarks from './benchmarks.js';
 import { createKeys, parse as parseKey } from './keys.js';
 import { createEvoInput } from './evoinput.js';
 import { createDash, DEFAULT_BUTTONS } from './dash.js';
+import * as freeroam from './freeroam.js';
+import * as eras from './eras.js';
+import * as motec from './motec.js';
 import { pipeline } from 'node:stream/promises';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -98,9 +101,10 @@ const hud = new LiveHud(recorder);
 // TC / ABS / ESC levels and assists per lap, reported by the in-game HUD (src/aids.js)
 const aidsTracker = createAidsTracker({ recorder });
 // live data + the HUD's look (parts, size, opacity); with the kill switch on, no live data at all (src/assist.js)
-const hudSnapshot = () => assist.gate({ ...hud.snapshot(), cfg: settings.hudConfig() });
+// Free Roam (src/freeroam.js): Paddock stays out of it, so the HUD and the overlay are off there too
+const hudSnapshot = () => assist.gate({ ...hud.snapshot(), cfg: settings.hudConfig() }, assist.isOff() || freeroam.active());
 // the in-game HUD also hides with the sidebar's "In-game HUD" switch (settings.hudGameOff); the overlay does not
-const gameHudSnapshot = () => assist.gate({ ...hud.snapshot(), cfg: settings.hudConfig() }, assist.isOff() || settings.get().hudGameOff === true);
+const gameHudSnapshot = () => assist.gate({ ...hud.snapshot(), cfg: settings.hudConfig() }, assist.isOff() || freeroam.active() || settings.get().hudGameOff === true);
 // in-game HUD: data via the live slot files, commands via the game log (the game's UI cannot do HTTP)
 const runCommand = (c) => {
   try {
@@ -118,11 +122,12 @@ let bridge = null; // the in-game HUD bridge (its stats go to Integration health
 if (mockIdx < 0 || process.env.ACE_BRIDGE) {
   hudInstall.startAuto(); // keeps the App Loader and the in-game HUD installed and current while the game is closed
   bridge = new GameBridge({ snapshot: () => ({ ...gameHudSnapshot(), order: game.currentOrder(), drive: game.driveRequest() }), onCommand: runCommand,
-    onLaunchEvent: game.onLaunchEvent, onCatalogue: race.onCatalogue, onSeason: onSeasonLine }).start();
+    onLaunchEvent: game.onLaunchEvent, onCatalogue: race.onCatalogue, onSeason: onSeasonLine, onScene: (line) => freeroam.onLogLine(line) }).start();
 }
 // direct starts (src/seasons.js): the game saved the session it just started, so the next start of it can skip the menus
 function onSeasonLine(kind, file) {
   game.onSeasonLine(kind, file);
+  if (kind === 'menu') freeroam.onMenu();
   if (kind === 'saved' && /last_season/i.test(file)) {
     setTimeout(() => {
       try { const k = seasons.capture(); if (k?.kept.length) console.log(`[launch] kept for direct starts: ${k.kept.join(', ')} (${k.track} ${k.layout}, ${k.carId})`); }
@@ -146,6 +151,7 @@ updates.setCurrent(VERSION);
 // telemetry checks are measured against the game version and readers in use now (PL4.1, src/channels.js)
 channels.configure({ gameVersion: () => game.gameVersion(), hudVersion: () => hudInstall.installedVersion() });
 experiments.configure({ gameVersion: () => game.gameVersion() });
+svc.configure({ eraBests: () => settings.get().eraBests }); // physics eras (src/eras.js)
 try { if (channels.migrate()) console.log('[channels] earlier telemetry checks kept as records without a game version: check them again in Setups'); } catch (e) { console.log(`[channels] checks not migrated: ${e.message}`); }
 if (mockIdx < 0 || process.env.PADDOCK_UPDATE_CHECK) updates.schedule(VERSION);
 if (db.restoreResult) console.log(`[backup] restore at start: ${db.restoreResult.ok ? `done (${db.restoreResult.files.join(', ')})` : `FAILED: ${db.restoreResult.error}`}`);
@@ -246,7 +252,7 @@ const clients = new Set();
 const broadcast = (type, data) => { const msg = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`; for (const c of clients) c.write(msg); };
 // audio brake spotter: the open Paddock page plays what it says (sound and volume travel with each cue)
 // PL9: nothing is said while the kill switch is on or the telemetry has stopped changing
-const spotter = createSpotter({ config: settings.spotterConfig, blocked: () => (assist.isOff() ? 'off' : hud.telemetryStale() ? 'stale' : null),
+const spotter = createSpotter({ config: settings.spotterConfig, blocked: () => (assist.isOff() ? 'off' : freeroam.active() ? 'freeroam' : hud.telemetryStale() ? 'stale' : null),
   emit: (cue) => { const c = settings.spotterConfig(); broadcast('spotter', { ...cue, sound: c.sound, volume: c.volume }); } });
 // own brake marks: marking them with a wheel button / keyboard shortcut, or from the brake pedal on one lap.
 // The confirmation sounds go through the spotter's channel (always beeps, also when the spotter is off).
@@ -454,17 +460,23 @@ setInterval(() => {
   try {
     source.tick?.();
     const f = source.read();
-    if (!f) { recorder.state.connected = false; recorder.state.status = 'waiting for game'; return; }
+    if (!f) { recorder.state.connected = false; recorder.state.status = 'waiting for game'; freeroam.reset(); return; }
     // game closed or frozen: packet id stops changing
     if (f.packetId !== lastPacket) { lastPacket = f.packetId; lastPacketChange = Date.now(); stale = false; }
     else if (Date.now() - lastPacketChange > 3000 && f.status !== 3) {
-      if (!stale) { stale = true; recorder.endSession(); }
+      if (!stale) { stale = true; recorder.endSession(); freeroam.reset(); }
       recorder.state.status = 'game not running';
       return;
     }
     recorder.state.packetAt = lastPacketChange; // the HUD labels telemetry that stopped changing (PL9, src/live.js freshness)
     // recording off (D-PL5-19): telemetry.db was made by a newer Paddock; the game is seen, nothing is recorded or worked on
     if (db.blocked) { Object.assign(recorder.state, { connected: true, lastFrameAt: Date.now(), status: 'recording off' }); return; }
+    // Free Roam (src/freeroam.js): nothing is recorded or worked on there; a session that was open is closed
+    if (freeroam.check(f)) {
+      if (recorder.session) recorder.endSession();
+      Object.assign(recorder.state, { connected: true, lastFrameAt: Date.now(), status: 'free roam' });
+      return;
+    }
     lastFrame = f;
     recorder.onFrame(f);
     setupTracker.onFrame(f);
@@ -968,6 +980,12 @@ async function route(req, res) {
     return send(res, 200, { ...out, ...ai.splitConfidence(out.text), at: Date.now() });
   }
   // ---- in-game tests (Tests page): the driver's own answers, with the versions they were given on (src/ingametests.js)
+  // the game's own MoTeC logs against Paddock's laps of the same minutes (src/motec.js): evidence for the Tests page
+  if (p === '/api/motec' && m === 'GET') {
+    const lapsBetween = (from, to) => db.listLaps().filter((l) => l.source === 'local' && l.recorded_at >= from && l.recorded_at <= to)
+      .sort((a, b) => a.recorded_at - b.recorded_at).map((l) => db.getLap(l.id)).filter(Boolean);
+    try { return send(res, 200, motec.checkAll({ aceDir: ACE, lapsBetween })); } catch (e) { return send(res, 500, { error: e.message }); }
+  }
   if (p === '/api/ingametests') {
     const safe = (f, d = null) => { try { return f(); } catch { return d; } };
     const ctx = () => ({ game: safe(() => game.gameVersion()), paddock: VERSION, hud: safe(() => hudInstall.installedVersion()), running: safe(() => game.status().running, false) });
@@ -1162,6 +1180,12 @@ async function route(req, res) {
           recent: a.items.filter((x) => x.unlockedAt != null).sort((x, y) => y.unlockedAt - x.unlockedAt).slice(0, 3) } };
     });
     const d = svc.dashboard();
+    // physics eras (src/eras.js): for a month after an update that changed every car, say why older records are labelled
+    const era = eras.ERAS[eras.CURRENT - 1];
+    if (era && settings.get().eraBests !== false && Date.now() - era.date < 30 * 86400e3) {
+      const old = d.records.filter((r) => r.bestEra).length;
+      if (old) add('info', `${era.label} brought ${era.change}, so ${old} of your records were set on older physics. Once you drive a car and track on ${era.id}, your HUD reference, spotter and ideal lap there come from your ${era.id} laps.`, '#/settings', 'Settings → Best laps');
+    }
     // PL5: the practice objective for the last car and track driven: an open goal or challenge there, else its training
     // plan, else its newest report's targets, else any open goal. The last session's own notes and tags.
     const last = d.recentSessions[0];
@@ -1399,12 +1423,13 @@ async function route(req, res) {
       if (body.markButton !== undefined && body.markButton !== null) delete body.markButton; // set only by /api/wheel/capture
       delete body.channelChecks; delete body.probeConfirmed; // set only by /api/setupcheck/confirm
       for (const k of sensitive.SIGN_IN_FIELDS) delete body[k]; // set only by the Steam sign-in (src/sensitive.js)
-      const oldPath = settings.get().gamePath, oldKey = settings.get().markKey, oldAssistKey = settings.get().assistKey;
+      const oldPath = settings.get().gamePath, oldKey = settings.get().markKey, oldAssistKey = settings.get().assistKey, oldEra = settings.get().eraBests;
       delete body.assistOff; // the kill switch goes through /api/assist (it acts at once, also when the file cannot be saved)
       delete body.hudLayouts; // through /api/hudlayouts (checked there)
       delete body.autoBackup; // through /api/backup/schedule (checked there)
       settings.update(body);
       if (settings.get().gamePath !== oldPath) { trackdata.reset(); svc.invalidate(); }
+      else if (settings.get().eraBests !== oldEra) svc.invalidate(); // bests and ideal laps are worked out again
       if (settings.get().markKey !== oldKey) bindMarkKey();
       if (settings.get().assistKey !== oldAssistKey) bindAssistKey();
     }

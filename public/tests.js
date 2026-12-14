@@ -4,7 +4,7 @@
 // (src/ingametests.js): after a game update (or a HUD update, for HUD tests) a test asks to be checked again.
 // The telemetry readings (the former Check drive page, public/checkdrive.js) are one section of this page.
 // "Copy results" gives a plain-text list for a bug report. Nothing is sent anywhere.
-import { esc, api, post } from './util.js';
+import { esc, api, post, fmt } from './util.js';
 import { mountCheckDrive } from './checkdrive.js';
 
 // needs: what must be in place first; hud: the answer goes stale when the Paddock HUD version changes;
@@ -23,6 +23,10 @@ const GROUPS = [
       see: 'AC EVO starts (or switches) straight into practice with that car, track, time and weather. The Paddock HUD shows on track.' },
     { id: 'race-quick', title: 'Race tab: Quick race with your own grid', do: ['Choose Quick race, set the opponents, and under Their cars pick the cars yourself.', 'Start.'],
       see: 'The race starts with the number of AI cars you set, driving the cars you picked.' },
+    { id: 'race-ai-behaviour', title: 'Race tab: AI behaviour Balanced (AC EVO 0.10)', do: ['Choose Quick race, set Behaviour to Balanced.', 'Start, then open the race settings in the game (or look at the AI as it drives).'],
+      see: 'The game shows Balanced as the opponent behaviour, not Safe.' },
+    { id: 'race-pitstops', title: 'Race tab: mandatory pit stops (AC EVO 0.10)', do: ['Choose Quick race, set the race length to Time, 20 minutes or more.', 'Set Pit stops to 1 mandatory stop with "must change tyres" ticked, and start.'],
+      see: 'The game shows a mandatory pit stop for the race (with a tyre change), and the race result counts it.' },
     { id: 'race-weekend', title: 'Race tab: Race weekend', do: ['Choose Race weekend, set the length of practice, qualifying, warm-up and race.', 'Start.'],
       see: 'The weekend runs its sessions in that order with those lengths.' },
     { id: 'race-running', title: 'Start a new session while one is running', do: ['While you are in a session in AC EVO, start another one from the Race tab.'],
@@ -82,6 +86,8 @@ const GROUPS = [
       see: 'Each lap appears on Sessions while you drive, with the same time as the game\'s timing screen, and invalid laps marked as in the game.' },
     { id: 'rec-pause', title: 'Pausing recording', do: ['Switch Record laps off in the sidebar and finish a lap.', 'Switch it on again and finish another.'],
       see: 'While off, the status line is amber ("Not recording") and that lap is not saved; the next one is.' },
+    { id: 'rec-freeroam', title: 'Free Roam: Paddock stays out of it (AC EVO 0.10)', do: ['With the HUD and the spotter switched on, drive in Free Roam (Eifel) for a few minutes.', 'Then go back to the menu and start a normal session.'],
+      see: 'In Free Roam the Paddock HUD is hidden, no cues play, the status line says Free Roam and no session or lap is saved. In the normal session everything is back.' },
     { id: 'rec-share', title: 'Your best lap reaches the online board', needs: 'Signed in with Steam, Share laps online on', do: ['Drive a valid lap that beats your best on a board.'],
       see: 'Within a minute it is on Leaderboards (and in Recent laps).' },
   ] },
@@ -171,7 +177,7 @@ export async function viewTests(view, cleanup) {
     // the first test still to check opens by itself on the first draw
     const first = firstOpen ? ALL.find((t) => ['todo', 'again'].includes(stateOf(t, d.results[t.id], d))) : null;
     firstOpen = false;
-    const keepTelemetry = groupsEl.querySelector('#tstTelemetry');
+    const keepTelemetry = groupsEl.querySelector('#tstTelemetry'), keepMotec = groupsEl.querySelector('#tstMotec');
     groupsEl.querySelectorAll('[data-group]').forEach((x) => x.remove());
     let html = '';
     for (const g of GROUPS) {
@@ -190,8 +196,35 @@ export async function viewTests(view, cleanup) {
     tel.dataset.group = 'telemetry';
     tel.hidden = filter !== 'all' && !(filter === 'broken' && cd?.problems) && !(filter === 'open' && cd && cd.finished < cd.total);
     if (!keepTelemetry) mountCheckDrive(tel, cleanup, (p) => { const changed = !cd || p.finished !== cd.finished || p.total !== cd.total || p.problems !== cd.problems; cd = p; if (changed) drawTop(); });
+    // the game's own MoTeC logs, right after the telemetry readings they back up (drawn once, like them)
+    let mo = keepMotec;
+    if (!mo) { mo = document.createElement('section'); mo.id = 'tstMotec'; mo.className = 'card tst-group'; mountMotec(mo); }
+    tel.after(mo);
+    mo.dataset.group = 'motec';
+    mo.hidden = tel.hidden;
     const anyTest = !!groupsEl.querySelector('section[data-group]');
     if (!anyTest && tel.hidden) groupsEl.insertAdjacentHTML('afterbegin', '<div class="card tst-none" data-group="none"><p class="muted" style="margin:0">Nothing here with this filter.</p></div>');
+  }
+
+  // ---- the game's own telemetry (MoTeC logs, src/motec.js): a second opinion on the readings Paddock cannot check
+  const VERDICT = { match: ['works', 'Matches'], swapped: ['again', 'Matches the other way round'], differs: ['broken', 'Differs'] };
+  async function mountMotec(el) {
+    el.innerHTML = `<div class="row"><h2 style="margin:0">The game's own telemetry (MoTeC)</h2><span class="muted">· a second opinion on the readings above</span><span class="spacer"></span><button class="small" data-motec-again>Check again</button></div><div data-motec-body><p class="muted">Reading AC EVO's MoTeC logs…</p></div>`;
+    el.querySelector('[data-motec-again]').onclick = () => mountMotec(el);
+    const body = el.querySelector('[data-motec-body]');
+    let r;
+    try { r = await api('/api/motec'); } catch (e) { body.innerHTML = `<p class="error">${esc(e.message)}</p>`; return; }
+    const how = `<p class="muted" style="margin:8px 0 0">AC EVO writes its own telemetry log for as many laps as the car setup says. In the game's setup screen, set <b>Electronics → Telemetry Laps</b> to 2 or more, save the setup, and drive those laps with Paddock open. Paddock then lines its own laps up with the game's log and compares tyre temperatures and pressures, brake temperatures, suspension travel, slip and G wheel by wheel. When a group matches on every lap, mark it as matching in Telemetry readings above.</p>`;
+    if (!r.logs.length) {
+      body.innerHTML = `<p style="margin:8px 0 0">${r.found ? `Found ${r.found} log${r.found === 1 ? '' : 's'} from the game, but none holds any laps yet (Telemetry Laps was 0).` : 'No MoTeC logs from the game yet.'}</p>${how}`;
+      return;
+    }
+    body.innerHTML = r.logs.map((g) => `<div class="tst-motec" style="margin-top:12px"><b>${esc(g.car)}</b> <span class="muted">· ${esc(g.track)} · ${esc(new Date(g.startMs ?? g.mtime).toLocaleString())} · ${g.seconds} s logged</span>
+      ${g.laps.length ? g.laps.map((l) => `<div style="margin:6px 0 0 12px"><span>Lap ${fmt(l.lapTimeMs)}</span>
+        ${!l.aligned ? ` <span class="muted">· ${esc(l.reason || 'not lined up')}</span>` : ` <span class="muted">· lined up, speed within ${l.speedErrKmh} km/h</span>
+        <table class="tst-motec-t" style="margin-top:4px"><tbody>${l.groups.map((x) => `<tr><td>${esc(x.what)}</td><td class="muted">typical gap ${x.diff}${x.unit ? ' ' + esc(x.unit) : ''} (allowed ${x.tol})</td>
+          <td><span class="tst-badge ${VERDICT[x.verdict][0]}">${VERDICT[x.verdict][1]}</span>${x.note ? ` <span class="muted">${esc(x.note)}</span>` : ''}</td></tr>`).join('')}</tbody></table>`}</div>`).join('')
+        : '<div class="muted" style="margin:4px 0 0 12px">No Paddock lap was saved while this log ran.</div>'}</div>`).join('') + how;
   }
 
   async function answer(id, state, note, btn) {

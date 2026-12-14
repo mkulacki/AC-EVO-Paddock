@@ -101,8 +101,8 @@ export async function viewHome(view, cleanup) {
 
   const records = `<div class="card"><h2>Your records</h2><div class="tablewrap"><table class="home-rec"><thead><tr><th>Track</th><th>Car</th><th>Best lap</th><th title="Your best corners, from any lap, put together">Ideal lap</th><th title="Best lap minus ideal lap">Could gain</th><th title="Performance score of your last ${d.scoreLaps} laps here, 0–100 (calculated). ${esc(d.scoreFormula || '')}">Score</th><th>Laps</th><th>Last driven</th><th></th></tr></thead>
     <tbody>${d.records.map((c) => `<tr><td>${combo(c)}</td><td>${esc(prettyName(c.car))}</td>
-      <td>${c.bestMs != null ? `<b class="best">${fmt(c.bestMs)}</b>` : '<span class="muted">no valid lap</span>'}</td>
-      <td>${c.idealMs ? fmt(c.idealMs) : '–'}</td><td>${c.idealMs && c.bestMs ? fmtGap(c.bestMs - c.idealMs) : '–'}</td>
+      <td>${c.bestMs != null ? `<b class="best">${fmt(c.bestMs)}</b>${c.bestEra ? ` <span class="badge" title="Set ${esc(c.bestEra)}: AC EVO 0.10 changed the tyre model of every car">${esc(c.bestEra)}</span>${c.eraBestMs ? `<span class="muted s" style="display:block">on 0.10: ${fmt(c.eraBestMs)}</span>` : ''}` : ''}` : '<span class="muted">no valid lap</span>'}</td>
+      <td>${c.idealMs ? fmt(c.idealMs) : '–'}</td><td>${c.idealMs && (c.gainBaseMs ?? c.bestMs) ? fmtGap((c.gainBaseMs ?? c.bestMs) - c.idealMs) : '–'}</td>
       <td>${scoreCell(c)}</td><td>${c.validLaps}<span class="muted"> / ${c.laps}</span></td><td class="muted">${esc(ago(c.lastAt))}</td>
       <td style="white-space:nowrap"><button class="small go beat" data-beat="${esc(c.key)}" title="Start a practice session on this car and track in AC EVO now (90 minutes, clear weather, optimum grip)">Beat it</button>
         <span class="rec-links"><a href="#/progress?combo=${encodeURIComponent(c.key)}">Progress</a>${c.bestLapId && c.idealMs ? `<a href="#/compare?laps=${c.bestLapId}&ref=ideal">Best against ideal</a>` : ''}</span></td></tr>`).join('')}</tbody></table></div></div>`;

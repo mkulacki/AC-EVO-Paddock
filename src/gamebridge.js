@@ -77,6 +77,8 @@ const CAT_TAG = '[TrainerHUD-cat] '; // chunks of the game catalogue (Race tab s
 const SEASON_LOADED = 'loaded into SeasonDefinition';
 const SEASON_SAVED = 'SeasonDefinition saved into';
 const MENU_PAGE = 'goTo menu.html';
+// the map that loads ("[LoadingProfiler] ===== Loading started: content\tracks\<folder>\<scene>.scene"): Free Roam (src/freeroam.js)
+const SCENE_LOAD = 'Loading started: ';
 
 export const slotFile = (k, dir = APP_DIR) => path.join(dir, `live${k}.json`);
 
@@ -90,13 +92,14 @@ export function padLive(json, size = LIVE_SIZE) {
 
 export class GameBridge {
   // appDir / logDir / now / writeSlot / log: for tests (scratch folders, a simulated clock, slow or failing writes)
-  constructor({ snapshot, onCommand, onLaunchEvent, onCatalogue, onSeason, appDir = APP_DIR, logDir = LOG_DIR, now = Date.now,
+  constructor({ snapshot, onCommand, onLaunchEvent, onCatalogue, onSeason, onScene, appDir = APP_DIR, logDir = LOG_DIR, now = Date.now,
     mono = () => performance.now(), writeSlot = (file, buf) => fs.writeFileSync(file, buf), log = console }) {
     this.snapshot = snapshot;
     this.onCommand = onCommand;
     this.onLaunchEvent = onLaunchEvent || (() => {});
     this.onCatalogue = onCatalogue || (() => {});
     this.onSeason = onSeason || (() => {});
+    this.onScene = onScene || (() => {});
     this.appDir = appDir; this.logDir = logDir; this.now = now; this.mono = mono; this.writeSlot = writeSlot; this.out = log;
     this.slotAt = new Array(SLOTS).fill(-Infinity); // when each slot was last written (wall clock)
     this.slotKey = new Array(SLOTS).fill(null);     // the stateKey each slot holds
@@ -204,6 +207,7 @@ export class GameBridge {
         if (line.includes(SEASON_LOADED)) { this.onSeason('loaded', line.match(/"([^"]+)"/)?.[1] || ''); continue; }
         if (line.includes(SEASON_SAVED)) { this.onSeason('saved', line.match(/"([^"]+)"/)?.[1] || ''); continue; }
         if (line.includes(MENU_PAGE)) { this.onSeason('menu', ''); continue; }
+        if (line.includes(SCENE_LOAD)) { this.onScene(line); continue; }
         const ci = line.indexOf(CAT_TAG);
         if (ci >= 0) { try { this.onCatalogue(JSON.parse(line.slice(ci + CAT_TAG.length).trim())); } catch { /* partial line */ } continue; }
         const i = line.indexOf(CMD_TAG);
