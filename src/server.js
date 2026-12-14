@@ -190,7 +190,7 @@ function lapsForCatalogue(carId, trackId, layout = null) {
     return hit.get(k);
   });
 }
-function setupTelemetry(setup, trackId, layout) {
+function setupTelemetry(setup, trackId, layout, sessionId = null) {
   const laps = lapsForCatalogue(setup.carId, trackId, layout);
   if (!laps.length) return null;
   const valid = laps.filter((l) => l.valid);
@@ -205,11 +205,14 @@ function setupTelemetry(setup, trackId, layout) {
     out.by_setup_data_quality = channels.forAi(['setupProbe', 'conditions']);
     out.by_setup_note = `Setups are recognised from pit-box readings (${channels.trusted('setupProbe') ? 'checked against the game' : 'not checked against the game yet'}). this_setup = the laps driven with this setup's current values; this_setup_other_values = the same file with other (older) or unknown values. "Standard" = no saved setup matched; "Not recorded" = no setup recorded for those laps.`;
   } catch (e) { out.by_setup_note = `not available: ${e.message}`; }
-  // what the car did in the latest session with car data (tyres, brakes, suspension, balance)
-  for (const sid of [...new Set(laps.map((l) => l.session_id).filter(Boolean))].slice(0, 5)) {
+  // what the car did in the latest session with car data (tyres, brakes, suspension, balance); the session the driver
+  // asks from (session page → Car & setup, or picked in Setups) comes first
+  const sids = [...new Set(laps.map((l) => l.session_id).filter(Boolean))];
+  const chosen = sessionId && sids.includes(sessionId) ? sessionId : null;
+  for (const sid of [...(chosen ? [chosen] : []), ...sids.filter((x) => x !== chosen).slice(0, 5)]) {
     try {
       const r = carreport.build(sid);
-      if (r.available) { out.car_behaviour_latest_session = { session_laps: r.laps, setup_driven: channels.usable('setupProbe') ? laps.find((l) => l.session_id === sid)?.setup_name ?? 'unknown' : 'left out: setup recognition known to be wrong', ...carreport.forAi(r) }; break; }
+      if (r.available) { out.car_behaviour_latest_session = { ...(sid === chosen ? { chosen_by_driver: true } : {}), session_laps: r.laps, setup_driven: channels.usable('setupProbe') ? laps.find((l) => l.session_id === sid)?.setup_name ?? 'unknown' : 'left out: setup recognition known to be wrong', ...carreport.forAi(r) }; break; }
     } catch { /* skip */ }
   }
   if (best) {
@@ -218,6 +221,30 @@ function setupTelemetry(setup, trackId, layout) {
       const lap = cmp.laps.find((l) => l.id === best.id);
       if (lap) out.best_lap_vs_ideal = ai.buildSummary(cmp, lap);
     } catch (e) { out.note = e.message; }
+  }
+  return out;
+}
+
+// Setups → Recent sessions: the newest session of each car + track combo (own laps only), newest first
+function recentSetupSessions(limit) {
+  const out = [], seen = new Set();
+  for (const s of db.listSessions()) {
+    if (out.length >= limit) break;
+    const key = `${s.track}|${s.layout}|${s.car}`;
+    if (seen.has(key)) continue;
+    const laps = db.lapsOfSession(s.id).filter((l) => l.source === 'local');
+    if (!laps.length) continue;
+    const car = cars.match(s.car), h = trackdata.find(s.track, s.layout);
+    if (!car?.id || !h) continue; // not in the game's catalogue: the Setups page cannot open it
+    seen.add(key);
+    const valid = laps.filter((l) => l.valid);
+    out.push({
+      session: s.id, at: s.started_at ?? laps[0].recorded_at, laps: laps.length,
+      best: valid.length ? Math.min(...valid.map((l) => l.lap_time_ms)) : null,
+      carId: car.id, carName: car.brand ? `${car.brand} ${car.name}` : car.name || s.car,
+      trackId: h.track.id, trackName: h.track.name, layout: h.layout.key, layoutName: h.track.layouts.length > 1 ? h.layout.name : null,
+      setup: setups.setupOfSession(s.id),
+    });
   }
   return out;
 }
@@ -845,12 +872,14 @@ async function route(req, res) {
       if (p === '/api/setups/copy' && m === 'POST') { const { id, track } = await readJson(req); return send(res, 200, setups.copyTo(id, track)); }
       // the AI setup engineer: proposes changes (nothing is saved until the driver saves them as a new setup)
       if (p === '/api/setups/ai' && m === 'POST') {
-        const { id, problem, track, layout } = await readJson(req);
+        const { id, problem, track, layout, session } = await readJson(req);
         const d = setups.detail(id);
         if (!d) throw new Error('Setup not found');
         if (!d.values) throw new Error(d.error || 'The values of this setup could not be read');
-        return send(res, 200, await ai.setupEngineer({ setup: d, problem, telemetry: setupTelemetry(d, track || d.track.id, layout) }));
+        return send(res, 200, await ai.setupEngineer({ setup: d, problem, telemetry: setupTelemetry(d, track || d.track.id, layout, Number(session) || null) }));
       }
+      // the latest sessions, one per car and track, with the ids the Setups page knows: picks both in one click
+      if (p === '/api/setups/recent' && m === 'GET') return send(res, 200, { sessions: recentSetupSessions(Math.min(20, Number(q.get('limit')) || 6)) });
       if (p === '/api/setups/export') {
         const { buf, filename } = setups.exportFile(q.get('id'));
         res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': `attachment; filename="${filename.replace(/["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(filename)}` });
