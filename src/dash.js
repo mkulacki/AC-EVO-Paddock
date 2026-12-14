@@ -42,6 +42,22 @@ export const DEFAULT_BUTTONS = [
   ['120:2', 'Lights'], ['155:2', 'Wipers'], ['520:0', 'Game HUD'], ['427:0', 'Look back', 'hold'],
 ].map(([action, label, mode = 'tap'], i) => ({ id: `b${i + 1}`, kind: 'game', action, label, mode }));
 
+// a button's colour on the tablet, by what it does (AC EVO action ids, src/evoinput.js), so a button box can be read
+// at a glance: pit limiter hazard yellow, ignition red, starter green, TC amber, ABS orange, bias cyan, maps purple,
+// lights white, cameras and game UI steel, Paddock's own lime
+const TONES = [
+  ['pit', [138]], ['ign', [136, 104]], ['start', [137]], ['tc', [140, 142, 149]], ['abs', [144]], ['bias', [148, 235]],
+  ['map', [146, 165, 169, 231, 232, 233, 234, 236, 237, 1700, 1701, 1702, 1703, 1704, 110]],
+  ['light', [120, 121, 131, 132, 133, 134, 135, 139, 155]],
+];
+const TONE_OF = new Map(TONES.flatMap(([t, ids]) => ids.map((id) => [id, t])));
+export function toneOf(b) {
+  if (b.kind === 'paddock') return 'paddock';
+  if (b.kind !== 'game') return 'key';
+  const id = Number(String(b.action).split(':')[0]);
+  return TONE_OF.get(id) ?? ((id >= 400 && id < 600) || [159, 161, 167].includes(id) ? 'view' : 'key');
+}
+
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const cleanText = (s, max) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, max) : ''); // eslint-disable-line no-control-regex
 const num = (v, lo, hi) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, Math.round(+v))) : null);
@@ -179,7 +195,7 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
 
   // ---------------------------------------------------------------- buttons and actions
   const buttonView = () => cfg.buttons.map((b) => {
-    const out = { id: b.id, kind: b.kind, label: b.label, mode: b.mode };
+    const out = { id: b.id, kind: b.kind, label: b.label, mode: b.mode, tone: toneOf(b) };
     if (b.kind === 'game') { const k = evo?.keyFor(b.action); out.action = b.action; out.key = k?.spec ?? null; }
     if (b.kind === 'key') out.key = b.key;
     if (b.kind === 'paddock') out.paddock = b.paddock;

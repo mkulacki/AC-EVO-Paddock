@@ -32,6 +32,12 @@ Tests: `test/tabletdash.test.js`.
   WebSocket server built in, and button presses go as small POSTs over the same keep-alive connection.
 - **Kill switch.** While the PL9 kill switch is on, frames carry no delta, reference or predicted time. What the car's
   own dash shows (speed, gear, revs, fuel, tyres) stays.
+- **No live data.** The Drive screen says why, from Paddock's telemetry state: *In the menus*, *Paused*, *Replay*,
+  *AC EVO is not running*, *Waiting for AC EVO*, *Telemetry stopped*.
+- **Button colours** (2026-12-14), by what a button does (`toneOf` in `src/dash.js`): pit limiter yellow with hazard
+  stripes, ignition red, starter green, TC amber, ABS orange, brake bias cyan, maps (engine, ERS, diff, dampers)
+  purple, lights and wipers white, cameras and game UI steel, keys of your choice graphite. On the Paddock screen,
+  switches are dark keys with a status light, one-shot actions have a lime strip.
 
 ## Pairing
 
