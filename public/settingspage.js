@@ -128,6 +128,8 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
       <label>Coach language</label><input id="language" value="${esc(s.language)}" placeholder="English">
       <label>When the game closes</label><label class="row"><input type="checkbox" id="openLast" ${s.openLastSession !== false ? 'checked' : ''}> Open the session I just drove<span id="openLastSaved" class="muted"></span></label>
       <div class="hint">Desktop app: Paddock comes to the front on that session's page (telemetry, report, laps). Only if laps were saved while the game was open.</div>
+      <label>Best laps</label><label class="row"><input type="checkbox" id="eraBests" ${s.eraBests !== false ? 'checked' : ''}> Use only laps on the current physics (AC EVO 0.10) for best and ideal laps, once I have one<span id="eraBestsSaved" class="muted"></span></label>
+      <div class="hint">AC EVO 0.10 changed the tyre model of every car, so older laps are not a fair target. This applies to the HUD reference, the spotter, Lap analysis and Compare. Older laps are kept, and you can still compare with them by hand. Until you drive a lap on 0.10, your older best is used and labelled as such.</div>
       <label>AC EVO folder</label><input id="gamePath" value="${esc(s.gamePath || '')}" placeholder="found automatically through Steam">
       <div class="hint">Track data (maps, edges, corners) is read from the game's content.kspkg in this folder, read-only.</div>
       <label>Game files folder</label><input id="aceDir" value="${esc(s.aceDir || '')}" placeholder="${esc(s.aceAuto || 'found automatically')}">
@@ -239,6 +241,9 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
       else $('#mbName').textContent = r.devices.length ? 'No button pressed. Try again.' : 'No wheel or controller found.';
     } catch (err) { $('#mbName').textContent = err.message; }
     btn.disabled = false;
+  };
+  $('#eraBests').onchange = async (e) => {
+    try { await post('/api/settings', { eraBests: e.target.checked }); $('#eraBestsSaved').textContent = ' Saved ✓'; } catch (err) { $('#eraBestsSaved').textContent = ' ' + err.message; }
   };
   $('#openLast').onchange = async (e) => {
     try { await post('/api/settings', { openLastSession: e.target.checked }); $('#openLastSaved').textContent = ' Saved ✓'; } catch (err) { $('#openLastSaved').textContent = ' ' + err.message; }

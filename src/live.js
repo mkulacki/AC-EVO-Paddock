@@ -12,9 +12,17 @@ import * as marks from './brakemarks.js';
 import { perf } from './perf.js';
 import { summary as statSummary } from './stats.js';
 import { RULES as ANALYSIS_RULES } from './opportunities.js';
+import { ERAS, CURRENT } from './eras.js';
 
 const MODES = ['best', 'ideal', 'session', 'board']; // board (TL7): a leaderboard lap, when Settings asks for one
 const LABELS = { best: 'All-time best', ideal: 'Ideal lap', session: 'Session best', board: 'Leaderboard lap' };
+// the best lap's label when physics eras matter (src/eras.js): "Best on 0.10" once older laps are left out, "Best
+// (before 0.10)" while every lap is older than the current physics; null = the usual label
+function eraRefLabel(era) {
+  if (!era || era.index == null) return null;
+  if (era.current) return era.older ? `Best on ${ERAS[CURRENT - 1].id}` : null;
+  return `Best (before ${ERAS[era.index]?.id ?? ERAS[CURRENT - 1].id})`;
+}
 const TREND_WINDOW_MS = 1000;
 const CORNER_SHOW_MS = 8000;
 const SAVED_SHOW_MS = 8000;
@@ -147,7 +155,7 @@ export class LiveHud {
     const refs = { corners: info.corners, best: null, ideal: null, session: null, board: null };
     if (info.best) {
       const e = svc.getResampled(info.best.id);
-      if (e) refs.best = { id: info.best.id, timeMs: info.best.lap_time_ms, at: info.best.recorded_at, R: e.R };
+      if (e) refs.best = { id: info.best.id, timeMs: info.best.lap_time_ms, at: info.best.recorded_at, R: e.R, label: eraRefLabel(info.era) };
     }
     if (info.ideal) refs.ideal = { id: 'ideal', timeMs: info.ideal.timeMs, R: info.ideal.R };
     if (sb) {
@@ -388,7 +396,7 @@ export class LiveHud {
         lapNumber: lap.lapNumber, d: delta?.d ?? null, speed: Math.round(f.speed || 0), gear: f.gear ?? null, length: ref?.R.L ?? f.trackLength,
       } : null,
       ref: {
-        mode: this.mode, label: (this.mode === 'board' && ref?.label) || LABELS[this.mode], timeMs: ref?.timeMs ?? null,
+        mode: this.mode, label: ((this.mode === 'board' || this.mode === 'best') && ref?.label) || LABELS[this.mode], timeMs: ref?.timeMs ?? null,
         available: Object.fromEntries(MODES.map((m) => [m, !!refs?.[m]])),
       },
       delta: delta && ref ? { ms: delta.ms, rate: delta.rate, predictedMs: ref.timeMs + delta.ms } : null,

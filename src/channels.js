@@ -53,7 +53,7 @@ export const GROUPS = {
   assists: { label: 'Assists: automatic gearbox, auto-clutch, stability control, ideal line', confirmable: true, via: 'hud',
     note: "From the game's assist settings, read on the game's menu screens.", check: "Compare with the game's Assists screen (open it once from the main menu)." },
   slip: { label: 'Slip angles and slip ratios (balance, wheelspin)', builtIn: 'unverified', via: 'shm',
-    note: 'The game shows no slip values, so they cannot be checked: understeer, oversteer and wheelspin readings stay unconfirmed.' },
+    note: 'The game shows no slip values on screen, so understeer, oversteer and wheelspin readings stay unconfirmed. Its own MoTeC log has slip ratios: Tests compares them when you record one.' },
   windows: { label: "The game's tyre and brake window positions", builtIn: 'unverified', via: 'shm',
     note: 'Their meaning is not known yet.' },
 };

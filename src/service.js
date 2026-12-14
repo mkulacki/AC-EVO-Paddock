@@ -6,6 +6,7 @@ import * as opportunities from './opportunities.js';
 import { cornersOnGrid } from './track.js';
 import * as trackdata from './trackdata.js';
 import * as cornernames from './cornernames.js';
+import * as eras from './eras.js';
 import { resample, detectCorners, cornerMetrics, lapStats, deltaSeries, buildIdeal, pickIdealCorners, gridStep, CHANNELS,
   lateralOffsets, turnSign, envelope, performanceScore, SCORE_FORMULA, TECHNIQUE, phaseTimes, channelPresence } from './analysis.js';
 
@@ -88,10 +89,23 @@ export function getResampled(id) {
 // Works out a track + car: best lap, corners, ideal lap. A generator that yields before each lap it has to read from
 // the database (the slow part, ~8 ms a lap): comboInfo runs it in one go, comboInfoAsync lets the telemetry loop
 // run in between (PL3: a long history used to hold the 60 Hz loop for seconds).
+// Physics eras (src/eras.js): the best and the ideal lap come from laps of the current era (AC EVO 0.10's tyre model)
+// once there is one; older laps are left out of them, and info.era / info.olderBest say so.
+let eraBests = () => true;
+/** eraBests(): whether bests and ideal laps are kept to the current physics era (setting eraBests). */
+export function configure({ eraBests: f } = {}) { if (f) eraBests = () => { try { return f() !== false; } catch { return true; } }; }
+export const eraBestsOn = () => eraBests();
 function* comboSteps(m, key) {
-  const own = db.lapsForCombo(m.track, m.layout, m.car, true).filter((l) => l.valid);
-  const info = { version, key, best: null, corners: [], cornersSource: 'speed', ideal: null, validLaps: own.length };
+  const valid = db.lapsForCombo(m.track, m.layout, m.car, true).filter((l) => l.valid);
+  const picked = eras.pick(valid, { enabled: eraBests() });
+  const own = picked.laps;
+  const info = { version, key, best: null, corners: [], cornersSource: 'speed', ideal: null, validLaps: valid.length,
+    era: { current: picked.current, index: picked.era, label: picked.era == null ? null : eras.eraLabel(picked.era), older: picked.older }, olderBest: null };
   if (!own.length) return info;
+  if (picked.older) {
+    const all = valid.reduce((a, b) => (b.lap_time_ms < a.lap_time_ms ? b : a));
+    if (!own.includes(all)) info.olderBest = { id: all.id, lap_time_ms: all.lap_time_ms, recorded_at: all.recorded_at, era: eras.eraLabel(eras.eraOfLap(all)) };
+  }
   const cached = (id) => resampleCache.has(id);
   info.best = own.reduce((a, b) => (b.lap_time_ms < a.lap_time_ms ? b : a));
   if (!cached(info.best.id)) yield;
@@ -629,15 +643,23 @@ export function dashboard({ now = Date.now(), recent = 5, trends = 3, trendDays 
     if (!combos.has(k)) combos.set(k, { key: k, track: l.track, layout: l.layout, car: l.car, laps: 0, validLaps: 0, lastAt: 0, best: null });
     const c = combos.get(k);
     c.laps++; c.lastAt = Math.max(c.lastAt, l.recorded_at);
-    if (l.valid) { c.validLaps++; if (!c.best || l.lap_time_ms < c.best.lap_time_ms) c.best = l; }
+    if (l.valid) {
+      c.validLaps++; if (!c.best || l.lap_time_ms < c.best.lap_time_ms) c.best = l;
+      // physics eras (src/eras.js): the best on the current physics too
+      if (eras.eraOfLap(l) === eras.CURRENT && (!c.eraBest || l.lap_time_ms < c.eraBest.lap_time_ms)) c.eraBest = l;
+    }
   }
   const records = [...combos.values()].sort((a, b) => b.lastAt - a.lastAt).map((c) => {
-    let idealMs = null;
-    try { idealMs = c.best ? comboInfo(c).ideal?.timeMs ?? null : null; } catch { /* lap data unreadable: no ideal */ }
+    let idealMs = null, gainBaseMs = null;
+    // the ideal lap and the best it is set against come from the same laps (one physics era, src/eras.js)
+    try { const info = c.best ? comboInfo(c) : null; idealMs = info?.ideal?.timeMs ?? null; gainBaseMs = info?.best?.lap_time_ms ?? null; } catch { /* lap data unreadable: no ideal */ }
     // the score of the last laps driven here
     const score = scoreOf((lapsBy.get(c.key) || []).slice(0, SCORE_LAPS), idealMs);
     return { key: c.key, track: c.track, layout: c.layout, car: c.car, laps: c.laps, validLaps: c.validLaps, lastAt: c.lastAt,
-      bestMs: c.best?.lap_time_ms ?? null, bestLapId: c.best?.id ?? null, bestAt: c.best?.recorded_at ?? null, idealMs, score };
+      bestMs: c.best?.lap_time_ms ?? null, bestLapId: c.best?.id ?? null, bestAt: c.best?.recorded_at ?? null, idealMs, gainBaseMs, score,
+      // the all-time best is from older physics: say which, and the best on the current physics (null = none yet)
+      bestEra: c.best && eras.eraOfLap(c.best) !== eras.CURRENT ? eras.eraLabel(eras.eraOfLap(c.best)) : null,
+      eraBestMs: c.best && eras.eraOfLap(c.best) !== eras.CURRENT ? c.eraBest?.lap_time_ms ?? null : null };
   });
 
   // recent sessions: the report's summary when there is one, else what the laps say

@@ -11,6 +11,7 @@ import * as db from './db.js';
 import * as cs from './carsetup.js';
 import * as carsDb from './cars.js';
 import * as trackdata from './trackdata.js';
+import { setupReset } from './eras.js';
 import { ACE } from './gamebridge.js';
 import { loadJson, writeJsonAtomic, notSaved } from './jsonfile.js';
 
@@ -190,7 +191,8 @@ const readOnly = () => Object.assign(new Error("This is the game's own setup and
 function describeFile(f, track) {
   const m = meta.files[f.rel] || {};
   return { id: f.id, rel: f.rel, name: f.name, carId: f.carId, carName: f.carName, carFolder: f.carFolder, track: { id: f.trackId, name: f.trackName, folder: f.trackFolder },
-    notes: m.notes || '', from: m.from || null, basedOn: m.basedOn || null, updatedAt: f.mtime, forTrack: !!(track?.id && f.trackId === track.id) };
+    notes: m.notes || '', from: m.from || null, basedOn: m.basedOn || null, updatedAt: f.mtime, forTrack: !!(track?.id && f.trackId === track.id),
+    outdated: setupReset(f.carId, f.mtime) }; // saved before an update that reset this car's setups (src/eras.js)
 }
 
 /** The setups of a car: this track's first (newest first), then the other tracks' setups grouped by track. */

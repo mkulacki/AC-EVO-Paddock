@@ -247,6 +247,7 @@ h3 { font-weight: 600; font-size: var(--fs-sm); line-height: 1.3; margin: 0 0 8p
 .badge.best { border-color: transparent; background: var(--t-best-soft); color: var(--t-best); }
 .badge.pb { border-color: transparent; background: var(--t-pb-soft); color: var(--t-pb); }
 .badge.bad { border-color: transparent; background: rgba(255, 71, 87, .14); color: var(--slower); }
+.badge.warn { border-color: transparent; background: rgba(245, 197, 24, .16); color: var(--warning); }
 .badge.accent { border-color: transparent; background: var(--sel-bg); color: var(--sel-fg); }
 /* mod (third-party) content: one solid colour so it reads the same on cards, photos and plain panels */
 .badge.mod, .pick-media .over .badge.mod, .car-card .img .cat .badge.mod { border-color: transparent; background: var(--mod); color: var(--on-mod); }
