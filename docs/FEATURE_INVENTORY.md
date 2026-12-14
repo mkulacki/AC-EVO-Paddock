@@ -93,6 +93,7 @@ Race tab (Content-Manager-style launcher: practice, hotlap, quick race, race wee
 | Training plans | Done (P8) | see AI coach; the plan's lap target is offered as a goal |
 | Practice drills | Done (PL7) | one behaviour in one corner from a Lap analysis finding: exercise, measurable target, minimum evidence, review point; met by behaviour; revisit when slipping; corner mastery badges; no AI |
 | Session planner | Done (P9) | combo + goal + Race tab preset / hotlap / practice, started in game |
+| Direct starts | Done (2026-12-14, feature/direct-start) | with AC EVO closed, Paddock starts it with `-startup_season=paddock_start`, straight into the session (no intro, no menus), from the game's own saved session files (`src/seasons.js`); Practice is built from kept parts, Race / Race weekend only repeat a setup started before; else the HUD's menu route; optional "Drive straight away" (HUD presses Drive on the pit screen) |
 | Race weekend history | Done (P9) | weekends started from Paddock, sessions grouped by time, car and track |
 | Progress tracking | Done | Progress + report target checks |
 

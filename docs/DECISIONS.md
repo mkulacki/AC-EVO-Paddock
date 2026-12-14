@@ -441,3 +441,22 @@ Operator decisions, **all OPEN (operator), recommended default applied, user rev
 - **OD-PL-80, what the report file holds. OPEN (operator), recommended default applied, user reviews in the app.** Options: (a) the report's numbers, laps, corners, targets, setups and conditions; driver name and Steam identity, session notes and the AI debrief only when ticked (built); (b) include the AI debrief by default; (c) numbers only, no notes or AI text at all.
 - **OD-PL-81, the demo. OPEN (operator), recommended default applied, user reviews in the app.** Options: (a) a restart into a separate data folder `data\demo` with two synthetic sessions and a live mock car; game, game files, leaderboard, restores and imports refused; a banner on every page (built); (b) demo laps inside the real database marked `source = 'demo'` and filtered everywhere; (c) a static demo page only (no live car).
 - **OD-PL-82, comparison animation export. OPEN (operator), recommended default applied, user reviews in the app.** Options: (a) design only now (WebM from the replay canvas with `MediaRecorder`, no dependency; `EXTENSIBILITY_DESIGN.md` §5) (built: the design); (b) build it next; (c) drop it.
+
+## 2026-12-14: Direct starts (feature/direct-start)
+
+The user asked for a faster start and no intro logos. Tested on AC EVO 0.10.1+release.112:
+
+- The game's **Settings → Gameplay → Skip Intro** works (~12–14 s saved); the user switched it on.
+- The hidden launch option `-startup_season=<name>` boots straight into `<Saved Games\ACE>\<name>.seasondefinition.json`: no intro, no menus, the pit screen. The `=` form is required (`-startup_season <name>` makes the game quit with exit code 1). It must go through `steam.exe -applaunch 3058630`, because a direct start of the exe fails Steam's ownership check ("User has not permission to run this product").
+- The game writes `last_season.seasondefinition.json` on each session start. A file Paddock put together (the track of one, the car of another, a new time of day and length) loaded correctly.
+- Measured: a direct start reached the car 42 s after launch, against 48 s through the menus. Both had Skip Intro on and Drive pressed automatically. About 19 s of each launch is the game's shader (PSO) preload. The engine flag `-enable_pso_cache=false` would skip it, at the cost of stutter while driving: not used.
+
+Approved by the user:
+
+- **Direct starts** when the game is closed (`settings.directStart`, on). Practice is built from kept parts (track, car, conditions). Race and Race weekend start directly only as an exact repeat of a setup started through the menus before. Anything else, and every start while the game runs, keeps the HUD's menu route. If the game comes up on its menu instead, the HUD takes over from there.
+- **Drive straight away** (`settings.autoDrive`, off): a Race tab checkbox. The HUD (0.17.0) presses Drive on the pit screen once per start from Paddock.
+
+Made without asking:
+
+- **D-DS-1:** the parts live in `data\seasons` (they hold the driver's name and Steam ID, as the game's own file does, so they stay in `data\`). Only a save of a session not driven yet is kept. A weekend's later saves carry results and the next session's id, and are skipped.
+- **D-DS-2:** the AI grid of a race is not assembled from parts. Too many parts (entrylist, mutable data, rules) would have to line up, and a wrong one could start a broken race.

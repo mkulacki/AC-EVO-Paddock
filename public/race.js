@@ -205,6 +205,7 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
         <button id="rRand" title="random car and track (and conditions, if ticked)">🎲 Random</button>
         <label class="rand-cond" title="also pick a random time of day and weather; unticked keeps the conditions set above"><input type="checkbox" id="rRandCond" ${randCond() ? 'checked' : ''}> Random conditions</label>
         <button id="rSave">Save preset</button>
+        <label class="rand-cond" title="the Paddock HUD presses Drive on the pit screen, so you go straight into the car (for every start from Paddock)"><input type="checkbox" id="rDrive" ${data.autoDrive ? 'checked' : ''}> Drive straight away</label>
         <button class="primary big" id="rGo" ${blocked ? 'disabled' : ''}>Start ${esc(m.label)}</button>
       </div>
       ${presetsCard()}
@@ -241,6 +242,9 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
     $('#rRand').onclick = () => randomize($('#rRandMode').value);
     $('#rRandCond').onchange = (e) => { try { localStorage.setItem(LS_RANDCOND, e.target.checked ? '1' : '0'); } catch { /* ignore */ } };
     $('#rSave').onclick = savePreset;
+    $('#rDrive').onchange = async (e) => {
+      try { await post('/api/settings', { autoDrive: e.target.checked }); data.autoDrive = e.target.checked; } catch (err) { e.target.checked = !e.target.checked; msg(err.message, true); }
+    };
     bindPresets(); bindRecent();
   }
 
@@ -259,8 +263,7 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
         s = { ...s, endSession: true };
       }
       const r = await post('/api/race/launch', s);
-      msg(g?.inSession ? 'Ending the running session, then starting…' : r.started ? r.msg : 'The game is running: the Paddock HUD starts the session from its menu.');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      msg(g?.inSession ? 'Ending the running session, then starting…' : r.started ? r.msg : 'The game is running: the Paddock HUD starts the session from its menu.');      window.scrollTo({ top: 0, behavior: 'smooth' });
       poll();
     } catch (e) { msg(e.message, true); }
   }
