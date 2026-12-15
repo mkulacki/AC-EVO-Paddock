@@ -13,7 +13,7 @@ All notable changes to AC EVO Paddock. Newest first.
 - **Swiping works** everywhere on the dash, also across the buttons and on the top bar (before, the browser took most sideways swipes for itself). A quick flick is enough.
 - **A swipe never presses a button:** tap buttons now act when your finger lifts without having moved. Hold buttons still act the moment you touch them (a swipe can't start on those).
 - **Bigger top bar:** larger screen tabs and full-screen button, easier to hit while driving.
-- **Vibration when a button acts**, a double buzz when it did not (for example a button with no key in AC EVO). Longer than before so a tablet motor can be felt; in the app (1.0.1) it is the app's own vibration, since Android's WebView can't vibrate. Tablets without a vibration motor stay silent.
+- **Vibration the moment you touch a button**, a double buzz when it did not act (for example a button with no key in AC EVO). Longer than before so a tablet motor can be felt; in the app (1.0.1) it is the app's own vibration, since Android's WebView can't vibrate. Tablets without a vibration motor stay silent.
 
 ### Removed
 - **Race → Online** is gone for now: joining a server needs AC EVO running anyway, so it is quicker in the game itself. Race is Solo only. Old online presets are no longer shown; saved servers in `race.json` are left untouched.

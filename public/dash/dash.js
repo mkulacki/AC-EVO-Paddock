@@ -188,8 +188,11 @@ function drawButtons() {
 // (Android's WebView has no navigator.vibrate); a tablet with no vibration motor stays silent.
 function buzz(bad = false) {
   try { if (window.PaddockApp?.buzz) { window.PaddockApp.buzz(bad ? 1 : 0); return; } } catch { /* the app's bridge went away */ }
-  try { navigator.vibrate?.(bad ? [45, 70, 45] : 30); } catch { /* not allowed before the first touch */ }
+  try { navigator.vibrate?.(bad ? [45, 70, 45] : 40); } catch { /* not allowed before the first touch */ }
 }
+// the buzz comes the moment a finger touches a button (a tap button acts when the finger lifts, but the hand should
+// feel the press at once)
+$('#dash').addEventListener('pointerdown', (e) => { if (e.target.closest('.tile')) buzz(); });
 async function press(id, phase, el) {
   try {
     await call('/api/action', { btn: id, phase });
@@ -212,7 +215,7 @@ async function press(id, phase, el) {
     down.set(e.pointerId, t);
     t.classList.add('down');
     // a hold button acts at once; a tap button when the finger lifts, so a swipe across the buttons presses none
-    if (t.dataset.mode === 'hold') { buzz(); press(t.dataset.btn, 'down', t); }
+    if (t.dataset.mode === 'hold') press(t.dataset.btn, 'down', t);
   });
   const up = (e) => {
     const t = down.get(e.pointerId);
@@ -222,7 +225,7 @@ async function press(id, phase, el) {
     if (t.dataset.mode === 'hold') { press(t.dataset.btn, 'up', t); return; }
     const r = t.getBoundingClientRect(), m = 12; // lifted on the button, not dragged off it
     const on = e.clientX > r.left - m && e.clientX < r.right + m && e.clientY > r.top - m && e.clientY < r.bottom + m;
-    if (e.type === 'pointerup' && on && !swiping(e)) { buzz(); press(t.dataset.btn, 'down', t); }
+    if (e.type === 'pointerup' && on && !swiping(e)) press(t.dataset.btn, 'down', t);
   };
   $('#dash').addEventListener('swipestart', () => { for (const t of down.values()) if (t.dataset.mode !== 'hold') t.classList.remove('down'); });
   g.addEventListener('pointerup', up);
@@ -268,7 +271,6 @@ function drawPaddock() {
 $('#padGrid').addEventListener('click', async (e) => {
   const t = e.target.closest('.tile');
   if (!t) return;
-  buzz();
   try {
     const r = await call('/api/action', padActs.get(t.dataset.pad));
     if (r.view) { sw = r.view; drawPaddock(); }
@@ -311,7 +313,6 @@ $('#tCard').addEventListener('click', async (e) => {
   if (nav) { tIdx = (tIdx + Number(nav.dataset.tnav) + tList.length) % Math.max(1, tList.length); tId = null; drawTests(); return; }
   const b = e.target.closest('[data-ans]');
   if (!b || !tId || tBusy) return;
-  buzz();
   tBusy = true;
   try {
     const r = await call('/api/action', { paddock: 'test', id: tId, state: b.dataset.ans });

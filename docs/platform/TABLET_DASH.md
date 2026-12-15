@@ -80,8 +80,9 @@ right after the first pairing** in a browser on Android (not on a permanent menu
   paired already, swaps it at `POST /api/claim` for a device key of its own (same cookie as PIN pairing). The app is a
   device of its own (`app: true`, shown as *· app* in Paddock), named after the browser's device + " app".
 - **Feedback.** Android's WebView has no `navigator.vibrate`, so the app gives the page `window.PaddockApp.buzz(kind)`
-  (0: a button acted, one 35 ms buzz; 1: it failed, two). Only the PC's dash page is loaded in the WebView, and the
-  bridge can only vibrate. In a browser the page uses `navigator.vibrate` (30 ms; 45-70-45 when it failed).
+  (0: a finger touched a button, one 35 ms buzz, given on pointerdown even for tap buttons that act on release;
+  1: the action failed, two). Only the PC's dash page is loaded in the WebView, and the
+  bridge can only vibrate. In a browser the page uses `navigator.vibrate` (40 ms; 45-70-45 when it failed).
 - **Swiping** (2026-12-15). The dash sets `touch-action: pan-y` (tiles `none`), so a sideways move is the page's swipe and
   not the browser's (before, Chrome claimed it and cancelled the pointer). A swipe can start anywhere, tab bar and tiles
   included, except a hold button; it changes screen past 15 % of the width (at most 100 px) or on a quick flick. Tap
