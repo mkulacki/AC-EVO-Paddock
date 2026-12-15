@@ -5,6 +5,11 @@
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SCREEN_KEY = 'paddockDash.screen';
+// the Paddock dash Android app (android/) shows this page in a WebView and adds "PaddockDash/<version>" to the user agent
+const IN_APP = /\bPaddockDash\//.test(navigator.userAgent);
+const ANDROID = /\bAndroid\b/i.test(navigator.userAgent);
+const APP_OFFER_KEY = 'paddockDash.appOffer'; // '1' from the first pairing in a browser until the app took over or the driver said no
+const APP_PACKAGE = 'io.github.mkulacki.paddockdash';
 
 async function call(url, body) {
   const r = await fetch(url, body === undefined ? { cache: 'no-store' } : { method: 'POST', headers: { 'content-type': 'application/json', 'x-paddock-dash': '1' }, body: JSON.stringify(body) });
@@ -29,6 +34,7 @@ let pin = '';
 function drawPin() { [...$('#pin').children].forEach((s, i) => { s.textContent = pin[i] ?? ''; s.classList.toggle('on', i === pin.length); }); }
 function showPair(message) {
   $('#dash').hidden = true;
+  $('#app').hidden = true;
   $('#pair').hidden = false;
   stopLive();
   pin = ''; drawPin();
@@ -45,6 +51,7 @@ $('#pad').addEventListener('click', async (e) => {
   if (pin.length === 6) {
     try {
       await call('/api/pair', { pin, name: $('#devName').value, screen: screenInfo() });
+      if (ANDROID && !IN_APP) localStorage.setItem(APP_OFFER_KEY, '1'); // the first pairing in a browser: offer the app
       start();
     } catch (err) { pin = ''; drawPin(); $('#pairErr').textContent = err.message; }
   }
@@ -84,6 +91,40 @@ $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button
   box.addEventListener('pointerup', end);
   box.addEventListener('pointercancel', end);
 }
+// ---------------------------------------------------------------- the Android app
+// Offered once, right after the first pairing in a browser on Android: download it, install it, then "Open in app"
+// hands the pairing over with a one-time code (src/dash.js handover/claim), so the app needs no new PIN.
+function showAppCard(app, message = '') {
+  $('#pair').hidden = true;
+  $('#dash').hidden = true;
+  $('#app').hidden = false;
+  stopLive();
+  const size = !app?.size ? '' : app.size < 1024 * 1024 ? `${Math.max(1, Math.round(app.size / 1024))} KB` : `${(app.size / 1024 / 1024).toFixed(1)} MB`;
+  $('#appSize').textContent = size ? `(${size}${app.version ? `, version ${app.version}` : ''})` : '';
+  $('#appErr').textContent = message;
+}
+$('#appOpen').addEventListener('click', async () => {
+  $('#appErr').textContent = '';
+  try {
+    const { code } = await call('/api/handover', {});
+    localStorage.removeItem(APP_OFFER_KEY); // put back by #noapp when the app is not there
+    const fallback = `${location.origin}/#noapp`;
+    location.href = `intent://pair?host=${encodeURIComponent(location.host)}&code=${encodeURIComponent(code)}#Intent;scheme=paddockdash;package=${APP_PACKAGE};S.browser_fallback_url=${encodeURIComponent(fallback)};end`;
+  } catch (e) {
+    if (e.status === 401) { localStorage.removeItem(APP_OFFER_KEY); showPair('This device is no longer paired.'); } else $('#appErr').textContent = e.message;
+  }
+});
+$('#appSkip').addEventListener('click', () => { localStorage.removeItem(APP_OFFER_KEY); $('#app').hidden = true; start(); });
+// Chrome comes back here when the app is not installed (the intent's fallback address)
+function noApp() {
+  if (location.hash !== '#noapp') return false;
+  history.replaceState(null, '', location.pathname);
+  localStorage.setItem(APP_OFFER_KEY, '1');
+  return true;
+}
+addEventListener('hashchange', () => { if (noApp()) start('The app is not installed yet: download and install it first (steps 1 and 2).'); });
+if (IN_APP) { $('#fs').hidden = true; } // the app is full screen already
+
 $('#fs').addEventListener('click', () => {
   if (document.fullscreenElement) document.exitFullscreen?.();
   else document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => toast('This browser does not allow full screen here', true));
@@ -206,7 +247,7 @@ $('#padGrid').addEventListener('click', async (e) => {
     if (t.dataset.pad === 'markone') toast('Brake point marked');
   } catch (err) { toast(err.message, true); }
 });
-$('#padFoot').textContent = 'navigator' in window && 'wakeLock' in navigator && isSecureContext ? '' : 'Tip: to keep this screen on, turn on Android Settings → Developer options → Stay awake (while charging).';
+$('#padFoot').textContent = IN_APP || ('wakeLock' in navigator && isSecureContext) ? '' : 'Tip: to keep this screen on, turn on Android Settings → Developer options → Stay awake (while charging).';
 
 // ---------------------------------------------------------------- Tests (Paddock's Tests page, src/testdrive.js)
 // The checks still waiting for the driver, one at a time with big answer buttons; read again every 2 s while this
@@ -328,11 +369,13 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('#dash').hidden) { keepAwake(); if (!es || es.readyState === 2) startLive(); } });
 
-async function start() {
+async function start(appMessage = '') {
   try {
     const me = await call('/api/me');
+    if (!IN_APP && ANDROID && me.app && localStorage.getItem(APP_OFFER_KEY) === '1') return showAppCard(me.app, appMessage);
     config = me; sw = me.switches;
     $('#pair').hidden = true;
+    $('#app').hidden = true;
     $('#dash').hidden = false;
     drawButtons(); drawPaddock(); loadTests();
     go(cur, { save: false });
@@ -344,4 +387,26 @@ async function start() {
     else { showPair(`Paddock is not reachable: ${e.message}`); setTimeout(start, 3000); }
   }
 }
-start();
+
+// The app opened with a one-time code from a paired browser (#handover=<code>): it becomes a device of its own.
+// Also when the app already shows this page (then only the address's # changes: no reload, so on hashchange too).
+// An app that is paired already keeps its key and leaves the code unused (it expires): no second device.
+async function handover() {
+  const m = /^#handover=([A-Za-z0-9_-]{16,64})$/.exec(location.hash);
+  if (!m) return false;
+  history.replaceState(null, '', location.pathname); // the code is used once: not left in the address
+  let paired = false;
+  try { await call('/api/me'); paired = true; } catch { /* not paired here yet */ }
+  if (!paired) {
+    try { await call('/api/claim', { code: m[1], screen: screenInfo() }); }
+    catch (e) { showPair(e.message); return true; }
+  }
+  start();
+  return true;
+}
+addEventListener('hashchange', () => { handover(); });
+async function boot() {
+  if (await handover()) return;
+  start(noApp() ? 'The app is not installed yet: download and install it first (steps 1 and 2).' : '');
+}
+boot();

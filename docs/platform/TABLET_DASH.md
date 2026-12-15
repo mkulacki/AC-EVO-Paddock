@@ -6,7 +6,8 @@ Paddock), PIN pairing (the tablet may be hard-mounted, so no QR code), one Andro
 AC EVO **and** Paddock, and several screens.
 
 Code: `src/dash.js` (server, pairing, actions), `src/keys.js` (key presses), `src/evoinput.js` (AC EVO's keyboard
-bindings), `public/dash/` (the tablet page), `public/tabletdash.js` (the Paddock page, `#/tabletdash`).
+bindings), `public/dash/` (the tablet page), `public/tabletdash.js` (the Paddock page, `#/tabletdash`),
+`android/` (the Android app, since 2026-12-15).
 Tests: `test/tabletdash.test.js`.
 
 ## Phases
@@ -18,7 +19,8 @@ Tests: `test/tabletdash.test.js`.
 | D2 | Buttons: AC EVO actions (bound automatically), Paddock switches, hold/tap, screen switching (swipe, tabs, wheel button) | Built |
 | D3 | WYSIWYG editor per screen at the tablet's resolution, own images and fonts | Next |
 | D4 | Formulas, custom JS widgets in a sandbox, Gemini builds and edits dashboards | Later |
-| D5 | Zip export/import; optional Android wrapper (discovery, keep-awake, fullscreen); opt-in HTTPS | Later |
+| D5 | Android app (discovery, keep-awake, full screen, pairing handed over from the browser) | **App built 2026-12-15**; on a real tablet: pending |
+| D5b | Zip export/import; opt-in HTTPS | Later |
 
 ## How it works
 
@@ -51,6 +53,42 @@ Tests: `test/tabletdash.test.js`.
 `data\dash.json` is not in backups (`src/backup.js` copies named files only), so a restore never brings back a device
 key; a tablet just pairs again.
 
+## Android app (2026-12-15)
+
+Decided with the user: a **wrapper**, not a native rebuild (the dash page stays the one place the dash is made);
+pairing **handed over** from the paired browser (no second PIN); **built on this PC**; the download is offered **only
+right after the first pairing** in a browser on Android (not on a permanent menu, not in Paddock's page).
+
+- **What it is.** `android/`: one activity with a WebView on `http://<pc>:<port>/`, no AndroidX, no Gradle, about
+  25 KB. It adds what a browser cannot: immersive full screen, `FLAG_KEEP_SCREEN_ON`, finding the PC, reconnecting.
+  The WebView's user agent ends in `PaddockDash/<version>`: the page then hides its own full-screen button and the
+  stay-awake tip, and never offers the app. Back on the dash shows the connection panel (found PCs, an address field,
+  *Back to the dash*); back there twice closes the app.
+- **Finding the PC.** The app broadcasts `PADDOCK_DASH_DISCOVER 1` over UDP to port 8090 (and the last PC's port) on
+  255.255.255.255 and each network's broadcast address; Paddock answers `{"paddock":"dash","port":…,"name":<PC name>}`
+  from a UDP socket on the dash's port number, open only while the dash is on. One PC answering: the app goes there
+  (first start, or the PC got a new address); several: the driver picks. While the dash is up, the app checks
+  `/manifest.json` every 5 s; 3 misses in a row and it shows the panel and looks again.
+- **Getting it.** After the first PIN pairing in a browser on Android, the page sets `paddockDash.appOffer` and shows a
+  card: *Download the app* (`/paddock-dash.apk`, served without a device key: it holds nothing secret), install
+  steps, **Open in app**, *Continue in browser*. The card stays across reloads (the driver leaves to install) until
+  *Open in app* or *Continue in browser*.
+- **Handing the pairing over.** *Open in app* asks `POST /api/handover` (paired devices only) for a one-time code and
+  opens `intent://pair?host=<pc:port>&code=<code>#Intent;scheme=paddockdash;package=io.github.mkulacki.paddockdash;
+  S.browser_fallback_url=<dash>/#noapp;end`. No app: Chrome goes to `#noapp` and the card says to install it first.
+  The app loads `http://<pc:port>/#handover=<code>`; the page removes the code from the address and, unless it is
+  paired already, swaps it at `POST /api/claim` for a device key of its own (same cookie as PIN pairing). The app is a
+  device of its own (`app: true`, shown as *· app* in Paddock), named after the browser's device + " app".
+- **Building it.** `npm run android` (`android/build.mjs`): aapt2 → javac (Java 8 level, `core-lambda-stubs.jar`) → d8 →
+  zipalign → apksigner, into `public/dash/paddock-dash.apk` + `paddock-dash.json` (version, size, SHA-256), both
+  committed so every Paddock build ships the app without the Android SDK. Needs the JDK 17 and Android SDK in
+  `E:\android-sdk` (`jdk-17`, `cmdline-tools\latest`, `platforms;android-34`, `build-tools;34.0.0`) or
+  `ANDROID_HOME` / `JAVA_HOME`. Bump `android/version.json` (`versionCode` +1) for every changed APK.
+- **Signing key.** Made on the first build, outside the repo: `%USERPROFILE%\.android\paddock-dash.jks` and its random
+  password in `paddock-dash.jks.pass` (`PADDOCK_DASH_KEYSTORE` to move them). **Back both up**: Android installs an
+  update only over an app signed with the same key; with a new key the driver must uninstall the old app first (and
+  pair again).
+
 ## Threat model
 
 Assets: the driver's laps and settings (not reachable through the dash server at all), the ability to press keys on
@@ -61,10 +99,13 @@ the PC, and the Live switches.
 | Someone else on the Wi-Fi opens the dash | Nothing but the page and the pairing route answers without a device key. Pairing needs the PIN, which is only on the PC's screen, only after a click, for 2 minutes, 5 tries (1 in 200,000 per pairing window). |
 | Brute-forcing a device key | 256 random bits. |
 | A web page in some browser makes the tablet (or PC) send requests | POSTs need the `X-Paddock-Dash` header (cross-site requests with it need a CORS preflight, which is never answered) and a matching `Origin`; the cookie is `SameSite=Strict`. |
-| Sniffing on the home Wi-Fi (plain HTTP) | Accepted for D1/D2 and stated here: a sniffer could copy the device key. Its reach is limited to what a tablet can do (below). Opt-in HTTPS is planned for D5. |
+| Sniffing on the home Wi-Fi (plain HTTP) | Accepted for D1/D2 and stated here: a sniffer could copy the device key. Its reach is limited to what a tablet can do (below). Opt-in HTTPS is planned for D5b. |
 | A paired device (or a stolen key) misuses key presses | Only keys configured on the buttons, or the AC EVO key of an action on a button. Keys go only to AC EVO when it is the window in front (on by default, `onlyGame`). Held keys are released when the device's stream closes, on Remove, on quit, and after 20 s. |
 | A paired device flips settings that send data away | The tablet can change only `hud, overlay, spotter, spotterPoints, mark, paused, target, layout`. Not `share` (sending laps to the leaderboard). |
 | Script injection into the dash page | CSP `default-src 'self'` (no inline script), `frame-ancestors 'none'`; device names and labels are stripped of `<>` and control characters and escaped when drawn; the device key is HttpOnly, so the page's own scripts (later: custom widgets) can never read it. |
+| A page asks for the app hand-over | `/api/handover` needs a device key and the dash's header; the code is 144 random bits, used once, 2 minutes, and dies with the device that made it. `/api/claim` needs the header too. The intent names the app's package, so no other app gets the code. |
+| Discovery used against others | UDP answers only private-network senders (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16), at most 20 a second, with ~60 bytes (the dash's port and the PC's name): no reflector towards the internet. Open only while the dash is on. |
+| The app goes elsewhere | It loads nothing but `http://<the PC>/`: links to anywhere else are refused; no JavaScript bridge into the app; no file access; `allowBackup="false"`, so the device key never leaves the tablet in a backup. |
 | The listener left open by mistake | Off by default; the Paddock page says when it is on and which addresses it listens on; it stops when Paddock quits. |
 
 ## AC EVO's keyboard bindings (worked out 2026-12-09)

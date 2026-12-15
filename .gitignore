@@ -29,3 +29,10 @@ leaderboard/.local/
 
 # Cloudflare wrangler local state
 leaderboard/.wrangler/
+
+# Android app build output (android/build.mjs; the signed APK goes to public/dash/)
+android/build/
+*.jks
+*.jks.pass
+*.keystore
+*.idsig

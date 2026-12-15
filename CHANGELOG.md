@@ -4,6 +4,11 @@ All notable changes to AC EVO Paddock. Newest first.
 
 ## Unreleased
 
+### Tablet dash: Android app
+- **Paddock dash app for Android** (25 KB, Android 7+): the tablet dash full screen with no browser bars, the screen kept on, and it **finds your PC by itself** on the home network, also when the PC's address changes. It reconnects when Wi-Fi or Paddock come back. Back on the dash shows the connection screen (to pick another PC or type an address).
+- **Offered once, right after the first pairing** in a browser on Android: *Download the app*, install it, then **Open in app**. The app pairs itself (a one-time code, valid 2 minutes), so you don't enter a new PIN. In Paddock it appears as its own device, marked *app*.
+- The app comes with Paddock, not from the Play Store: Android asks you to allow installing it, and may warn about an unknown app.
+
 ### Removed
 - **Race → Online** is gone for now: joining a server needs AC EVO running anyway, so it is quicker in the game itself. Race is Solo only. Old online presets are no longer shown; saved servers in `race.json` are left untouched.
 

@@ -27,8 +27,8 @@ export async function viewTabletDash(view, cleanup) {
     $('#tdTop').innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">Connection</h2><span class="spacer"></span>
         <label class="row"><input type="checkbox" id="tdOn" ${d.on ? 'checked' : ''}> Tablet dash on</label></div>
       ${d.on ? (d.listening
-        ? `<p>On the tablet, open this address in Chrome${d.addresses.length > 1 ? ' (the one on the same network as the tablet)' : ''}, then use Chrome's menu → <b>Add to Home screen</b> so it opens like an app:</p>${urls || '<p class="error">This PC has no network address. Is it connected?</p>'}
-           <p class="hint" style="margin-top:8px">If Windows asks whether to allow AC EVO Paddock on networks, allow it on <b>private</b> networks. Give this PC a fixed address in your router (DHCP reservation) so the tablet's shortcut keeps working.</p>`
+        ? `<p>On the tablet, open this address in Chrome${d.addresses.length > 1 ? ' (the one on the same network as the tablet)' : ''} and pair it with a PIN (Devices, below). On Android, the dash then offers the <b>Paddock dash app</b>: full screen, screen kept on, and it finds this PC by itself.</p>${urls || '<p class="error">This PC has no network address. Is it connected?</p>'}
+           <p class="hint" style="margin-top:8px">If Windows asks whether to allow AC EVO Paddock on networks, allow it on <b>private</b> networks. In a browser, give this PC a fixed address in your router (DHCP reservation) so the tablet's bookmark keeps working; the app finds a new address by itself.</p>`
         : `<p class="error">${esc(d.error || 'Not started')}</p>`) : '<p class="muted">Off: nothing on your network can reach Paddock. Switch it on to use a tablet.</p>'}
       <div class="form" style="margin-top:12px">
         <label for="tdPort">Port</label><div class="row"><input id="tdPort" type="number" min="1024" max="65535" value="${d.port}" style="width:110px"><button class="small" id="tdPortSave">Change</button></div>
@@ -48,7 +48,7 @@ export async function viewTabletDash(view, cleanup) {
         ${p ? '<button class="small ghost" id="tdCancel">Cancel</button>' : `<button class="go" id="tdPair" ${d.listening ? '' : 'disabled title="Switch the tablet dash on first"'}>Pair a device</button>`}</div>
       ${p ? `<div class="td-pin"><div class="muted">Enter this PIN on the tablet</div><div class="td-pin-num">${esc(p.pin)}</div><div class="muted">Valid for ${left} s · ${p.triesLeft} ${p.triesLeft === 1 ? 'try' : 'tries'}</div></div>` : ''}
       ${d.devices.length ? `<table class="td-dev"><thead><tr><th>Name</th><th>Screen</th><th>Seen</th><th></th></tr></thead><tbody>${d.devices.map((x) => `<tr>
-          <td>${x.online ? '<span class="td-dot on" title="Connected"></span>' : '<span class="td-dot" title="Not connected"></span>'} ${esc(x.name)}</td>
+          <td>${x.online ? '<span class="td-dot on" title="Connected"></span>' : '<span class="td-dot" title="Not connected"></span>'} ${esc(x.name)}${x.app ? ' <span class="muted">· app</span>' : ''}</td>
           <td class="muted">${x.screen?.w ? `${x.screen.w} × ${x.screen.h}${x.screen.dpr ? ` @${x.screen.dpr}x` : ''}` : '–'}</td>
           <td class="muted">${x.online ? 'connected' : ago(x.lastSeen)}</td>
           <td style="text-align:right"><button class="small ghost" data-rename="${esc(x.id)}">Rename</button> <button class="small ghost danger-ghost" data-revoke="${esc(x.id)}">Remove</button></td></tr>`).join('')}</tbody></table>`

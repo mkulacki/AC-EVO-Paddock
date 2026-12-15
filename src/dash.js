@@ -12,11 +12,17 @@
 //   POST /api/action   a button pressed / released, or a Paddock switch
 //   GET  /api/tests    the checks still waiting for the driver (Tests screen); answered through /api/action {paddock: 'test'}
 //   POST /api/screen   the tablet's screen size (shown in Paddock)
+//   POST /api/handover a paired browser asks for a one-time code that pairs the Android app (HANDOVER_TTL_MS, used once)
+//   POST /api/claim    {code, screen} the app swaps that code for a device key of its own (a device of its own)
+//   GET  /paddock-dash.apk  the Android app (android/, built by `npm run android`), when it is there
+// UDP on the same port number: the app, looking for Paddock, broadcasts DISCOVER_MAGIC and gets back
+// {paddock: 'dash', port, name}; answered to private-network addresses only.
 // The device key is a random 32-byte token in an HttpOnly cookie (the dash's own scripts cannot read it); Paddock keeps
 // only its SHA-256, in data\dash.json, which is never in backups. Writes need the X-Paddock-Dash header (a page on
 // another site cannot send it without a CORS preflight, which is never answered), and the Origin, when sent, must be
 // the dash itself.
 import http from 'node:http';
+import dgram from 'node:dgram';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,6 +35,9 @@ export const PIN_TRIES = 5;
 export const MAX_DEVICES = 8;
 export const MAX_BUTTONS = 48;
 export const FRAME_HZ = 30;
+export const HANDOVER_TTL_MS = 120e3;
+export const DISCOVER_MAGIC = 'PADDOCK_DASH_DISCOVER';
+export const APK_FILE = 'paddock-dash.apk';
 const COOKIE = 'paddock_dash';
 const BODY_MAX = 4096;
 // the sidebar's Live switches a tablet may change ('share' is not one: sending laps off this PC is decided in Paddock)
@@ -63,6 +72,13 @@ export function toneOf(b) {
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const cleanText = (s, max) => (typeof s === 'string' ? s.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, max) : ''); // eslint-disable-line no-control-regex
 const num = (v, lo, hi) => (Number.isFinite(+v) ? Math.max(lo, Math.min(hi, Math.round(+v))) : null);
+/** An address on a home network: the only ones the discovery reply goes to (never a reflector towards the internet). */
+export function isPrivateV4(a) {
+  const m = /^(?:::ffff:)?(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(String(a || ''));
+  if (!m) return false;
+  const x = +m[1], y = +m[2];
+  return x === 10 || x === 127 || (x === 172 && y >= 16 && y <= 31) || (x === 192 && y === 168) || (x === 169 && y === 254);
+}
 const screenOf = (s) => (s && typeof s === 'object' ? { w: num(s.w, 1, 20000), h: num(s.h, 1, 20000), dpr: Number.isFinite(+s.dpr) ? Math.round(+s.dpr * 100) / 100 : null } : null);
 
 /** A button as stored, or null when it is not one. kind: game (an AC EVO action), key (a key of the driver's choice), paddock. */
@@ -121,9 +137,10 @@ export function liveFrame(snap, f, assistOff = false) {
  *   switches           {view(), set(key, value)}
  *   paddock            {ref(), mark(), assist()}
  *   publicDir          the dash page's files (public/dash); fontsDir: node_modules/@fontsource
+ *   apkDir             where paddock-dash.apk and paddock-dash.json are (default publicDir; tests: a scratch folder)
  *   host               where the LAN server listens ('0.0.0.0'; tests: '127.0.0.1'); listenPort: tests only (0 = any free port)
  */
-export function createDash({ dataDir, keys, evo = null, parseKey = null, live, switches, paddock, tests = null, publicDir, fontsDir, host = '0.0.0.0', listenPort = null, log = console.log, now = () => Date.now() }) {
+export function createDash({ dataDir, keys, evo = null, parseKey = null, live, switches, paddock, tests = null, publicDir, fontsDir, apkDir = publicDir, host = '0.0.0.0', listenPort = null, log = console.log, now = () => Date.now() }) {
   const file = path.join(dataDir, 'dash.json');
   const loaded = loadJson(file, {});
   const canSave = loaded.canSave;
@@ -133,7 +150,7 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
     port: num(v.port, 1024, 65535) ?? DEFAULT_PORT,
     onlyGame: v.onlyGame !== false,
     devices: (Array.isArray(v.devices) ? v.devices : []).filter((d) => d && /^[0-9a-f]{64}$/.test(d.hash) && /^[0-9a-f]{8,32}$/.test(d.id)).slice(0, MAX_DEVICES)
-      .map((d) => ({ id: d.id, name: cleanText(d.name, 40) || 'Tablet', hash: d.hash, createdAt: +d.createdAt || 0, lastSeen: +d.lastSeen || 0, screen: screenOf(d.screen) })),
+      .map((d) => ({ id: d.id, name: cleanText(d.name, 40) || 'Tablet', hash: d.hash, createdAt: +d.createdAt || 0, lastSeen: +d.lastSeen || 0, screen: screenOf(d.screen), ...(d.app === true ? { app: true } : {}) })),
     buttons: Array.isArray(v.buttons) ? v.buttons.map((b, i) => cleanButton(b, i, { parseKey })).filter(Boolean).slice(0, MAX_BUTTONS) : DEFAULT_BUTTONS.map((b) => ({ ...b })),
     screenButton: v.screenButton && typeof v.screenButton === 'object' ? v.screenButton : null,
   };
@@ -163,13 +180,46 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
       throw Object.assign(new Error(pairing.tries > 0 ? `Wrong PIN (${pairing.tries} ${pairing.tries === 1 ? 'try' : 'tries'} left)` : 'Wrong PIN. Pairing is closed: press Pair a device in Paddock for a new PIN.'), { code: 403 });
     }
     pairing = null;
+    return addDevice(info.name, info.screen);
+  }
+  function addDevice(name, screen, app = false) {
     if (cfg.devices.length >= MAX_DEVICES) throw Object.assign(new Error(`${MAX_DEVICES} devices are paired already: remove one in Paddock first.`), { code: 409 });
     const token = crypto.randomBytes(32).toString('base64url');
-    const device = { id: crypto.randomBytes(6).toString('hex'), name: cleanText(info.name, 40) || 'Tablet', hash: sha(token), createdAt: now(), lastSeen: now(), screen: screenOf(info.screen) };
+    const device = { id: crypto.randomBytes(6).toString('hex'), name: cleanText(name, 40) || 'Tablet', hash: sha(token), createdAt: now(), lastSeen: now(), screen: screenOf(screen), ...(app ? { app: true } : {}) };
     cfg.devices.push(device);
     save();
-    log(`[dash] paired "${device.name}"`);
+    log(`[dash] paired "${device.name}"${app ? ' (Android app)' : ''}`);
     return { token, device };
+  }
+
+  // ---------------------------------------------------------------- hand-over to the Android app
+  // A paired browser gets a one-time code and opens the app with it (paddockdash://pair?host=…&code=…); the app's
+  // page swaps it for a device key of its own. No PIN: the browser is paired already. The code lives 2 minutes, is
+  // used once, and dies with the device that asked for it.
+  const handovers = new Map(); // code -> {expiresAt, from, name}
+  function handover(device) {
+    for (const [c, h] of handovers) if (h.expiresAt <= now()) handovers.delete(c);
+    if (handovers.size >= MAX_DEVICES) throw Object.assign(new Error('Too many app links waiting: try again in 2 minutes'), { code: 429 });
+    const code = crypto.randomBytes(18).toString('base64url');
+    handovers.set(code, { expiresAt: now() + HANDOVER_TTL_MS, from: device.id, name: device.name });
+    log(`[dash] app link made by "${device.name}"`);
+    return { code, expiresAt: now() + HANDOVER_TTL_MS };
+  }
+  function claim(code, info = {}) {
+    const h = typeof code === 'string' && code.length <= 64 ? handovers.get(code) : null;
+    if (h) handovers.delete(code);
+    if (!h || h.expiresAt <= now() || !cfg.devices.some((d) => d.id === h.from)) {
+      throw Object.assign(new Error('This app link has expired or was used already. In the browser dash, tap Open in app again, or pair with a PIN from Paddock.'), { code: 403 });
+    }
+    return addDevice(cleanText(info.name, 40) || `${h.name.slice(0, 36)} app`, info.screen, true);
+  }
+  /** The Android app served next to the dash page, as built by android/build.mjs: {size, version, code} or null. */
+  function appInfo() {
+    try {
+      const st = fs.statSync(path.join(apkDir, APK_FILE));
+      const meta = loadJson(path.join(apkDir, 'paddock-dash.json'), {}).value || {};
+      return { size: st.size, version: typeof meta.versionName === 'string' ? meta.versionName : null, code: Number.isInteger(meta.versionCode) ? meta.versionCode : null };
+    } catch { return null; }
   }
   function auth(token) {
     if (typeof token !== 'string' || token.length < 20 || token.length > 100) return null;
@@ -184,6 +234,7 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
     if (cfg.devices.length === n) return false;
     save();
     for (const c of [...clients]) if (c.device.id === id) { c.res.end(); clients.delete(c); keys.releaseAll(id); }
+    for (const [c, h] of handovers) if (h.from === id) handovers.delete(c);
     log('[dash] a device was removed');
     return true;
   }
@@ -272,13 +323,13 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
     req.on('error', reject);
   });
   const STATIC = { '/': 'index.html', '/index.html': 'index.html', '/dash.js': 'dash.js', '/dash.css': 'dash.css', '/manifest.json': 'manifest.json', '/icon.svg': 'icon.svg' };
-  const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+  const MIME = { '.apk': 'application/vnd.android.package-archive', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
   const SECURITY = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY',
     'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" };
-  function serveFile(res, f) {
+  function serveFile(res, f, headers = {}) {
     fs.readFile(f, (err, buf) => {
       if (err) return send(res, 404, { error: 'not found' });
-      res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache', ...SECURITY });
+      res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache', ...SECURITY, ...headers });
       res.end(buf);
     });
   }
@@ -294,6 +345,8 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
     const url = new URL(req.url, 'http://dash');
     const p = url.pathname, m = req.method;
     if (m === 'GET' && STATIC[p]) return serveFile(res, path.join(publicDir, STATIC[p]));
+    // the Android app: not secret (its source is public), so fetching it needs no device key
+    if (m === 'GET' && p === `/${APK_FILE}`) return serveFile(res, path.join(apkDir, APK_FILE), { 'content-disposition': 'attachment; filename="Paddock-dash.apk"' });
     if (m === 'GET' && /^\/fonts\/barlow(-condensed)?-latin-\d00-(normal|italic)\.woff2$/.test(p)) {
       const name = path.basename(p);
       return serveFile(res, path.join(fontsDir, name.startsWith('barlow-condensed') ? 'barlow-condensed' : 'barlow', 'files', name));
@@ -307,9 +360,15 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
       // HttpOnly: the page's scripts never see the key; SameSite=Strict: no other site's page sends it
       return send(res, 200, { device: { id: device.id, name: device.name } }, { 'set-cookie': `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${10 * 365 * 86400}` });
     }
+    if (p === '/api/claim' && m === 'POST') {
+      const b = await readJson(req);
+      const { token, device } = claim(b.code, { name: b.name, screen: b.screen });
+      return send(res, 200, { device: { id: device.id, name: device.name } }, { 'set-cookie': `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${10 * 365 * 86400}` });
+    }
     const device = auth(cookieOf(req));
     if (!device) return send(res, 401, { error: 'This device is not paired', pairing: !!pairingView() });
-    if (p === '/api/me' && m === 'GET') return send(res, 200, { device: { id: device.id, name: device.name }, ...configView() });
+    if (p === '/api/me' && m === 'GET') return send(res, 200, { device: { id: device.id, name: device.name, app: !!device.app }, app: appInfo(), ...configView() });
+    if (p === '/api/handover' && m === 'POST') return send(res, 200, handover(device));
     if (p === '/api/screen' && m === 'POST') { device.screen = screenOf((await readJson(req)).screen); seenDirty = true; return send(res, 200, { ok: true }); }
     if (p === '/api/tests' && m === 'GET') return send(res, 200, { tests: tests ? tests.list() : [] });
     if (p === '/api/action' && m === 'POST') return send(res, 200, await act(device, await readJson(req)));
@@ -348,12 +407,32 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
         state = { listening: true, error: null, port: s.address().port };
         log(`[dash] tablet dash on port ${state.port}`);
         frameTimer = setInterval(tick, 1000 / FRAME_HZ);
+        startDiscovery(state.port);
         resolve(state);
       });
     });
   }
+  // ---------------------------------------------------------------- discovery (the Android app finds this PC)
+  let udp = null, udpReplies = { at: 0, n: 0 };
+  function startDiscovery(port) {
+    const s = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+    s.on('message', (msg, rinfo) => {
+      if (msg.length > 64 || !msg.toString('latin1').startsWith(DISCOVER_MAGIC) || !isPrivateV4(rinfo.address)) return;
+      const t = now();
+      if (t - udpReplies.at > 1000) udpReplies = { at: t, n: 0 };
+      if (++udpReplies.n > 20) return; // a flood gets nothing
+      const reply = Buffer.from(JSON.stringify({ paddock: 'dash', port: state.port, name: cleanText(os.hostname(), 40) || 'PC' }));
+      s.send(reply, rinfo.port, rinfo.address, () => {});
+    });
+    s.on('error', (e) => { log(`[dash] discovery off: ${e.message}`); try { s.close(); } catch { /* closed */ } if (udp === s) udp = null; });
+    try { s.bind(port, host); udp = s; } catch (e) { log(`[dash] discovery off: ${e.message}`); }
+  }
+  function stopDiscovery() { const s = udp; udp = null; try { s?.close(); } catch { /* closed */ } }
+
   function stop() {
     clearInterval(frameTimer); frameTimer = null;
+    stopDiscovery();
+    handovers.clear();
     for (const c of clients) c.res.end();
     clients.clear();
     keys.releaseAll();
@@ -393,13 +472,13 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
       on: cfg.on, listening: state.listening, error: state.error, port: cfg.port, listeningPort: state.port, onlyGame: cfg.onlyGame,
       addresses: state.listening ? addresses() : [],
       pairing: pairingView(),
-      devices: cfg.devices.map((d) => ({ id: d.id, name: d.name, createdAt: d.createdAt, lastSeen: online.has(d.id) ? now() : d.lastSeen, online: online.has(d.id), screen: d.screen })),
+      devices: cfg.devices.map((d) => ({ id: d.id, name: d.name, createdAt: d.createdAt, lastSeen: online.has(d.id) ? now() : d.lastSeen, online: online.has(d.id), screen: d.screen, app: !!d.app })),
       buttons: buttonView(), screenButton: cfg.screenButton,
     };
   }
 
   return {
-    status, start, stop, setOn, setPort, setOnlyGame, startPairing, cancelPairing: () => { pairing = null; }, pair, auth, revoke, rename,
+    status, start, stop, setOn, setPort, setOnlyGame, startPairing, cancelPairing: () => { pairing = null; }, pair, auth, revoke, rename, handover, claim, appInfo, discoveryOn: () => !!udp,
     setButtons, buttons: () => cfg.buttons.map((b) => ({ ...b })), act, onlyGame: () => cfg.onlyGame,
     switchesChanged: () => pushAll('sw', safeSwitches()), configChanged: () => pushAll('cfg', configView()), flipScreen: (dir = 1) => pushAll('screen', { dir }),
     isOn: () => cfg.on, screenButton: () => cfg.screenButton, setScreenButton: (b) => { cfg.screenButton = b ?? null; save(); return status(); },

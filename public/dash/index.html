@@ -28,6 +28,21 @@
   </div>
 </section>
 
+<!-- right after the first pairing in a browser on Android: get the app, then hand the pairing over to it (no new PIN) -->
+<section id="app" hidden>
+  <div class="pair-box app-box">
+    <h1><span class="mark"></span>Paired. Get the app?</h1>
+    <p class="muted">The Paddock dash app shows this dash full screen with no browser bars, keeps the screen on, and finds your PC again by itself when its address changes.</p>
+    <ol class="steps">
+      <li><a class="btn line" id="appGet" href="/paddock-dash.apk" download="Paddock-dash.apk">Download the app</a> <span class="muted" id="appSize"></span></li>
+      <li>Open the downloaded file and tap <b>Install</b>. If Android asks, allow this browser to install apps (<i>Install unknown apps</i>), then go back. The app comes with Paddock, not from the Play Store, so Android may warn about it.</li>
+      <li>Come back here and tap <b>Open in app</b>. The app pairs itself: no new PIN.</li>
+    </ol>
+    <p class="err" id="appErr" role="alert"></p>
+    <div class="app-btns"><button class="btn go" id="appOpen">Open in app</button><button class="btn" id="appSkip">Continue in browser</button></div>
+  </div>
+</section>
+
 <!-- the dash: screens side by side, switched by swiping, the tabs or a wheel button -->
 <section id="dash" hidden>
   <header class="bar">

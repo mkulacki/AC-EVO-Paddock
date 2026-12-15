@@ -164,6 +164,8 @@ test('live frame: car data, timing, and no assistance while the kill switch is o
 });
 
 let dash, base, pressed, sw, fake;
+const apkDir = path.join(env.ACEVO_DATA, 'apk'); // the Android app's place in these tests (no APK at first)
+fs.mkdirSync(apkDir, { recursive: true });
 let testsLeft = ['hud-basics', 'overlay'];
 const answers = [];
 before(async () => {
@@ -174,7 +176,7 @@ before(async () => {
   dash = dashMod.createDash({ dataDir: env.ACEVO_DATA, keys, evo: { keyFor: (a) => (a === '138:0' ? { spec: 'PageUp' } : a === '427:0' ? { spec: 'F14' } : null) }, parseKey: keysMod.parse,
     live: liveFrameArgs, switches: { view: () => ({ ...sw }), set: (k, val) => { sw[k] = val; } }, paddock: { ref: () => 'Ideal', mark: () => true, assist: () => ({ off: true }) },
     tests: { list: () => testsLeft.map((id) => ({ id, kind: 'test', title: id, do: ['x'], see: 'y' })), answer: (id, state) => { if (!testsLeft.includes(id)) throw Object.assign(new Error('Unknown test'), { code: 400 }); answers.push([id, state]); testsLeft = testsLeft.filter((x) => x !== id); return { ok: true }; } },
-    publicDir: path.join(ROOT, 'public', 'dash'), fontsDir: path.join(ROOT, 'node_modules', '@fontsource'), host: '127.0.0.1', listenPort: 0, log: quiet });
+    publicDir: path.join(ROOT, 'public', 'dash'), fontsDir: path.join(ROOT, 'node_modules', '@fontsource'), apkDir, host: '127.0.0.1', listenPort: 0, log: quiet });
   const st = await dash.setOn(true);
   assert.equal(st.listening, true);
   assert.equal(st.port, 8090); // the configured port; the test listens on a free one
@@ -281,6 +283,73 @@ test('the live stream sends the buttons, then frames; leaving it releases the de
   assert.equal(frame.speed, 201);
   await new Promise((r) => setTimeout(r, 100));
   assert.ok(pressed.some(([k]) => k === 'release'));
+});
+
+test('the Android app: served without a key; a paired browser hands its pairing over once, the app becomes its own device', async () => {
+  // no APK built: nothing to download, and /api/me says so
+  assert.equal((await req('/paddock-dash.apk')).status, 404);
+  assert.equal((await (await req('/api/me', { cookie })).json()).app, null);
+  fs.writeFileSync(path.join(apkDir, 'paddock-dash.apk'), 'PK fake apk');
+  fs.writeFileSync(path.join(apkDir, 'paddock-dash.json'), JSON.stringify({ versionName: '1.2.3', versionCode: 4 }));
+  const dl = await req('/paddock-dash.apk');
+  assert.equal(dl.status, 200);
+  assert.equal(dl.headers.get('content-type'), 'application/vnd.android.package-archive');
+  assert.match(dl.headers.get('content-disposition'), /attachment; filename="Paddock-dash\.apk"/);
+  assert.deepEqual((await (await req('/api/me', { cookie })).json()).app, { size: 11, version: '1.2.3', code: 4 });
+
+  // only a paired device gets a code, and only with the dash's header
+  assert.equal((await req('/api/handover', { body: {} })).status, 401);
+  assert.equal((await req('/api/handover', { body: {}, cookie, header: false })).status, 403);
+  const { code, expiresAt } = await (await req('/api/handover', { body: {}, cookie })).json();
+  assert.match(code, /^[A-Za-z0-9_-]{24}$/);
+  assert.ok(expiresAt > Date.now() + 60e3);
+  const before = dash.status().devices.length;
+  assert.equal((await req('/api/claim', { body: { code: 'x'.repeat(24) } })).status, 403);
+  assert.equal((await req('/api/claim', { body: { code }, header: false })).status, 403); // another site cannot claim it
+  let r = await req('/api/claim', { body: { code, screen: { w: 1920, h: 1200, dpr: 1.5 } } });
+  assert.equal(r.status, 200);
+  const appCookie = r.headers.get('set-cookie').split(';')[0];
+  assert.match(r.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/);
+  assert.notEqual(appCookie, cookie);
+  const me = await (await req('/api/me', { cookie: appCookie })).json();
+  assert.equal(me.device.app, true);
+  assert.equal(me.device.name, 'Rig tablet b app');
+  const devs = dash.status().devices;
+  assert.equal(devs.length, before + 1);
+  assert.equal(devs.at(-1).app, true);
+  assert.deepEqual(devs.at(-1).screen, { w: 1920, h: 1200, dpr: 1.5 });
+  assert.equal((await req('/api/me', { cookie })).status, 200); // the browser stays paired
+  r = await req('/api/claim', { body: { code } });
+  assert.equal(r.status, 403); // used once
+  assert.match((await r.json()).error, /expired or was used already/);
+
+  // a code dies with the device that made it
+  const { code: c2 } = await (await req('/api/handover', { body: {}, cookie: appCookie })).json();
+  assert.equal(dash.revoke(devs.at(-1).id), true);
+  assert.equal((await req('/api/claim', { body: { code: c2 } })).status, 403);
+  assert.equal(dash.status().devices.length, before);
+});
+
+test('the app finds Paddock: UDP discovery answers home-network addresses only', async () => {
+  const { isPrivateV4, DISCOVER_MAGIC } = dashMod;
+  for (const a of ['10.1.2.3', '192.168.1.20', '172.16.0.1', '172.31.255.1', '127.0.0.1', '::ffff:192.168.0.5', '169.254.3.3']) assert.equal(isPrivateV4(a), true, a);
+  for (const a of ['8.8.8.8', '172.32.0.1', '100.64.0.1', '::1', 'fe80::1', '', null]) assert.equal(isPrivateV4(a), false, String(a));
+  assert.equal(dash.discoveryOn(), true);
+  const port = dash.status().listeningPort;
+  const dgram = await import('node:dgram');
+  const s = dgram.createSocket('udp4');
+  await new Promise((res) => s.bind(0, '127.0.0.1', res));
+  const answer = (msg) => new Promise((resolve) => {
+    const t = setTimeout(() => { s.removeAllListeners('message'); resolve(null); }, 600);
+    s.once('message', (m) => { clearTimeout(t); resolve(JSON.parse(m.toString())); });
+    s.send(Buffer.from(msg), port, '127.0.0.1');
+  });
+  const a = await answer(`${DISCOVER_MAGIC} 1`);
+  assert.equal(a.paddock, 'dash');
+  assert.equal(a.port, port);
+  assert.equal(typeof a.name, 'string');
+  assert.equal(await answer('HELLO'), null); // anything else: no answer
+  s.close();
 });
 
 test('a removed device is locked out at once', async () => {
