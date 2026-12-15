@@ -12,6 +12,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -24,6 +26,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -264,6 +267,19 @@ public class MainActivity extends Activity implements Discovery.Listener {
         }
     }
 
+    // ------------------------------------------------------------------ feedback
+    // 0: a button acted (one short buzz), 1: it did not (two). Strong enough to feel through gloves on a tablet motor.
+    @SuppressWarnings("deprecation")
+    private void haptic(int kind) {
+        Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+        if (v == null || !v.hasVibrator()) return;
+        long[] twice = {0, 45, 70, 45};
+        if (Build.VERSION.SDK_INT >= 26) {
+            v.vibrate(kind == 1 ? VibrationEffect.createWaveform(twice, -1) : VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE));
+        } else if (kind == 1) v.vibrate(twice, -1);
+        else v.vibrate(35);
+    }
+
     // ------------------------------------------------------------------ the WebView
     private void setUpWeb() {
         WebSettings s = web.getSettings();
@@ -277,6 +293,12 @@ public class MainActivity extends Activity implements Discovery.Listener {
         s.setUserAgentString(s.getUserAgentString() + " PaddockDash/" + versionName()); // the page hides its own full-screen button
         web.setBackgroundColor(BG);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        // the dash asks for a buzz when a button acts (WebView has no navigator.vibrate). Only the PC's dash page is ever
+        // loaded here (shouldOverrideUrlLoading), and all it can do through this is vibrate.
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void buzz(int kind) { haptic(kind); }
+        }, "PaddockApp");
         CookieManager.getInstance().setAcceptCookie(true);
         web.setWebViewClient(new WebViewClient() {
             @Override

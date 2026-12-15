@@ -69,28 +69,46 @@ function go(i, { save = true } = {}) {
 }
 $('#tabs').innerHTML = screens.map((s, i) => `<button data-i="${i}">${esc(s.dataset.name)}</button>`).join('');
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(Number(b.dataset.i)); });
-// swipe: anywhere except on a button (a button reacts the moment it is touched)
+// swipe: anywhere on the dash, the tab bar and the buttons included. A swipe never presses a button: tap buttons act
+// when the finger lifts without having moved, Paddock's tiles on their click. Only a hold button (it acts the moment it
+// is touched) can't start a swipe.
+const swipe = { id: null, sx: 0, sy: 0, t0: 0, dx: 0, on: false, until: 0 };
 {
-  const box = $('#screens');
-  let sx = null, sy = 0, dx = 0;
-  box.addEventListener('pointerdown', (e) => { if (e.target.closest('.tile')) return; sx = e.clientX; sy = e.clientY; dx = 0; });
-  box.addEventListener('pointermove', (e) => {
-    if (sx == null) return;
-    dx = e.clientX - sx;
-    if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(e.clientY - sy)) return;
-    box.classList.add('dragging');
+  const dash = $('#dash'), box = $('#screens');
+  dash.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button > 0 || swipe.on || e.target.closest('.tile[data-mode="hold"], input')) return;
+    Object.assign(swipe, { id: e.pointerId, sx: e.clientX, sy: e.clientY, t0: performance.now(), dx: 0 });
+  });
+  dash.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== swipe.id) return;
+    const dx = e.clientX - swipe.sx, dy = e.clientY - swipe.sy;
+    if (!swipe.on) {
+      if (Math.abs(dy) > 36 && Math.abs(dy) > Math.abs(dx)) { swipe.id = null; return; } // scrolling, not swiping
+      if (Math.abs(dx) < 14 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      swipe.on = true;
+      box.classList.add('dragging');
+      dash.dispatchEvent(new Event('swipestart'));
+    }
+    swipe.dx = dx;
     screens.forEach((s) => { s.style.transform = `translateX(calc(${-cur * 100}% + ${dx}px))`; });
   });
-  const end = () => {
-    if (sx == null) return;
+  const end = (e) => {
+    if (e.pointerId !== swipe.id) return;
+    swipe.id = null;
+    if (!swipe.on) return;
+    swipe.on = false;
+    swipe.until = performance.now() + 350; // the click that ends a swipe is not a tap
     box.classList.remove('dragging');
-    const w = box.clientWidth;
-    sx = null;
-    if (Math.abs(dx) > Math.min(120, w * 0.18)) go(cur + (dx < 0 ? 1 : -1)); else go(cur, { save: false });
+    const dx = swipe.dx, dt = Math.max(1, performance.now() - swipe.t0);
+    // far enough, or a quick flick
+    if (Math.abs(dx) > Math.min(100, box.clientWidth * 0.15) || (Math.abs(dx) > 40 && Math.abs(dx) / dt > 0.45)) go(cur + (dx < 0 ? 1 : -1));
+    else go(cur, { save: false });
   };
-  box.addEventListener('pointerup', end);
-  box.addEventListener('pointercancel', end);
+  dash.addEventListener('pointerup', end);
+  dash.addEventListener('pointercancel', end);
+  dash.addEventListener('click', (e) => { if (performance.now() < swipe.until) { e.stopPropagation(); e.preventDefault(); } }, true);
 }
+const swiping = (e) => swipe.on && swipe.id === e.pointerId;
 // ---------------------------------------------------------------- the Android app
 // Offered once, right after the first pairing in a browser on Android: download it, install it, then "Open in app"
 // hands the pairing over with a one-time code (src/dash.js handover/claim), so the app needs no new PIN.
@@ -166,10 +184,17 @@ function drawButtons() {
   }).join('') : '<p class="muted">No buttons yet: add them in Paddock (Tablet dash).</p>';
   layoutGrids();
 }
+// feedback in the hand: a short buzz when a button acts, a double one when it did not. The app vibrates natively
+// (Android's WebView has no navigator.vibrate); a tablet with no vibration motor stays silent.
+function buzz(bad = false) {
+  try { if (window.PaddockApp?.buzz) { window.PaddockApp.buzz(bad ? 1 : 0); return; } } catch { /* the app's bridge went away */ }
+  try { navigator.vibrate?.(bad ? [45, 70, 45] : 30); } catch { /* not allowed before the first touch */ }
+}
 async function press(id, phase, el) {
   try {
     await call('/api/action', { btn: id, phase });
   } catch (e) {
+    if (phase === 'down') buzz(true);
     el?.classList.add('warn');
     setTimeout(() => el?.classList.remove('warn'), 1200);
     toast(e.message, true);
@@ -186,16 +211,20 @@ async function press(id, phase, el) {
     t.setPointerCapture?.(e.pointerId);
     down.set(e.pointerId, t);
     t.classList.add('down');
-    navigator.vibrate?.(12);
-    press(t.dataset.btn, 'down', t);
+    // a hold button acts at once; a tap button when the finger lifts, so a swipe across the buttons presses none
+    if (t.dataset.mode === 'hold') { buzz(); press(t.dataset.btn, 'down', t); }
   });
   const up = (e) => {
     const t = down.get(e.pointerId);
     if (!t) return;
     down.delete(e.pointerId);
     t.classList.remove('down');
-    if (t.dataset.mode === 'hold') press(t.dataset.btn, 'up', t);
+    if (t.dataset.mode === 'hold') { press(t.dataset.btn, 'up', t); return; }
+    const r = t.getBoundingClientRect(), m = 12; // lifted on the button, not dragged off it
+    const on = e.clientX > r.left - m && e.clientX < r.right + m && e.clientY > r.top - m && e.clientY < r.bottom + m;
+    if (e.type === 'pointerup' && on && !swiping(e)) { buzz(); press(t.dataset.btn, 'down', t); }
   };
+  $('#dash').addEventListener('swipestart', () => { for (const t of down.values()) if (t.dataset.mode !== 'hold') t.classList.remove('down'); });
   g.addEventListener('pointerup', up);
   g.addEventListener('pointercancel', up);
   g.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press must not open a menu
@@ -239,13 +268,13 @@ function drawPaddock() {
 $('#padGrid').addEventListener('click', async (e) => {
   const t = e.target.closest('.tile');
   if (!t) return;
-  navigator.vibrate?.(12);
+  buzz();
   try {
     const r = await call('/api/action', padActs.get(t.dataset.pad));
     if (r.view) { sw = r.view; drawPaddock(); }
     if (t.dataset.pad === 'ref' && r.result) toast(`Reference: ${r.result}`);
     if (t.dataset.pad === 'markone') toast('Brake point marked');
-  } catch (err) { toast(err.message, true); }
+  } catch (err) { buzz(true); toast(err.message, true); }
 });
 $('#padFoot').textContent = IN_APP || ('wakeLock' in navigator && isSecureContext) ? '' : 'Tip: to keep this screen on, turn on Android Settings → Developer options → Stay awake (while charging).';
 
@@ -282,13 +311,13 @@ $('#tCard').addEventListener('click', async (e) => {
   if (nav) { tIdx = (tIdx + Number(nav.dataset.tnav) + tList.length) % Math.max(1, tList.length); tId = null; drawTests(); return; }
   const b = e.target.closest('[data-ans]');
   if (!b || !tId || tBusy) return;
-  navigator.vibrate?.(12);
+  buzz();
   tBusy = true;
   try {
     const r = await call('/api/action', { paddock: 'test', id: tId, state: b.dataset.ans });
     tList = r.tests || []; tId = null; // the same place now holds the next check
     toast(b.dataset.ans === 'skipped' ? 'Skipped' : 'Saved');
-  } catch (err) { toast(err.message, true); }
+  } catch (err) { buzz(true); toast(err.message, true); }
   tBusy = false;
   drawTests();
 });
