@@ -63,7 +63,6 @@ import * as gcalc from './gcalc.js';
 import * as cornernames from './cornernames.js';
 import * as timeline from './timeline.js';
 import * as workbench from './workbench.js';
-import * as ingameTests from './ingametests.js';
 import * as capability from './capability.js';
 import * as lapsim from './lapsim.js';
 import * as benchmarks from './benchmarks.js';
@@ -72,9 +71,6 @@ import { createEvoInput } from './evoinput.js';
 import { createDash, DEFAULT_BUTTONS } from './dash.js';
 import * as freeroam from './freeroam.js';
 import * as eras from './eras.js';
-import * as motec from './motec.js';
-import { createTestDrive } from './testdrive.js';
-import * as testlist from './testlist.js';
 import { pipeline } from 'node:stream/promises';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -330,17 +326,10 @@ assist.onChange(switchesChanged);
 let lastFrame = null; // the latest telemetry frame (the tablet shows what the car's dash shows)
 const keys = createKeys({ onlyGame: () => dash?.onlyGame() ?? true });
 const evoInput = createEvoInput({ aceDir: ACE, archive: () => trackdata.archive(), dataDir: db.DATA_DIR, isRunning: () => game.isRunning(), isRunningNow: () => game.isRunningNow() });
-// Test & approve (Tests page, src/testdrive.js): the guided test drive, and what Paddock approves by itself
-const testCtx = () => { const safe = (f, d = null) => { try { return f(); } catch { return d; } }; return { game: safe(() => game.gameVersion()), paddock: VERSION, hud: safe(() => hudInstall.installedVersion()), running: safe(() => game.status().running, false) }; };
-const testDrive = createTestDrive({ aceDir: ACE, ctx: testCtx, setupLive: () => setupTracker.live(), session: () => recorder.session, liveCar: () => liveCar(),
-  hudStatus: () => hudInstall.status({ quick: true }), frame: () => (inSession() ? source.lastRaw?.frame ?? null : null), aids: () => aidsTracker.live(), driving: () => inSession() });
-setInterval(() => { try { testDrive.onSetupLive(); } catch (e) { console.log(`[tests] setup check: ${e.message}`); } }, 3000).unref?.();
-setTimeout(() => { try { testDrive.autoTests({ force: true }); if (!inSession()) testDrive.runMotec(true); } catch (e) { console.log(`[tests] ${e.message}`); } }, 30e3).unref?.();
 dash = createDash({
   dataDir: db.DATA_DIR, keys, evo: evoInput, parseKey,
   live: () => ({ snap: hud.snapshot(), frame: recorder.state.status === 'live' ? lastFrame : null, assistOff: assist.isOff() }),
   switches: { view: () => switches.view(), set: (k, v) => { switches.set(k, v); switchesChanged(); } },
-  tests: { list: () => testDrive.dashTests(), answer: (id, state) => testDrive.dashAnswer(id, state) },
   paddock: { ref: () => { if (!assist.isOff()) hud.setMode('cycle'); return hud.snapshot().ref?.label ?? null; }, mark: () => marker.press(), assist: () => assist.set('toggle') },
   publicDir: path.join(ROOT, 'public', 'dash'), fontsDir: path.join(ROOT, 'node_modules', '@fontsource'),
   host: process.env.PADDOCK_DASH_HOST || '0.0.0.0', // development and screenshots: 127.0.0.1 (no firewall prompt)
@@ -418,8 +407,6 @@ recorder.on('session', (s) => console.log(`[session] ${s.track} ${s.layout} / ${
 recorder.on('discarded', (e) => console.log(`[lap discarded] ${e.reason}`));
 // end of a session: keep its conditions, then the session report (needs a few laps and a valid one)
 recorder.on('sessionEnd', (s) => {
-  // the game writes its MoTeC log as the session ends: read it a little later (twice, it may take a moment)
-  for (const ms of [15e3, 60e3]) setTimeout(() => { try { testDrive.runMotec(true); testDrive.autoTests({ force: true }); } catch (e) { console.log(`[tests] ${e.message}`); } }, ms).unref?.();
   if (!s.id) return;
   try { if (db.lapsOfSession(s.id).length) drivenSession = s.id; } catch { /* not opened on game exit */ }
   setTimeout(() => checkGoals(s), 400); // the session is no longer "being driven" by then
@@ -1013,42 +1000,6 @@ async function route(req, res) {
     db.saveReportAi(Number(session), out.text, out.model);
     return send(res, 200, { ...out, ...ai.splitConfidence(out.text), at: Date.now() });
   }
-  // ---- in-game tests (Tests page): the driver's own answers, with the versions they were given on (src/ingametests.js)
-  // the game's own MoTeC logs against Paddock's laps of the same minutes (src/motec.js): evidence for the Tests page
-  if (p === '/api/motec' && m === 'GET') {
-    const lapsBetween = (from, to) => db.listLaps().filter((l) => l.source === 'local' && l.recorded_at >= from && l.recorded_at <= to)
-      .sort((a, b) => a.recorded_at - b.recorded_at).map((l) => db.getLap(l.id)).filter(Boolean);
-    try { return send(res, 200, motec.checkAll({ aceDir: ACE, lapsBetween })); } catch (e) { return send(res, 500, { error: e.message }); }
-  }
-  // the guided test drive (src/testdrive.js): GET its state (?refresh=1 reads the game's MoTeC logs again);
-  // POST {action: 'prepare', car, track, layout} writes the 'Paddock test' setup with the game's telemetry log on
-  if (p === '/api/testdrive') {
-    try {
-      if (m === 'POST') {
-        const b = await readJson(req, 4096);
-        if (b.action === 'prepare') testDrive.prepare({ car: b.car, track: b.track, layout: b.layout });
-        else if (b.action === 'forget') ingameTests.setDrive(null);
-        else return send(res, 400, { error: 'Unknown action' });
-      }
-      return send(res, 200, testDrive.view({ refresh: url.searchParams.get('refresh') === '1' }));
-    } catch (e) { return send(res, e.code >= 400 && e.code < 600 ? e.code : 500, { error: e.message }); }
-  }
-  if (p === '/api/ingametests') {
-    const safe = (f, d = null) => { try { return f(); } catch { return d; } };
-    const ctx = () => ({ game: safe(() => game.gameVersion()), paddock: VERSION, hud: safe(() => hudInstall.installedVersion()), running: safe(() => game.status().running, false) });
-    try {
-      if (m === 'POST') {
-        const b = await readJson(req, 4096);
-        const c = ctx();
-        const v = b.clear === true ? ingameTests.clear() : b.state === undefined && typeof b.note === 'string' ? ingameTests.setNote(b.id, b.note)
-          : ingameTests.set(b.id, b.state ?? null, b.note ?? '', c);
-        return send(res, 200, { ...v, ...c, groups: testlist.GROUPS });
-      }
-      try { testDrive.autoTests(); } catch { /* answered next time */ }
-      return send(res, 200, { ...ingameTests.view(), ...ctx(), groups: testlist.GROUPS });
-    } catch (e) { return send(res, e.code >= 400 && e.code < 600 ? e.code : 500, { error: e.message }); }
-  }
-  // ---- setup fingerprint check (Setups tab): what Paddock reads in the pits against the saved setups
   if (p === '/api/setupcheck' && m === 'GET') {
     return send(res, 200, { live: setupTracker.live(), current: setupTracker.current(), conditions: setupTracker.conditions(),
       probe: source.lastRaw?.frame?.probe ?? null, carData: source.lastRaw?.frame?.carData ?? null, inSession: inSession(), confirmed: channels.trusted('setupProbe'), channels: channels.list({ car: liveCar() }), checkContext: channels.context(), aids: aidsTracker.live() });
@@ -1213,10 +1164,8 @@ async function route(req, res) {
     const unchecked = channels.list().filter((g) => g.confirmable && g.status !== 'verified');
     const wrong = unchecked.filter((g) => g.status === 'mismatch');
     const again = unchecked.filter((g) => g.status === 'unverified' && g.needsRecheck);
-    const doneOf = `check drive: ${channels.CONFIRMABLE.length - unchecked.length} of ${channels.CONFIRMABLE.length} done`; // TL1
-    if (wrong.length) add('warning', `${wrong.length} telemetry reading group${wrong.length === 1 ? '' : 's'} marked as not matching the game: their hints are left out.`, '#/tests', `Tests (${doneOf.slice(13)})`);
-    else if (again.length) add('info', `${again.length} telemetry reading group${again.length === 1 ? ' was' : 's were'} checked on another game version or with an older reader: check ${again.length === 1 ? 'it' : 'them'} again. Until then their hints are shown as unconfirmed.`, '#/tests', `Tests (${doneOf.slice(13)})`);
-    else if (unchecked.length) add('info', `${unchecked.length} of ${channels.CONFIRMABLE.length} telemetry reading groups are not checked against the game yet, so tyre, brake and suspension hints are shown as unconfirmed. The Tests page walks you through them in one go.`, '#/tests', `Tests (${doneOf.slice(13)})`);
+    if (wrong.length) add('warning', `${wrong.length} telemetry reading group${wrong.length === 1 ? '' : 's'} marked as not matching the game: their hints are left out.`, '#/setups', 'Setups → Setup recognition');
+    else if (again.length) add('info', `${again.length} telemetry reading group${again.length === 1 ? ' was' : 's were'} checked on another game version or with an older reader: check ${again.length === 1 ? 'it' : 'them'} again. Until then their hints are shown as unconfirmed.`, '#/setups', 'Setups → Setup recognition');
     const up = updates.status();
     if (up.enabled && up.latest) add('info', `AC EVO Paddock ${up.latest.version} is out.`, '#/settings', 'Settings → Updates');
     if (!settings.get().geminiApiKey) add('info', 'The AI coach, debrief and setup engineer need a free Gemini API key.', '#/settings', 'Settings');

@@ -1,6 +1,5 @@
-// Paddock tablet dash (served by src/dash.js on the home network). Pairing with the PIN Paddock shows, then four
-// screens: Drive (live car data), Buttons (AC EVO controls), Paddock (the sidebar's Live switches) and Tests (the
-// checks of Paddock's Tests page that wait for the driver).
+// Paddock tablet dash (served by src/dash.js on the home network). Pairing with the PIN Paddock shows, then three
+// screens: Drive (live car data), Buttons (AC EVO controls) and Paddock (the sidebar's Live switches).
 // The device key is an HttpOnly cookie: this script never sees it.
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -280,50 +279,6 @@ $('#padGrid').addEventListener('click', async (e) => {
 });
 $('#padFoot').textContent = IN_APP || ('wakeLock' in navigator && isSecureContext) ? '' : 'Tip: to keep this screen on, turn on Android Settings → Developer options → Stay awake (while charging).';
 
-// ---------------------------------------------------------------- Tests (Paddock's Tests page, src/testdrive.js)
-// The checks still waiting for the driver, one at a time with big answer buttons; read again every 2 s while this
-// screen shows (the live values of a telemetry check move).
-let tList = [], tIdx = 0, tId = null, tBusy = false;
-function drawTests() {
-  if (tId) { const i = tList.findIndex((t) => t.id === tId); if (i >= 0) tIdx = i; }
-  tIdx = Math.max(0, Math.min(tIdx, tList.length - 1));
-  const t = tList[tIdx];
-  tId = t?.id ?? null;
-  const tele = t?.kind === 'telemetry';
-  $('#tCard').innerHTML = !t ? '<div class="t-done"><b>Nothing waiting</b><span class="muted">Every check is answered. Paddock approves the rest by itself.</span></div>' : `
-    <div class="t-head"><button class="t-nav" data-tnav="-1" aria-label="Previous">‹</button><span class="lbl">${tIdx + 1} of ${tList.length} · ${tele ? 'Telemetry reading' : 'Feature'}${t.again ? ' · check again' : ''}</span><button class="t-nav" data-tnav="1" aria-label="Next">›</button></div>
-    <h2>${esc(t.title)}</h2>
-    ${t.needs ? `<p class="muted">Needs: ${esc(t.needs)}</p>` : ''}
-    <ol>${(t.do || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
-    ${t.why ? `<p class="muted">Paddock found: ${esc(t.why)}</p>` : ''}
-    <p class="t-see"><span class="lbl">You should see</span>${esc(t.see)}</p>
-    ${tele ? `<div class="t-live mono">${t.live?.length ? t.live.map((l) => `<div>${esc(l)}</div>`).join('') : '<span class="muted">No live values: be on track or in the pit box.</span>'}</div>` : ''}
-    <div class="t-btns">
-      <button class="tile cap t-good" data-ans="works"><b>${tele ? 'Matches' : 'Works'}</b></button>
-      <button class="tile cap t-bad" data-ans="broken"><b>${tele ? "Doesn't match" : "Doesn't work"}</b></button>
-      <button class="tile cap t-key" data-ans="skipped"><b>Skip</b></button>
-    </div>`;
-}
-async function loadTests() {
-  if (tBusy) return;
-  try { tList = (await call('/api/tests')).tests || []; drawTests(); } catch (e) { if (e.status === 401) showPair('This device is no longer paired.'); }
-}
-$('#tCard').addEventListener('click', async (e) => {
-  const nav = e.target.closest('[data-tnav]');
-  if (nav) { tIdx = (tIdx + Number(nav.dataset.tnav) + tList.length) % Math.max(1, tList.length); tId = null; drawTests(); return; }
-  const b = e.target.closest('[data-ans]');
-  if (!b || !tId || tBusy) return;
-  tBusy = true;
-  try {
-    const r = await call('/api/action', { paddock: 'test', id: tId, state: b.dataset.ans });
-    tList = r.tests || []; tId = null; // the same place now holds the next check
-    toast(b.dataset.ans === 'skipped' ? 'Skipped' : 'Saved');
-  } catch (err) { buzz(true); toast(err.message, true); }
-  tBusy = false;
-  drawTests();
-});
-setInterval(() => { if (!$('#dash').hidden && screens[cur]?.dataset.name === 'Tests' && document.visibilityState === 'visible') loadTests(); }, 2000);
-
 // ---------------------------------------------------------------- Drive
 const fmt = (ms) => {
   if (ms == null || !Number.isFinite(ms) || ms <= 0) return '–';
@@ -408,7 +363,7 @@ async function start(appMessage = '') {
     $('#pair').hidden = true;
     $('#app').hidden = true;
     $('#dash').hidden = false;
-    drawButtons(); drawPaddock(); loadTests();
+    drawButtons(); drawPaddock();
     go(cur, { save: false });
     startLive();
     keepAwake();
