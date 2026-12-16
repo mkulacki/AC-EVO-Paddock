@@ -163,19 +163,28 @@ test('kill switch: acts at once, is saved, toggles, and tells listeners', () => 
 });
 
 // ---------------------------------------------------------------- layouts and context profiles
+test('a HUD look from before the modes starts from the new defaults (Push, no extras); size and background are kept', () => {
+  settings.update({ hud: { scale: 110, opacity: 60, parts: { shift: true, best: true } } });
+  const h = settings.hudConfig();
+  assert.deepEqual({ mode: h.mode, shift: h.parts.shift, best: h.parts.best, scale: h.scale, opacity: h.opacity }, { mode: 'push', shift: false, best: false, scale: 110, opacity: 60 });
+  settings.update({ hud: { mode: 'learn', parts: { shift: true, delta: false } } });
+  assert.deepEqual({ mode: settings.hudConfig().mode, shift: settings.hudConfig().parts.shift, delta: settings.hudConfig().parts.delta }, { mode: 'learn', shift: true, delta: undefined });
+  settings.update({ hud: { mode: 'drift' } });
+  assert.equal(settings.hudConfig().mode, 'push');
+});
+
 test('layouts: save, apply, delete; built-in names taken; names cleaned; at most 12', () => {
-  settings.update({ hud: { scale: 120, opacity: 40, parts: { fuel: false } } });
+  settings.update({ hud: { mode: 'race', scale: 120, opacity: 40, parts: { shift: true } } });
   const v = layouts.save('  Night\u0007 race  ');
   assert.deepEqual(v.list.map((l) => l.name), ['Night race']);
-  assert.equal(v.list[0].scale, 120);
-  assert.throws(() => layouts.save('Minimal'), /built-in/);
+  assert.deepEqual({ mode: v.list[0].mode, scale: v.list[0].scale }, { mode: 'race', scale: 120 });
+  assert.throws(() => layouts.save('Push'), /built-in/);
   assert.throws(() => layouts.save('   '), /name/);
-  layouts.apply('Minimal');
-  assert.equal(settings.hudConfig().parts.fuel, false);
-  assert.equal(settings.hudConfig().parts.delta, true);
-  assert.equal(settings.hudConfig().parts.best, false);
+  layouts.apply('Focus'); // a mode: only the mode changes
+  assert.deepEqual({ mode: settings.hudConfig().mode, shift: settings.hudConfig().parts.shift, scale: settings.hudConfig().scale }, { mode: 'focus', shift: true, scale: 120 });
+  settings.update({ hud: { ...settings.hudConfig(), scale: 100, parts: { shift: false } } });
   layouts.apply('Night race');
-  assert.equal(settings.hudConfig().scale, 120);
+  assert.deepEqual({ mode: settings.hudConfig().mode, shift: settings.hudConfig().parts.shift, scale: settings.hudConfig().scale }, { mode: 'race', shift: true, scale: 120 });
   assert.throws(() => layouts.apply('nope'), /No layout/);
   for (let i = 0; i < 11; i++) layouts.save(`L${i}`);
   assert.throws(() => layouts.save('one too many'), /At most 12/);
@@ -184,10 +193,10 @@ test('layouts: save, apply, delete; built-in names taken; names cleaned; at most
   assert.deepEqual(layouts.view().list.map((l) => l.name), ['Night race']);
 });
 
-test('context profiles: off by default; a session type picks its layout once switched on; deleting a layout clears it', () => {
-  assert.equal(layouts.forSession(1), null);
-  layouts.setContexts({ byType: { 1: 'Race', 0: 'Night race' } });
-  assert.equal(layouts.forSession(1), null); // still off
+test('context profiles: on by default (time attack and hot stint Push, race Race); a session type picks its layout; deleting a layout clears it', () => {
+  assert.deepEqual([0, 1, 2, 3].map((t) => layouts.forSession(t)), ['Push', 'Race', 'Push', null]);
+  layouts.setContexts({ auto: false, byType: { 0: 'Night race' } });
+  assert.equal(layouts.forSession(1), null); // off
   layouts.setContexts({ auto: true });
   assert.equal(layouts.forSession(1), 'Race');
   assert.equal(layouts.forSession('0'), 'Night race');
@@ -197,7 +206,8 @@ test('context profiles: off by default; a session type picks its layout once swi
   layouts.remove('Night race');
   assert.equal(layouts.forSession(0), null);
   // a damaged stored value is read as far as it is valid
-  assert.deepEqual(settings.normLayouts({ list: 'x', auto: 'yes', byType: { 1: 5 } }), { list: [], auto: false, byType: { 0: '', 1: '', 2: '', 3: '' } });
+  assert.deepEqual(settings.normLayouts({ list: 'x', auto: 'no', byType: { 1: 5 } }), { list: [], auto: true, byType: { 0: 'Push', 1: '', 2: 'Push', 3: '' } });
+  assert.equal(settings.normLayouts({ auto: false }).auto, false);
 });
 
 // ---------------------------------------------------------------- the HUD (mod/trainerhud/trainerhud.js) helpers
@@ -222,11 +232,13 @@ test('HUD labels: data older than 1 s, stale telemetry and an invalid delta; not
   assert.equal(T.fmtSummary({ lapMs: 91000, valid: true, vsRefMs: -120, refMode: 'best', gain: null, loss: { name: 'T2', deltaMs: 120 } }), 'LAP 1:31.000 -0.120 vs BEST · T2 +0.120');
 });
 
-test('HUD 0.17.0 ships the new parts (off by default in the in-game window too) and keeps the bridge constants', () => {
+test('HUD 0.19.0 has the modes and the same extras as Paddock (off by default in the in-game window too) and keeps the bridge constants', () => {
   const src = fs.readFileSync(path.join(ROOT, 'mod/trainerhud/trainerhud.js'), 'utf8');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'mod/trainerhud/app.json'), 'utf8')).version, '0.17.0');
-  assert.match(src, /PARTS_OFF = \{ speed: true, summary: true, consistency: true \}/);
-  assert.match(src, /show\("summary", "Post-lap summary", false\)/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'mod/trainerhud/app.json'), 'utf8')).version, '0.19.0');
+  assert.deepEqual(JSON.parse(src.match(/const EXTRAS = (\[[^\]]*\]);/)[1]), settings.HUD_PARTS);
+  for (const m of settings.HUD_MODES) assert.match(src, new RegExp(`\\n\\s+${m}: \\[`), `HUD knows mode ${m}`);
+  assert.match(src, /type: "toggle", label: label, value: false/);
+  for (const p of settings.HUD_PARTS) assert.match(src, new RegExp(`show\\("${p}", `), `in-game window lists extra ${p}`);
   for (const [k, v] of [['SLOTS', 8], ['WINDOW_MS', 50], ['READ_PHASE_MS', 20]]) assert.match(src, new RegExp(`const ${k} = ${v};`));
   assert.match(src, /\[TrainerHUD-cmd\] /);
   for (const p of settings.HUD_PARTS) assert.ok(src.includes(`"${p}"`), `HUD knows part ${p}`);

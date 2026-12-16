@@ -457,6 +457,9 @@ svg.strip circle:hover { stroke: var(--text-primary); stroke-width: 2; }
 .hud-parts fieldset { margin: 0; padding: 6px 12px 10px; border: 1px solid var(--border); border-radius: 2px; display: flex; flex-direction: column; gap: 6px; }
 .hud-parts legend { padding: 0 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--text-secondary); }
 .hud-parts label.row { gap: 8px; font-size: var(--fs-sm); cursor: pointer; }
+.hud-parts label.hud-mode { align-items: flex-start; }
+.hud-parts label.hud-mode input { margin-top: 3px; }
+.hud-parts details fieldset { margin-top: 6px; }
 .hud-slider { display: grid; grid-template-columns: 80px 1fr 44px; align-items: center; gap: 8px; font-size: var(--fs-sm); }
 .hud-slider b { text-align: right; font-variant-numeric: tabular-nums; }
 .hl-types { display: flex; flex-wrap: wrap; gap: 6px 16px; }

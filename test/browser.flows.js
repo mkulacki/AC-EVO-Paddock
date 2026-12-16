@@ -984,24 +984,24 @@ test('kill switch: Alt+Q and Ctrl+K switch the HUD and cues off and on; the HUD 
 
 test('HUD layouts: apply a built-in one, save the look under a name, context profiles on; cue timing in Settings (PL9)', { skip }, async () => {
   await go('#/settings', "document.querySelector('#hlPick option')");
-  assert.deepEqual(await js("[...document.querySelectorAll('#hlPick option')].map((o) => o.value)"), ['Default', 'Minimal', 'Race']);
-  assert.equal(await js("document.querySelector('#hlAuto').checked"), false);
-  await js("document.querySelector('#hlPick').value = 'Minimal'; document.querySelector('#hlApply').click(); 1");
+  assert.deepEqual(await js("[...document.querySelectorAll('#hlPick option')].map((o) => o.value)"), ['Push', 'Learn', 'Race', 'Focus']);
+  assert.equal(await js("document.querySelector('#hlAuto').checked"), true); // on by default: a mode per session type
+  await js("document.querySelector('#hlPick').value = 'Focus'; document.querySelector('#hlApply').click(); 1");
   await waitFor("/applied/.test(document.querySelector('#hlMsg').textContent)", 'applied');
   let s = (await api('/api/settings')).body;
-  assert.equal(s.hud.parts.best, false);
-  assert.equal(s.hud.parts.delta, true);
-  assert.equal(await js("document.querySelector('[data-part=best]').checked"), false);
-  await js("document.querySelector('#hlName').value = 'My minimal'; document.querySelector('#hlSave').click(); 1");
-  await waitFor("[...document.querySelectorAll('#hlPick option')].some((o) => o.value === 'My minimal')", 'saved layout listed');
+  assert.equal(s.hud.mode, 'focus');
+  assert.equal(s.hud.parts.best, false); // the extras stay as they were
+  assert.equal(await js("document.querySelector('[name=hudMode][value=focus]').checked"), true);
+  await js("document.querySelector('#hlName').value = 'My focus'; document.querySelector('#hlSave').click(); 1");
+  await waitFor("[...document.querySelectorAll('#hlPick option')].some((o) => o.value === 'My focus')", 'saved layout listed');
   await js("{ const c = document.querySelector('#hlAuto'); c.checked = true; c.dispatchEvent(new Event('change')); } 1");
   await waitFor("!document.querySelector('[data-hltype=\"1\"]').disabled", 'profile selects enabled');
-  await js("{ const x = document.querySelector('[data-hltype=\"1\"]'); x.value = 'My minimal'; x.dispatchEvent(new Event('change')); } 1");
+  await js("{ const x = document.querySelector('[data-hltype=\"1\"]'); x.value = 'My focus'; x.dispatchEvent(new Event('change')); } 1");
   await waitFor("/Saved/.test(document.querySelector('#hlMsg').textContent)", 'profile saved');
   const v = (await api('/api/hudlayouts')).body;
   assert.equal(v.auto, true);
-  assert.equal(v.byType['1'], 'My minimal');
-  assert.deepEqual(v.list.map((l) => l.name), ['My minimal']);
+  assert.equal(v.byType['1'], 'My focus');
+  assert.deepEqual(v.list.map((l) => l.name), ['My focus']);
   // cue result time and the spotter's quiet time are on the page and saved
   await js("{ const r = document.querySelector('#hudCueHold'); r.value = 4000; r.dispatchEvent(new Event('input')); } 1");
   await waitFor("document.querySelector('#hudCueHoldV').textContent === '4 s'", 'cue hold shown');
@@ -1011,8 +1011,8 @@ test('HUD layouts: apply a built-in one, save the look under a name, context pro
   assert.equal(s.hud.cueHoldMs, 4000);
   assert.equal(s.spotter.cooldownMs, 1000);
   // back to how it was, for the flows after this one
-  await api('/api/hudlayouts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'contexts', auto: false }) });
-  await api('/api/hudlayouts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'apply', name: 'Default' }) });
+  await api('/api/hudlayouts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'contexts', auto: true, byType: { 1: 'Race' } }) });
+  await api('/api/hudlayouts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'apply', name: 'Push' }) });
   await api('/api/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ spotter: { cooldownMs: 0 } }) });
   assert.equal((await api('/api/hudlayouts', { method: 'POST', headers: { 'content-type': 'application/json', 'sec-fetch-site': 'cross-site' }, body: JSON.stringify({ action: 'apply', name: 'Race' }) })).status, 403);
   // review fix: layouts and the switch are Paddock's pages only: no open CORS, a cross-site or same-site read is refused

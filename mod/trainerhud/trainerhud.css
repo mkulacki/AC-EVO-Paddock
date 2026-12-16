@@ -1,20 +1,22 @@
 /*
- * Paddock HUD -- stylesheet (top strip). Linked after the stock HUD CSS in game, so
- * --font-family-main is the game's (Rajdhani). Cohtml-safe: flex/block only, no grid, no gap,
- * no var() fallbacks; per-frame changes are transforms, text and classes.
- * Green #2fd36b = time gained, red #ff2b2e = time lost, purple = all-time best, yellow = session
- * best, lime = Paddock. Size (font-size) and block background (background-color) are set inline
- * from Paddock's settings; every size here is in em so the whole strip scales with it.
+ * Paddock HUD -- stylesheet (0.19.0: look A, the delta panel at the top centre, slanted). Linked after the stock HUD CSS in
+ * game, so --font-family-main is the game's (Rajdhani). Cohtml-safe: flex/block only, no grid, no gap, no var()
+ * fallbacks; per-frame changes are transforms, text and classes.
+ * Green #2fd36b = time gained, red #ff2b2e = time lost, amber = the corner cue, purple = all-time best, lime = Paddock.
+ * Size (font-size) and panel background (background-color) are set inline from Paddock's settings; every size here
+ * is in em so the whole HUD scales with it. The mode gives the root th-mode-push | learn | race | focus.
  */
 
 .ace-trainerhud {
     position: absolute;
-    left: 22%;
-    top: 2%;
+    /* a fixed-width box centred on the screen: what grows or shrinks inside it never moves the delta */
+    left: 50%;
+    top: 1.5%;
+    width: 36em;
+    margin-left: -18em;
     display: flex;
     flex-direction: column;
-    /* anchored left: the chip line growing or shrinking never moves the strip */
-    align-items: flex-start;
+    align-items: center;
     color: #fff;
     font-family: var(--font-family-main);
     font-size: 1rem;
@@ -27,7 +29,7 @@
     cursor: pointer;
 }
 
-.ace-trainerhud.dragging .th-strip {
+.ace-trainerhud.dragging .th-main {
     outline: 1px solid rgba(255, 255, 255, 0.7);
 }
 
@@ -53,14 +55,12 @@ body.hide-hud .ace-trainerhud {
     z-index: 10003;
 }
 
-/* ---- the strip ------------------------------------------------------------------------------- */
+/* ---- the column: shift lights, the delta panel, the extras strip and sectors share one width ---- */
 
-.ace-trainerhud .th-strip {
+.ace-trainerhud .th-col {
     display: flex;
-    flex-direction: row;
+    flex-direction: column;
     align-items: stretch;
-    height: 3em;
-    box-shadow: 0 0.2em 0.8em rgba(0, 0, 0, 0.35);
 }
 
 .ace-trainerhud .th-blk {
@@ -86,100 +86,90 @@ body.hide-hud .ace-trainerhud {
     line-height: 1.1em;
 }
 
-/* lap number: the lime block */
-.ace-trainerhud .th-lapbox {
-    align-items: center;
-    min-width: 2.2em;
-    padding: 0 0.7em;
-    background-color: #c8ff1e;
-    color: #0b0e05;
+/* ---- the delta panel ---------------------------------------------------------------------------- */
+
+/* only as wide as its content (centred), so a wider extras strip under it leaves no empty band beside it */
+.ace-trainerhud .th-main {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    align-self: center;
+    box-shadow: 0 0.2em 0.8em rgba(0, 0, 0, 0.35);
+}
+
+.ace-trainerhud .th-main .th-blk:last-child {
     border-right: 0;
 }
 
-.ace-trainerhud .th-lapbox .th-label {
-    color: rgba(11, 14, 5, 0.65);
-}
-
-.ace-trainerhud .th-lapno {
-    font-family: rajdhani-numerals-mono, var(--font-family-main);
-    font-size: 1.45em;
-    line-height: 1em;
-}
-
-/* coloured line on top of each time */
-.ace-trainerhud .th-cell {
-    border-top: 0.17em solid transparent;
-}
-
-.ace-trainerhud .th-c-pred {
-    border-top-color: rgba(255, 255, 255, 0.3);
-}
-
-.ace-trainerhud .th-c-pred.th-faster {
-    border-top-color: #2fd36b;
-}
-
-.ace-trainerhud .th-c-pred.th-faster .th-time {
-    color: #2fd36b;
-}
-
-.ace-trainerhud .th-c-pred.th-slower {
-    border-top-color: #ff2b2e;
-}
-
-.ace-trainerhud .th-c-best {
-    border-top-color: #b44cff;
-}
-
-.ace-trainerhud .th-c-sess {
-    border-top-color: #f0c330;
-}
-
-.ace-trainerhud .th-c-last {
-    border-top-color: rgba(255, 255, 255, 0.5);
-}
-
-/* ---- the delta, in the middle ---------------------------------------------------------------- */
-
 .ace-trainerhud .th-center {
-    position: relative;
-    width: 11em;
-    padding: 0;
+    min-width: 24em;
+    padding: 0.4em 1.1em 0.6em;
     align-items: center;
     justify-content: flex-start;
-    background-color: rgba(4, 5, 7, 0.94);
-    overflow: hidden;
+}
+
+/* reference (click to switch) on the left, predicted lap on the right */
+.ace-trainerhud .th-top {
+    display: flex;
+    flex-direction: row;
+    justify-content: space-between;
+    align-self: stretch;
+    font-size: 0.75em;
+    letter-spacing: 0.1em;
+    line-height: 1.3em;
 }
 
 .ace-trainerhud .th-ref {
-    position: relative;
-    margin-top: 0.35em;
     color: rgba(255, 255, 255, 0.6);
-    font-size: 0.55em;
-    letter-spacing: 0.14em;
-    line-height: 1.2em;
 }
 
 .ace-trainerhud .th-ref.th-btn:hover {
     color: #fff;
 }
 
+.ace-trainerhud .th-c-pred {
+    display: flex;
+    flex-direction: row;
+    margin-left: 2em;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.ace-trainerhud .th-c-pred .th-label {
+    font-size: 1em;
+    line-height: 1.3em;
+    letter-spacing: 0.1em;
+}
+
+.ace-trainerhud .th-c-pred .th-time {
+    min-width: 0;
+    margin-left: 0.45em;
+    font-size: 1em;
+    line-height: 1.3em;
+}
+
+.ace-trainerhud .th-c-pred.th-faster .th-time {
+    color: #2fd36b;
+}
+
+.ace-trainerhud .th-c-pred.th-slower .th-time {
+    color: #ff5a5a;
+}
+
 .ace-trainerhud .th-delta {
-    position: relative;
     min-width: 4em;
     text-align: center;
     font-family: rajdhani-numerals-mono, var(--font-family-main);
-    font-size: 1.95em;
-    line-height: 1em;
+    font-size: 3.2em;
+    line-height: 1.05em;
     color: rgba(255, 255, 255, 0.92);
 }
 
+/* time gained grows to the right, like the stock bar */
 .ace-trainerhud .th-bar {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 0.28em;
+    position: relative;
+    align-self: stretch;
+    height: 0.32em;
+    margin-top: 0.3em;
     background: rgba(255, 255, 255, 0.1);
 }
 
@@ -207,7 +197,7 @@ body.hide-hud .ace-trainerhud {
     position: absolute;
     left: 50%;
     top: -0.2em;
-    bottom: 0;
+    bottom: -0.2em;
     width: 2px;
     margin-left: -1px;
     background: #fff;
@@ -234,13 +224,79 @@ body.hide-hud .ace-trainerhud {
     color: rgba(255, 255, 255, 0.35);
 }
 
-/* ---- the chip line under the strip --------------------------------------------------------- */
+/* Race mode: last lap and fuel either side of the delta */
+.ace-trainerhud .th-main .th-cell,
+.ace-trainerhud .th-main .th-fuel {
+    padding: 0 1em;
+}
+
+.ace-trainerhud .th-main .th-time,
+.ace-trainerhud .th-fuel-l {
+    font-family: rajdhani-numerals-mono, var(--font-family-main);
+    font-size: 1.5em;
+    line-height: 1.1em;
+}
+
+.ace-trainerhud .th-fuel.th-empty {
+    display: none;
+}
+
+/* ---- the extras strip (lap, current, best, session, pedals): off unless switched on --------------- */
+
+.ace-trainerhud .th-strip {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: center;
+    height: 2.6em;
+    margin-top: 0.2em;
+}
+
+/* lap number: the lime block */
+.ace-trainerhud .th-lapbox {
+    align-items: center;
+    min-width: 2.2em;
+    padding: 0 0.7em;
+    background-color: #c8ff1e;
+    color: #0b0e05;
+    border-right: 0;
+}
+
+.ace-trainerhud .th-lapbox .th-label {
+    color: rgba(11, 14, 5, 0.65);
+}
+
+.ace-trainerhud .th-lapno {
+    font-family: rajdhani-numerals-mono, var(--font-family-main);
+    font-size: 1.3em;
+    line-height: 1em;
+}
+
+/* coloured line on top of each time */
+.ace-trainerhud .th-cell {
+    border-top: 0.17em solid transparent;
+}
+
+.ace-trainerhud .th-c-best {
+    border-top-color: #b44cff;
+}
+
+.ace-trainerhud .th-c-sess {
+    border-top-color: #f0c330;
+}
+
+.ace-trainerhud .th-c-last {
+    border-top-color: rgba(255, 255, 255, 0.5);
+}
+
+/* ---- the chip line under the panel -------------------------------------------------------------- */
 
 .ace-trainerhud .th-line {
     display: flex;
     flex-direction: row;
-    justify-content: flex-start;
-    margin-top: 0.3em;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 0.35em;
 }
 
 .ace-trainerhud .th-chip {
@@ -248,11 +304,11 @@ body.hide-hud .ace-trainerhud {
     display: flex;
     flex-direction: row;
     align-items: center;
-    height: 1.75em;
-    margin: 0 0.12em;
-    padding: 0 0.75em;
+    height: 1.9em;
+    margin: 0 0.12em 0.2em;
+    padding: 0 0.8em;
     background-color: rgba(10, 11, 14, 0.85);
-    font-size: 0.85em;
+    font-size: 0.9em;
     letter-spacing: 0.05em;
     overflow: hidden;
 }
@@ -262,13 +318,13 @@ body.hide-hud .ace-trainerhud {
     display: none;
 }
 
-/* lap state */
+/* lap state: only when something is wrong or special (pit, out lap, tyres out, invalid) */
 .ace-trainerhud .th-tag {
     color: rgba(255, 255, 255, 0.7);
 }
 
 .ace-trainerhud .th-tag.good {
-    color: #2fd36b;
+    display: none;
 }
 
 .ace-trainerhud .th-tag.warn {
@@ -279,22 +335,23 @@ body.hide-hud .ace-trainerhud {
 .ace-trainerhud .th-tag.bad {
     color: #fff;
     background-color: #ff2b2e;
+    letter-spacing: 0.15em;
 }
 
-/* brake / throttle cue: a bar fills up the chip on the approach */
+/* brake / throttle cue: a bar along the bottom fills up on the approach */
 .ace-trainerhud .th-cue {
-    min-width: 10em;
+    min-width: 12em;
 }
 
 .ace-trainerhud .th-cue-fill {
     position: absolute;
     left: 0;
     right: 0;
-    top: 0;
     bottom: 0;
+    height: 0.22em;
     transform: scaleX(0);
     transform-origin: 0 50%;
-    background: rgba(255, 150, 20, 0.85);
+    background: #f5a524;
 }
 
 .ace-trainerhud .th-cue.th-near .th-cue-fill {
@@ -304,6 +361,10 @@ body.hide-hud .ace-trainerhud {
 .ace-trainerhud .th-cue-a,
 .ace-trainerhud .th-cue-b {
     position: relative;
+}
+
+.ace-trainerhud .th-cue.th-count .th-cue-a {
+    color: #f5a524;
 }
 
 .ace-trainerhud .th-cue-b {
@@ -405,14 +466,6 @@ body.hide-hud .ace-trainerhud {
 .ace-trainerhud.th-offline .th-lastc,
 .ace-trainerhud.th-offline .th-nextc {
     display: none;
-}
-
-/* ---- the column: shift lights, strip, sectors share one width ---------------------------------- */
-
-.ace-trainerhud .th-col {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
 }
 
 /* ---- shift lights ------------------------------------------------------------------------------ */
@@ -626,7 +679,82 @@ body.hide-hud .ace-trainerhud {
     color: #ff5a5a;
 }
 
-/* ---- parts switched off in Paddock (Settings > Paddock HUD) ---------------------------------- */
+/* ---- the modes ------------------------------------------------------------------------------------ */
+
+/* Push: the next corner's numbers are for Learn; the cue says enough */
+.ace-trainerhud.th-mode-push .th-nextc {
+    display: none;
+}
+
+/* Learn: the corner first. The delta shrinks to one line; cue, next corner and last corner stack under it, big */
+.ace-trainerhud.th-mode-learn .th-center {
+    min-width: 0;
+    padding: 0.25em 0.9em 0.35em;
+}
+
+.ace-trainerhud.th-mode-learn .th-top {
+    font-size: 0.65em;
+}
+
+.ace-trainerhud.th-mode-learn .th-delta {
+    font-size: 1.6em;
+}
+
+.ace-trainerhud.th-mode-learn .th-bar {
+    display: none;
+}
+
+.ace-trainerhud.th-mode-learn .th-line {
+    flex-direction: column;
+    align-items: center;
+}
+
+.ace-trainerhud.th-mode-learn .th-cue {
+    height: 2.4em;
+    min-width: 17em;
+    font-size: 1.3em;
+}
+
+.ace-trainerhud.th-mode-learn .th-cue.th-count .th-cue-b {
+    font-size: 1.4em;
+}
+
+.ace-trainerhud.th-mode-learn .th-cue-fill {
+    height: 0.3em;
+}
+
+.ace-trainerhud.th-mode-learn .th-nextc,
+.ace-trainerhud.th-mode-learn .th-lastc {
+    justify-content: center;
+    min-width: 0;
+    font-size: 1em;
+}
+
+/* Race: last lap | delta | fuel in one low panel, no bar */
+.ace-trainerhud.th-mode-race .th-center {
+    min-width: 0;
+    padding: 0.3em 1em 0.35em;
+}
+
+.ace-trainerhud.th-mode-race .th-delta {
+    font-size: 1.75em;
+}
+
+.ace-trainerhud.th-mode-race .th-bar {
+    display: none;
+}
+
+/* Focus: the delta and its bar, nothing else */
+.ace-trainerhud.th-mode-focus .th-center {
+    min-width: 15em;
+    padding-top: 0.3em;
+}
+
+.ace-trainerhud.th-mode-focus .th-delta {
+    font-size: 2.8em;
+}
+
+/* ---- parts not in this mode, and extras not switched on ---------------------------------------- */
 
 .ace-trainerhud.th-hide-shift .th-leds,
 .ace-trainerhud.th-hide-inputs .th-inputs,
@@ -635,7 +763,6 @@ body.hide-hud .ace-trainerhud {
 .ace-trainerhud.th-hide-fuel .th-fuel,
 .ace-trainerhud.th-hide-target .th-target,
 .ace-trainerhud.th-hide-lap .th-lapbox,
-.ace-trainerhud.th-hide-lap .th-tag,
 .ace-trainerhud.th-hide-ref .th-ref,
 .ace-trainerhud.th-hide-delta .th-center,
 .ace-trainerhud.th-hide-current .th-c-cur,
@@ -649,13 +776,9 @@ body.hide-hud .ace-trainerhud {
 .ace-trainerhud.th-hide-corners .th-lastc,
 .ace-trainerhud.th-hide-corners .th-nextc,
 .ace-trainerhud.th-hide-footer .th-foot,
-.ace-trainerhud.th-hide-row-strip .th-strip {
+.ace-trainerhud.th-hide-row-strip .th-strip,
+.ace-trainerhud.th-hide-ref.th-hide-predicted .th-top {
     display: none;
-}
-
-/* without the reference name the delta sits in the middle of its block */
-.ace-trainerhud.th-hide-ref .th-center {
-    justify-content: center;
 }
 
 /* "Paddock offline" must stay readable even with the status chip switched off */
@@ -761,7 +884,6 @@ body.hide-hud .ace-trainerhud-board {
 .ace-trainerhud-board .tb-row.tb-behind .tb-time {
     color: #3ddc84;
 }
-
 /* ---- PL9 (0.15.0) ----------------------------------------------------------------------------- */
 
 /* kill switch: Paddock turned the HUD and cues off; the children go, so a display the loader sets on the root stays its own */
@@ -804,4 +926,43 @@ body.hide-hud .ace-trainerhud-board {
 .ace-trainerhud.th-hide-summary .th-sum,
 .ace-trainerhud.th-hide-consistency .th-cons {
     display: none;
+}
+
+/* ---- racing slant: the panel and chips lean like a timing graphic; their contents stand upright ---- */
+
+.ace-trainerhud .th-main {
+    transform: skewX(-12deg);
+    border-left: 0.4em solid #c8ff1e;
+    border-right: 0.4em solid #ff2b2e;
+    border-radius: 0.45em;
+    overflow: hidden;
+    box-shadow: 0 0.3em 1em rgba(0, 0, 0, 0.55);
+}
+
+.ace-trainerhud .th-main .th-blk > *,
+.ace-trainerhud .th-chip > * {
+    transform: skewX(12deg);
+}
+
+.ace-trainerhud .th-center {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 50%);
+}
+
+.ace-trainerhud .th-bar {
+    height: 0.45em;
+}
+
+.ace-trainerhud .th-label {
+    color: #c8ff1e;
+}
+
+.ace-trainerhud .th-chip {
+    transform: skewX(-12deg);
+    margin: 0 0.25em 0.25em;
+    border-radius: 0.3em;
+}
+
+/* the cue fill keeps its own transform (set per frame) */
+.ace-trainerhud .th-chip > .th-cue-fill {
+    transform: scaleX(0);
 }

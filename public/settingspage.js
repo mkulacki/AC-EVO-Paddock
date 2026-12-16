@@ -5,18 +5,18 @@ import { spotterAudioState, loadVoice } from './spotter.js';
 import { systemHtml, bindSystem } from './system.js';
 
 // ================================================================== SETTINGS
-// Paddock HUD parts, as the Settings page groups them (keys: src/settings.js HUD_PARTS)
-const HUD_GROUPS = [
-  ['Strip', [['lap', 'Lap number and lap status'], ['current', 'Current lap time'], ['predicted', 'Predicted lap'], ['best', 'All-time best'], ['session', 'Session best'], ['last', 'Last lap'],
-    ['inputs', 'Pedals vs your reference lap, TC / ABS']]],
-  ['Delta', [['delta', 'Live delta and bar'], ['ref', 'Reference name above it (click to switch)']]],
-  ['Above and below the strip', [['shift', 'Shift lights'], ['sectors', 'Sector times (purple / green / yellow)']]],
-  ['Chips under the strip', [['cues', 'Brake / throttle cues'], ['corners', 'Corner gain/loss and next corner'], ['ideal', 'Ideal lap and potential'], ['speed', 'Speed and gear'],
-    ['fuel', 'Fuel: litres, use per lap, laps left'], ['target', 'Leaderboard target: the driver to beat, predicted gap, sector split'], ['footer', 'Status (saved laps, connection)']]],
-  ['Separate window (in game only)', [['board', 'Leaderboard: P1–P3, you and the two drivers either side. Drag it on its own; right-click it for the HUD settings']]],
-  ['After each lap (off until you switch them on)', [['summary', 'Post-lap summary: the lap against your reference, the corner that gained most and the one that lost most'],
-    ['consistency', 'Lap-time spread this session (the middle half of your valid laps), from 5 valid laps on']]],
+// Paddock HUD modes (src/settings.js HUD_MODES; what each shows: mod/trainerhud MODE_PARTS) and extras (HUD_PARTS)
+const HUD_MODES = [
+  ['push', 'Push', 'Delta, predicted lap and the brake countdown. Hotlaps, practice, qualifying.'],
+  ['learn', 'Learn', 'The next corner first: where to brake, how slow, what you did last time. A new track or car.'],
+  ['race', 'Race', 'Last lap, delta and fuel laps left. No cues.'],
+  ['focus', 'Focus', 'Just the delta.'],
 ];
+const HUD_EXTRAS = [['lap', 'Lap number'], ['current', 'Current lap time'], ['best', 'All-time best'], ['session', 'Session best'],
+  ['sectors', 'Sector times (purple / green / yellow)'], ['shift', 'Shift lights'], ['inputs', 'Pedals vs your reference lap, TC / ABS'], ['speed', 'Speed and gear'],
+  ['ideal', 'Ideal lap and potential'], ['summary', 'Post-lap summary: the lap against your reference, the corner that gained most and the one that lost most'],
+  ['consistency', 'Lap-time spread this session (the middle half of your valid laps), from 5 valid laps on'], ['footer', 'Status (saved laps, connection)'],
+  ['board', 'Leaderboard window (in game only): P1–P3, you and the two drivers either side']];
 // AC EVO session types (src/compat.js SESSION_TYPES), for the context profiles
 const SESSION_CONTEXTS = [['0', 'Time attack'], ['1', 'Race'], ['2', 'Hot stint'], ['3', 'Cruise']];
 const holdTxt = (ms) => `${(ms / 1000).toFixed(ms % 1000 ? 1 : 0)} s`;
@@ -139,30 +139,32 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
       <span></span><div class="row"><button class="primary" id="save">Save</button><span id="saved" class="muted"></span></div>
     </div></div>
     <div class="card"><div class="row"><h2 style="margin:0">Paddock HUD</h2><span class="spacer"></span><span id="hudSaved" class="muted"></span><button class="small" id="hudReset">Reset to defaults</button></div>
-      <p class="muted">Choose what the timing strip shows, in game and in the desktop overlay. Changes are saved and applied straight away, also while you drive.</p>
+      <p class="muted">Pick a mode: the HUD shows only what that mode needs, in game and in the desktop overlay. Changes are saved and applied straight away, also while you drive. The sidebar's “HUD mode” switch does the same.</p>
       <div class="hud-cfg">
         <div class="hud-parts">
-          ${HUD_GROUPS.map(([title, parts]) => `<fieldset><legend>${title}</legend>${parts.map(([k, label]) =>
-            `<label class="row"><input type="checkbox" data-part="${k}" ${s.hud.parts[k] ? 'checked' : ''}> ${label}</label>`).join('')}</fieldset>`).join('')}
+          <fieldset><legend>Mode</legend>${HUD_MODES.map(([k, label, what]) =>
+            `<label class="row hud-mode"><input type="radio" name="hudMode" value="${k}" ${s.hud.mode === k ? 'checked' : ''}> <span><b>${label}</b> <span class="muted">${what}</span></span></label>`).join('')}</fieldset>
+          <details${HUD_EXTRAS.some(([k]) => s.hud.parts[k]) ? ' open' : ''}><summary>Extras (off unless you switch them on)</summary><fieldset>${HUD_EXTRAS.map(([k, label]) =>
+            `<label class="row"><input type="checkbox" data-part="${k}" ${s.hud.parts[k] ? 'checked' : ''}> ${label}</label>`).join('')}</fieldset></details>
           <fieldset><legend>Look</legend>
             <label class="hud-slider">Size <input type="range" id="hudScale" min="60" max="160" step="5" value="${s.hud.scale}"><b id="hudScaleV">${s.hud.scale}%</b></label>
             <label class="hud-slider">Background <input type="range" id="hudOpacity" min="0" max="100" step="5" value="${s.hud.opacity}"><b id="hudOpacityV">${s.hud.opacity}%</b></label>
             <label class="hud-slider" title="How long “braked 6 m later” / “throttle 4 m earlier” stays after a corner">Cue result <input type="range" id="hudCueHold" min="2000" max="10000" step="500" value="${s.hud.cueHoldMs}"><b id="hudCueHoldV">${holdTxt(s.hud.cueHoldMs)}</b></label>
           </fieldset>
-          <div class="hint" style="margin:0">In game you can choose the same things: right-click the strip, or open Paddock HUD's options in the loader's app drawer (right edge of the screen). Both places stay in sync.</div>
+          <div class="hint" style="margin:0">In game, right-click the HUD (or open Paddock HUD's options in the loader's app drawer, right edge of the screen) for the extras, size and background. Both places stay in sync. The mode is chosen here or in the sidebar.</div>
         </div>
         <div class="hud-preview"><div class="row hud-preview-head"><span class="muted small-caps">Preview (sample numbers)</span><span class="spacer"></span>
           <span class="seg" id="hudBg">${HUD_PREVIEW_BG.map(([k, label]) => `<button class="small" data-bg="${k}">${label}</button>`).join('')}</span></div>
           <iframe id="hudFrame" title="Paddock HUD preview"></iframe></div>
       </div>
       <h3 id="hudLayouts">Layouts and context profiles</h3>
-      <p class="muted" style="margin-top:0">A layout is a saved choice of parts, size and background. Applying one changes the look above (and in game) at once. Built in: ${(s.hudPresets || []).map(esc).join(', ')}.</p>
+      <p class="muted" style="margin-top:0">A layout is a saved choice of mode, extras, size and background. Applying one changes the look above (and in game) at once. Built in: the modes (${(s.hudPresets || []).map(esc).join(', ')}), which change only the mode.</p>
       <div class="form">
         <label for="hlPick">Layout</label><div class="row"><select id="hlPick"></select><button class="small" id="hlApply">Apply</button><button class="small ghost" id="hlDelete">Delete</button></div>
         <label for="hlName">Save the look above as</label><div class="row"><input id="hlName" maxlength="40" style="width:200px" placeholder="Name, e.g. Night race" autocomplete="off"><button class="small" id="hlSave">Save layout</button></div>
         <label>Context profiles</label><label class="row"><input type="checkbox" id="hlAuto"> When a session starts, switch to the layout chosen for its type</label>
         <span></span><div class="hl-types">${SESSION_CONTEXTS.map(([t, label]) => `<label class="row">${label} <select data-hltype="${t}"></select></label>`).join('')}</div>
-        <span></span><div class="hint" style="margin:0" id="hlMsg" role="status">Off by default. While on, starting a session of a type with a layout replaces the current look; “keep the current look” leaves it alone.</div>
+        <span></span><div class="hint" style="margin:0" id="hlMsg" role="status">On by default: time attack and hot stint start in Push, a race in Race. Starting a session of a type with a layout replaces the current look; “keep the current look” leaves it alone.</div>
       </div>
       <h3>Switch the HUD and cues off</h3>
       <div class="form">
@@ -329,12 +331,16 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
   };
   const hudShow = () => {
     document.querySelectorAll('[data-part]').forEach((c) => { c.checked = !!hudCfg.parts[c.dataset.part]; });
+    document.querySelectorAll('[name=hudMode]').forEach((r) => { r.checked = r.value === hudCfg.mode; });
     $('#hudScale').value = hudCfg.scale; $('#hudScaleV').textContent = `${hudCfg.scale}%`;
     $('#hudOpacity').value = hudCfg.opacity; $('#hudOpacityV').textContent = `${hudCfg.opacity}%`;
     $('#hudCueHold').value = hudCfg.cueHoldMs; $('#hudCueHoldV').textContent = holdTxt(hudCfg.cueHoldMs);
   };
   document.querySelectorAll('[data-part]').forEach((c) => {
     c.onchange = () => { hudCfg = { ...hudCfg, parts: { ...hudCfg.parts, [c.dataset.part]: c.checked } }; hudSave(); };
+  });
+  document.querySelectorAll('[name=hudMode]').forEach((r) => {
+    r.onchange = () => { hudCfg = { ...hudCfg, mode: r.value }; hudSave(); };
   });
   $('#hudScale').oninput = (e) => { hudCfg = { ...hudCfg, scale: +e.target.value }; hudShow(); hudSave(); };
   $('#hudOpacity').oninput = (e) => { hudCfg = { ...hudCfg, opacity: +e.target.value }; hudShow(); hudSave(); };

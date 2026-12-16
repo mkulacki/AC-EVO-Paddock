@@ -17,8 +17,8 @@
  * If Paddock cannot be reached from inside the game, the panel falls back to the game's own
  * delta (window.ModelCurrentCar / window.ModelTiming) and says why in its bottom line.
  *
- * Which parts show, the size and the background opacity come with the data (cfg), set in Paddock
- * under Settings > Paddock HUD. hud.html?demo shows made-up numbers (the preview there).
+ * The mode (Push, Learn, Race, Focus), the extras switched on, the size and the background opacity come with the data
+ * (cfg), set in Paddock under Settings > Paddock HUD or the sidebar. hud.html?demo shows made-up numbers (the preview there).
  *
  * Cohtml rules followed: markup built once; per frame only textContent, classes and transforms.
  *
@@ -308,21 +308,21 @@ const TrainerHud = (function () {
 
     const LOOK_KEYS = { hudScale: "scale", hudOpacity: "opacity" };
     const PENDING_MS = 4000;
-    const sync = { applying: false, pending: {}, rev: 0, state: null };
+    // mode: Paddock's, as it last came (the settings window has no mode: it is switched in Paddock only)
+    const sync = { applying: false, pending: {}, rev: 0, state: null, mode: "push" };
 
     const partKey = function (p) {
         return "show_" + p;
     };
 
-    /** The look as the in-game settings window holds it. */
+    /** The look as the in-game settings window holds it (and the mode Paddock last sent). */
     const cfgFromSettings = function () {
         const S = LOADER.settings;
         const parts = {};
-        PARTS.forEach(function (p) {
-            const v = S.get(NAME, partKey(p));
-            parts[p] = PARTS_OFF[p] ? v === true : v !== false;
+        EXTRAS.forEach(function (p) {
+            parts[p] = S.get(NAME, partKey(p)) === true;
         });
-        return { parts: parts, scale: S.get(NAME, "hudScale"), opacity: S.get(NAME, "hudOpacity") };
+        return { mode: sync.mode, parts: parts, scale: S.get(NAME, "hudScale"), opacity: S.get(NAME, "hudOpacity") };
     };
 
     /** Paddock's copy arrived: bring the settings window in line (skipping changes still on their way). */
@@ -333,7 +333,11 @@ const TrainerHud = (function () {
         const S = LOADER.settings;
         const now = Date.now();
         const want = {};
-        PARTS.forEach(function (p) {
+        if (MODE_PARTS[cfg.mode] && cfg.mode !== sync.mode) {
+            sync.mode = cfg.mode;
+            sync.rev += 1;
+        }
+        EXTRAS.forEach(function (p) {
             if (cfg.parts && typeof cfg.parts[p] === "boolean") {
                 want[partKey(p)] = cfg.parts[p];
             }
@@ -494,26 +498,28 @@ const TrainerHud = (function () {
         return "<div class=\"th-pedal " + cls + "\"><div class=\"th-pfill\"></div><div class=\"th-pref\"></div></div>";
     };
 
-    // Top strip: shift lights over a slim bar of blocks (lap, times, the delta in the middle, pedals)
-    // with the sector times under it, then a line of small chips (lap state, brake cue, corners, ideal
-    // lap, speed, fuel, status) that only show when they have something to say. Each part can be
-    // switched off (Paddock's Settings > Paddock HUD, or the in-game settings window): the root gets
-    // "th-hide-<part>".
+    // 0.18.0, top centre: one panel with the delta (the reference and predicted lap small above it, its bar under it;
+    // in Race mode the last lap and fuel sit either side), the extras strip and sector times under it, then a line of
+    // chips (lap state, brake cue, corners, target...) that only show when they have something to say. The mode and the
+    // extras (Paddock's Settings > Paddock HUD) give the root "th-mode-<mode>" and "th-hide-<part>".
     const MARKUP = ""
         + "<div class=\"th-col\">"
         + "<div class=\"th-leds\">" + led() + "</div>"
+        + "<div class=\"th-main\">"
+        + cell("th-c-last", "LAST")
+        + "<div class=\"th-blk th-bg th-center\">"
+        + "<div class=\"th-top\"><div class=\"th-ref th-btn\" data-act=\"ref\">vs ALL-TIME BEST</div>"
+        + "<div class=\"th-c-pred\"><span class=\"th-label\">PRED</span><span class=\"th-time\">-:--.---</span></div></div>"
+        + "<div class=\"th-delta\">--.---</div>"
+        + "<div class=\"th-bar\"><div class=\"th-fill th-left\"></div><div class=\"th-fill th-right\"></div><div class=\"th-mid\"></div></div>"
+        + "</div>"
+        + "<div class=\"th-blk th-bg th-fuel th-empty\"><div class=\"th-label\">FUEL <span class=\"th-fuel-x\"></span></div><div class=\"th-fuel-l\"></div></div>"
+        + "</div>"
         + "<div class=\"th-strip\">"
         + "<div class=\"th-blk th-lapbox\"><div class=\"th-label\">LAP</div><div class=\"th-lapno\">-</div></div>"
         + cell("th-c-cur", "CURRENT")
-        + cell("th-c-pred", "PREDICTED")
-        + "<div class=\"th-blk th-center\">"
-        + "<div class=\"th-bar\"><div class=\"th-fill th-left\"></div><div class=\"th-fill th-right\"></div><div class=\"th-mid\"></div></div>"
-        + "<div class=\"th-ref th-btn\" data-act=\"ref\">vs ALL-TIME BEST</div>"
-        + "<div class=\"th-delta\">--.---</div>"
-        + "</div>"
         + cell("th-c-best", "BEST")
         + cell("th-c-sess", "SESSION")
-        + cell("th-c-last", "LAST")
         + "<div class=\"th-blk th-bg th-inputs\">"
         + pedal("th-p-thr") + pedal("th-p-brk")
         + "<div class=\"th-aids\"><div class=\"th-aid th-aid-tc\">TC</div><div class=\"th-aid th-aid-abs\">ABS</div></div>"
@@ -522,17 +528,16 @@ const TrainerHud = (function () {
         + "<div class=\"th-sectors\"></div>"
         + "</div>"
         + "<div class=\"th-line\">"
-        + "<div class=\"th-chip th-bg th-qual th-empty\"></div>"
-        + "<div class=\"th-chip th-bg th-tag th-empty\"></div>"
+        + "<div class=\"th-chip th-bg th-qual th-empty\"><div class=\"th-tx\"></div></div>"
+        + "<div class=\"th-chip th-bg th-tag th-empty\"><div class=\"th-tx\"></div></div>"
+        + "<div class=\"th-chip th-bg th-cue th-off\"><div class=\"th-cue-fill\"></div><div class=\"th-cue-a\"></div><div class=\"th-cue-b\"></div></div>"
+        + "<div class=\"th-chip th-bg th-nextc th-empty\"><div class=\"th-tx\"></div></div>"
+        + "<div class=\"th-chip th-bg th-lastc th-empty\"><div class=\"th-tx\"></div></div>"
+        + "<div class=\"th-chip th-bg th-target th-empty\"><div class=\"th-tgt-l\"></div><div class=\"th-tgt-x\"></div></div>"
         + "<div class=\"th-chip th-bg th-pot th-empty\"><div class=\"th-ideal\"></div><div class=\"th-gap\"></div></div>"
         + "<div class=\"th-chip th-bg th-spd th-empty\"><div class=\"th-gear\"></div><div class=\"th-speed\"></div><div class=\"th-unit\">KM/H</div></div>"
-        + "<div class=\"th-chip th-bg th-fuel th-empty\"><div class=\"th-fuel-l\"></div><div class=\"th-fuel-x\"></div></div>"
-        + "<div class=\"th-chip th-bg th-target th-empty\"><div class=\"th-tgt-l\"></div><div class=\"th-tgt-x\"></div></div>"
-        + "<div class=\"th-chip th-bg th-nextc th-empty\"></div>"
-        + "<div class=\"th-chip th-bg th-lastc th-empty\"></div>"
-        + "<div class=\"th-chip th-bg th-cue th-off\"><div class=\"th-cue-fill\"></div><div class=\"th-cue-a\"></div><div class=\"th-cue-b\"></div></div>"
-        + "<div class=\"th-chip th-bg th-sum th-empty\"></div>"
-        + "<div class=\"th-chip th-bg th-cons th-empty\"></div>"
+        + "<div class=\"th-chip th-bg th-sum th-empty\"><div class=\"th-tx\"></div></div>"
+        + "<div class=\"th-chip th-bg th-cons th-empty\"><div class=\"th-tx\"></div></div>"
         + "<div class=\"th-chip th-bg th-foot th-empty\"><div class=\"th-link\"></div><div class=\"th-saved\"></div></div>"
         + "</div>";
 
@@ -542,7 +547,7 @@ const TrainerHud = (function () {
 
     const create = function (root) {
         root.classList.add("ace-trainerhud");
-        if (!q(root, ".th-leds") || !q(root, ".th-inputs") || !q(root, ".th-qual")) {
+        if (!q(root, ".th-main") || !q(root, ".th-inputs") || !q(root, ".th-qual .th-tx")) {
             root.innerHTML = MARKUP;
         }
         return {
@@ -579,7 +584,7 @@ const TrainerHud = (function () {
                 gear: q(root, ".th-gear"),
                 speed: q(root, ".th-speed"),
                 ref: q(root, ".th-ref"),
-                tag: q(root, ".th-tag"),
+                tag: q(root, ".th-tag .th-tx"),
                 left: q(root, ".th-left"),
                 right: q(root, ".th-right"),
                 delta: q(root, ".th-delta"),
@@ -594,17 +599,17 @@ const TrainerHud = (function () {
                 cueFill: q(root, ".th-cue-fill"),
                 ideal: q(root, ".th-ideal"),
                 gap: q(root, ".th-gap"),
-                lastc: q(root, ".th-lastc"),
-                nextc: q(root, ".th-nextc"),
+                lastc: q(root, ".th-lastc .th-tx"),
+                nextc: q(root, ".th-nextc .th-tx"),
                 link: q(root, ".th-link"),
                 saved: q(root, ".th-saved"),
                 fuelL: q(root, ".th-fuel-l"),
                 fuelX: q(root, ".th-fuel-x"),
                 tgtL: q(root, ".th-tgt-l"),
                 tgtX: q(root, ".th-tgt-x"),
-                qual: q(root, ".th-qual"),
-                sum: q(root, ".th-sum"),
-                cons: q(root, ".th-cons")
+                qual: q(root, ".th-qual .th-tx"),
+                sum: q(root, ".th-sum .th-tx"),
+                cons: q(root, ".th-cons .th-tx")
             },
             host: opt("host"),
             liveBase: me && me.base ? me.base : "ACEUIAppLoader/trainerhud/",
@@ -736,9 +741,17 @@ const TrainerHud = (function () {
 
     const PARTS = ["lap", "ref", "delta", "current", "speed", "predicted", "best", "session", "last", "cues", "ideal", "corners", "footer",
         "shift", "inputs", "sectors", "fuel", "target", "board", "summary", "consistency"];
-    // parts that are off unless switched on (the in-game settings window may not have a stored value for them yet)
-    const PARTS_OFF = { speed: true, summary: true, consistency: true };
-    const ROWS = { strip: ["lap", "current", "predicted", "delta", "best", "session", "last", "inputs"] };
+    // 0.18.0: the mode (Paddock's Settings > Paddock HUD, or the sidebar) decides the core of the HUD; the extras are the
+    // parts of the old strip, off until switched on (src/settings.js HUD_PARTS). The lap-invalid tag, data warnings and
+    // "Paddock offline" show in every mode.
+    const MODE_PARTS = {
+        push: ["ref", "delta", "predicted", "cues", "corners", "target"],
+        learn: ["ref", "delta", "cues", "corners"],
+        race: ["ref", "delta", "last", "fuel"],
+        focus: ["delta"]
+    };
+    const EXTRAS = ["lap", "current", "best", "session", "sectors", "shift", "inputs", "speed", "ideal", "summary", "consistency", "footer", "board"];
+    const ROWS = { strip: ["lap", "current", "best", "session", "inputs"] };
 
     const applyCfg = function (state, cfg) {
         const key = cfg ? JSON.stringify(cfg) : "";
@@ -746,11 +759,19 @@ const TrainerHud = (function () {
             return;
         }
         state.cfgKey = key;
-        const parts = cfg.parts || {};
+        const mode = MODE_PARTS[cfg.mode] ? cfg.mode : "push";
+        const extras = cfg.parts || {};
+        const parts = {};
+        PARTS.forEach(function (p) {
+            parts[p] = MODE_PARTS[mode].indexOf(p) >= 0 || extras[p] === true;
+        });
         state.parts = parts;
         const off = function (p) {
-            return parts[p] === false;
+            return !parts[p];
         };
+        Object.keys(MODE_PARTS).forEach(function (m) {
+            setClass(state, state.root, "root", "th-mode-" + m, m === mode);
+        });
         PARTS.forEach(function (p) {
             setClass(state, state.root, "root", "th-hide-" + p, off(p));
         });
@@ -959,8 +980,9 @@ const TrainerHud = (function () {
             setTextEl(state, "fuelL", state.el.fuelL, "");
             setTextEl(state, "fuelX", state.el.fuelX, "");
         } else {
-            setTextEl(state, "fuelL", state.el.fuelL, "FUEL " + litres.toFixed(1) + " L");
-            setTextEl(state, "fuelX", state.el.fuelX, perLap ? perLap.toFixed(2) + " L/LAP · " + (litres / perLap).toFixed(1) + " LAPS" : "");
+            // laps left, big; the litres small beside the label (only the litres until a lap's use is known)
+            setTextEl(state, "fuelL", state.el.fuelL, perLap ? (litres / perLap).toFixed(1) + " LAPS" : litres.toFixed(1) + " L");
+            setTextEl(state, "fuelX", state.el.fuelX, perLap ? litres.toFixed(1) + " L" : "");
         }
         setClass(state, state.chips.fuel, "fuelLow", "th-low", !!(litres !== null && perLap && litres / perLap < 2));
         setClass(state, state.chips.fuel, "chipFuel", "th-empty", litres === null);
@@ -1085,8 +1107,8 @@ const TrainerHud = (function () {
         state.quality = qual;
         setClass(state, root, "root", "th-stale", qual.stale || qual.tel === "stale");
         setText(state, "qual", qual.label);
-        setClass(state, state.el.qual, "qual", "bad", qual.cls === "bad");
-        setClass(state, state.el.qual, "qual", "warn", qual.cls === "warn");
+        setClass(state, state.chips.qual, "qual", "bad", qual.cls === "bad");
+        setClass(state, state.chips.qual, "qual", "warn", qual.cls === "warn");
 
         setClass(state, root, "root", "th-offline", !d);
         if (LOADER && opts) {
@@ -1153,9 +1175,9 @@ const TrainerHud = (function () {
                 tagCls = "good";
             }
             setText(state, "tag", tag);
-            setClass(state, state.el.tag, "tag", "bad", tagCls === "bad");
-            setClass(state, state.el.tag, "tag", "warn", tagCls === "warn");
-            setClass(state, state.el.tag, "tag", "good", tagCls === "good");
+            setClass(state, state.chips.tag, "tag", "bad", tagCls === "bad");
+            setClass(state, state.chips.tag, "tag", "warn", tagCls === "warn");
+            setClass(state, state.chips.tag, "tag", "good", tagCls === "good");
 
             // corners
             const c = d.corner || {};
@@ -1164,15 +1186,15 @@ const TrainerHud = (function () {
             } else {
                 setText(state, "lastc", "");
             }
-            setClass(state, state.el.lastc, "lastc", "gain", !!(c.last && c.last.deltaMs < 0));
-            setClass(state, state.el.lastc, "lastc", "lose", !!(c.last && c.last.deltaMs > 0));
+            setClass(state, state.chips.lastc, "lastc", "gain", !!(c.last && c.last.deltaMs < 0));
+            setClass(state, state.chips.lastc, "lastc", "lose", !!(c.last && c.last.deltaMs > 0));
             if (c.next) {
                 const n = c.next;
                 let txt = "NEXT " + n.name;
                 if (state.parts && state.parts.cues === false && n.brakeInM !== null && n.brakeInM !== undefined) {
                     txt += " · " + n.brakeKind + " in " + n.brakeInM + " m";
                 }
-                txt += " · " + Math.round(n.minSpeed) + " km/h · G" + n.minGear;
+                txt += " · MIN " + Math.round(n.minSpeed) + " km/h · GEAR " + n.minGear;
                 setText(state, "nextc", txt);
             } else {
                 setText(state, "nextc", "");
@@ -1186,7 +1208,7 @@ const TrainerHud = (function () {
             }
             setClass(state, state.el.saved, "saved", "pb", !!(d.saved && d.saved.pb));
             setText(state, "sum", fmtSummary(d.summary));
-            setClass(state, state.el.sum, "sum", "pb", !!(d.summary && d.summary.pb));
+            setClass(state, state.chips.sum, "sum", "pb", !!(d.summary && d.summary.pb));
             setText(state, "cons", fmtSpread(d.consistency));
             setText(state, "link", d.combo ? "" : "PADDOCK · waiting for track");
         } else {
@@ -2456,36 +2478,24 @@ const TrainerHud = (function () {
         if (!LOADER || !LOADER.settings || typeof LOADER.settings.define !== "function") {
             return;
         }
-        // what to show: the same parts as Paddock's Settings > Paddock HUD, kept in line with it
-        const show = function (part, label, on) {
-            return { key: partKey(part), type: "toggle", label: label, value: on !== false };
+        // the extras, kept in line with Paddock's Settings > Paddock HUD (the mode is switched in Paddock only)
+        const show = function (part, label) {
+            return { key: partKey(part), type: "toggle", label: label, value: false };
         };
         opts = LOADER.settings.define(NAME, [
-            { key: "secStrip", type: "section", label: "Strip", flow: "chips" },
-            show("lap", "Lap"),
-            show("current", "Current"),
-            show("predicted", "Predicted"),
+            { key: "secExtras", type: "section", label: "Extras (the mode is chosen in Paddock)", flow: "chips" },
+            show("lap", "Lap number"),
+            show("current", "Current lap"),
             show("best", "All-time best"),
             show("session", "Session best"),
-            show("last", "Last lap"),
-            show("inputs", "Pedals vs reference"),
-            { key: "secAround", type: "section", label: "Above and below the strip", flow: "chips" },
-            show("shift", "Shift lights"),
             show("sectors", "Sector times"),
-            { key: "secDelta", type: "section", label: "Delta", flow: "chips" },
-            show("delta", "Delta and bar"),
-            show("ref", "Reference name"),
-            { key: "secChips", type: "section", label: "Chips under the strip", flow: "chips" },
-            show("cues", "Brake cues"),
-            show("corners", "Corners"),
+            show("shift", "Shift lights"),
+            show("inputs", "Pedals vs reference"),
+            show("speed", "Speed and gear"),
             show("ideal", "Ideal lap"),
-            show("speed", "Speed and gear", false),
-            show("fuel", "Fuel"),
-            show("target", "Leaderboard target"),
+            show("summary", "Post-lap summary"),
+            show("consistency", "Lap-time spread"),
             show("footer", "Status"),
-            show("summary", "Post-lap summary", false),
-            show("consistency", "Lap-time spread", false),
-            { key: "secWin", type: "section", label: "Separate window", flow: "chips" },
             show("board", "Leaderboard window"),
             { key: "secLook", type: "section", label: "Look" },
             { key: "hudScale", type: "range", label: "Size %", value: 100, min: 60, max: 160, step: 10 },
