@@ -327,6 +327,7 @@ setInterval(() => { if (!$('#dash').hidden && screens[cur]?.dataset.name === 'Te
 // ---------------------------------------------------------------- Drive
 const fmt = (ms) => {
   if (ms == null || !Number.isFinite(ms) || ms <= 0) return '–';
+  ms = Math.round(ms); // rounded first: never 1:60.000
   const m = Math.floor(ms / 60000), s = (ms % 60000) / 1000;
   return `${m}:${s.toFixed(3).padStart(6, '0')}`;
 };

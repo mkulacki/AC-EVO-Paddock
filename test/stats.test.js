@@ -1,7 +1,7 @@
 // PL6 statistics helpers (src/stats.js): values worked out by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sorted, quantile, median, summary, mode, theilSen, apart } from '../src/stats.js';
+import { sorted, quantile, median, summary, mode, theilSen, apart, lapClock } from '../src/stats.js';
 
 test('quantiles interpolate linearly (type 7); non-numbers are ignored', () => {
   assert.deepEqual(sorted([3, null, 1, NaN, 2, undefined, Infinity]), [1, 2, 3]);
@@ -50,4 +50,12 @@ test('quantileRange: a distribution-free interval of a quantile from the order o
   assert.deepEqual(quantileRange([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 0.25), { lo: 1, hi: 6 });
   assert.deepEqual(quantileRange([5], 0.25), { lo: 5, hi: 5 });
   assert.equal(quantileRange([], 0.5), null);
+});
+
+test('lapClock rounds to the millisecond before splitting minutes and seconds (never 1:60.000)', () => {
+  assert.equal(lapClock(119999.75), '2:00.000');
+  assert.equal(lapClock(119999.4), '1:59.999');
+  assert.equal(lapClock(90000), '1:30.000');
+  assert.equal(lapClock(59999.6), '1:00.000');
+  assert.equal(lapClock(5123), '0:05.123');
 });

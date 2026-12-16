@@ -4,6 +4,11 @@ All notable changes to AC EVO Paddock. Newest first.
 
 ## Unreleased
 
+### Fixes (code audit)
+- **Lap times never read "1:60.000":** an average such as 119,999.75 ms now shows 2:00.000 (Consistency, reports, exports, tablet dash).
+- **Your live HUD data stays with Paddock:** other websites open in your browser can no longer read it (`/api/hud` answers only Paddock's own pages).
+- **Leaderboards:** a car's class is the one most drivers' Paddock sent, not the first lap's, so one wrong lap can't move a car to another class board, and a moderator hiding it takes its vote away. Your profile, and the list of boards, read far less of the database (faster as the boards grow). Sending the same lap over and over is limited per hour.
+
 ### Tablet dash: Android app
 - **Paddock dash app for Android** (25 KB, Android 7+): the tablet dash full screen with no browser bars, the screen kept on, and it **finds your PC by itself** on the home network, also when the PC's address changes. It reconnects when Wi-Fi or Paddock come back. Back on the dash shows the connection screen (to pick another PC or type an address).
 - **Offered once, right after the first pairing** in a browser on Android: *Download the app*, install it, then **Open in app**. The app pairs itself (a one-time code, valid 2 minutes), so you don't enter a new PIN. In Paddock it appears as its own device, marked *app*.

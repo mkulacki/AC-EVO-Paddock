@@ -1,6 +1,7 @@
 // Bulk export of laps and sessions as CSV (Settings → Export), for spreadsheets. Lap telemetry itself is exported per
 // lap as .lap.gz (Sessions); a full copy of everything is a backup (src/backup.js).
 import * as db from './db.js';
+import { lapClock } from './stats.js';
 
 const cell = (v) => {
   if (v == null) return '';
@@ -11,7 +12,7 @@ const cell = (v) => {
 };
 const csv = (header, rows) => [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 const iso = (t) => (t ? new Date(t).toISOString() : '');
-const lapTime = (ms) => (ms == null ? '' : `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, '0')}`);
+const lapTime = (ms) => (ms == null ? '' : lapClock(ms));
 
 export function lapsCsv() {
   const laps = db.listLaps().slice().sort((a, b) => a.recorded_at - b.recorded_at);

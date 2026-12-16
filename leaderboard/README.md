@@ -27,6 +27,7 @@ The local runner applies them by itself.
 | 0003_integrity | canonical keys, evidence tiers (existing laps: legacy), anomaly flags, moderation trail, suspensions, rate limits. Applied live 2026-12-05. Run **once** (its ALTER TABLE lines fail a second time on D1), before deploying the worker.js that needs it |
 | 0004_backfill_keys | fills keys and the legacy tier of laps an older worker stored after 0003; updates only, safe to run any number of times. Applied live 2026-12-05 |
 | 0005_challenges_setups | weekly challenges and setups shared with laps (two new tables, nothing existing changes). Applied live 2026-12-05 |
+| 0006_car_key_index | each lap's own class vote (sent_class, filled from car_class for the laps already stored) and an index on car_key. Run **once**, **before** deploying the worker.js that writes sent_class (2026-12-16 audit fixes). Not applied live yet |
 
 PL10 deploy (done 2026-12-05, with 0005 applied before the deploy; kept for a new database): 1. back up (`npm run wrangler -- d1 export acevo-paddock-leaderboard --remote --output backup.sql`),
 2. `migrations/0003_integrity.sql` once, 3. `npm run wrangler -- secret put RATE_SALT` (**required**: without it sign-in is refused),

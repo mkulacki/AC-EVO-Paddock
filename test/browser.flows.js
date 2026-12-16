@@ -1021,7 +1021,10 @@ test('HUD layouts: apply a built-in one, save the look under a name, context pro
   assert.equal(g.headers.get('access-control-allow-origin'), null);
   assert.equal((await fetch(`${base}/api/assist`, { headers: { 'sec-fetch-site': 'same-site' } })).status, 403);
   assert.equal((await fetch(`${base}/api/hudlayouts`)).headers.get('access-control-allow-origin'), null);
-  assert.equal((await fetch(`${base}/api/hud`)).headers.get('access-control-allow-origin'), '*'); // the HUD's own route stays open
+  // the HUD's route: readable by Paddock's own pages (localhost or 127.0.0.1), never by another site
+  const hudOrigin = async (origin) => (await fetch(`${base}/api/hud`, { headers: { origin } })).headers.get('access-control-allow-origin');
+  assert.equal(await hudOrigin(base.replace('127.0.0.1', 'localhost')), base.replace('127.0.0.1', 'localhost'));
+  assert.equal(await hudOrigin('https://example.com'), null);
   assert.deepEqual(errors, []);
 });
 

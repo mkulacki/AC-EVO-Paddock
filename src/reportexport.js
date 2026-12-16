@@ -2,8 +2,10 @@
 // Offline by construction: inline CSS and SVG only, no scripts, no fonts, images or links that load anything, and a
 // Content-Security-Policy that blocks any request should a viewer try. Private by default: no driver name, no Steam
 // identity, no session notes and no AI debrief unless the driver ticks them; never a key, token, password or folder.
+import { lapClock } from './stats.js';
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = (ms) => (ms == null || !Number.isFinite(ms) ? '–' : `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, '0')}`);
+const fmt = (ms) => (ms == null || !Number.isFinite(ms) ? '–' : lapClock(ms));
 const sgn = (ms, d = 3) => (ms == null || !Number.isFinite(ms) ? '–' : `${ms > 0 ? '+' : ms < 0 ? '−' : '±'}${(Math.abs(ms) / 1000).toFixed(d)} s`);
 const day = (t) => (t ? new Date(t).toISOString().replace('T', ' ').slice(0, 16) : '–');
 const SESSION_TYPES = { 0: 'Practice', 1: 'Qualifying', 2: 'Race', 3: 'Hotlap' };
