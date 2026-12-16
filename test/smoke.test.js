@@ -122,7 +122,7 @@ test('home dashboard: data and what needs attention', async () => {
   assert.ok(d.totals.laps >= 6);
   assert.ok(Array.isArray(d.warnings));
   assert.ok(d.warnings.every((w) => ['warning', 'info'].includes(w.level) && w.href.startsWith('#/') && w.text));
-  assert.ok(d.warnings.some((w) => /not checked against the game/.test(w.text)), 'unchecked telemetry is mentioned');
+  assert.ok(!d.warnings.some((w) => w.href === '#/tests'), 'nothing points to the removed Tests page');
   assert.ok(!d.warnings.some((w) => /Gemini API key/.test(w.text)), 'a key is set in this test');
   await get('/home.js');
   await get('/setuphistory.js');
@@ -217,7 +217,7 @@ test('application management routes: export, diagnostics without private data, u
   assert.match(c.error, /mock/, 'no network call from a mock run');
   const bk = await json('/api/backup');
   assert.deepEqual(bk.backups, []);
-  assert.deepEqual(bk.parts.map((p) => p.id), ['laps', 'settings', 'race', 'setupNotes', 'workbench', 'ingameTests']);
+  assert.deepEqual(bk.parts.map((p) => p.id), ['laps', 'settings', 'race', 'setupNotes', 'workbench']);
   // Cars tab
   const cs = await json('/api/cars/stats');
   assert.ok(Array.isArray(cs.cars) && Array.isArray(cs.unknown));

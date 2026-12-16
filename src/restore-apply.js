@@ -12,9 +12,9 @@ import { loadJson } from './jsonfile.js';
 
 export const PENDING = 'restore-pending';
 // the files a backup may bring back (all directly in data\)
-// (workbench.json and ingame-tests.json were offered as backup parts but left out of the zip until 2026-12: every part's
-// file must be listed here, test/appmgmt.test.js checks it)
-export const RESTORABLE = ['telemetry.db', 'settings.json', 'race.json', 'setup-meta.json', 'workbench.json', 'ingame-tests.json'];
+// (every backup part's file must be listed here, test/appmgmt.test.js checks it. ingame-tests.json, the answers of the
+// Tests page removed in 2026-12, is skipped when an older backup holds it)
+export const RESTORABLE = ['telemetry.db', 'settings.json', 'race.json', 'setup-meta.json', 'workbench.json'];
 const MAX_ATTEMPTS = 3;
 
 // The JSON files a restore merges are read like everywhere else (src/jsonfile.js loadJson: a BOM is fine, e.g. a file

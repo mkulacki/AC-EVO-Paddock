@@ -10,7 +10,6 @@ const PAGES = [
   ['Game', '#/game', 'AC EVO, App Loader and HUD status'], ['Mods', '#/mods', 'Install, disable and remove mods'], ['Settings', '#/settings', 'Driver, Gemini, folders'],
   ['Workbench', '#/workbench', 'Any channel, any lap, distance or time; scatter, g-g, histograms, sector table, math channels'],
   ['Tablet dash', '#/tabletdash', 'Dashboard and button box on a tablet: pair with a PIN, buttons for AC EVO controls and Paddock switches'],
-  ['Tests', '#/tests', 'What to check in AC EVO: Race tab starts, HUD, spotter, recording; telemetry readings (check drive), update rate, lap timing and G checks'],
   ['Setup guide', '#/welcome', 'Find the game, check the connections, optional services, first session, first comparison'],
 ];
 // Settings sections: [label, element id or heading text on the Settings page]
@@ -28,7 +27,7 @@ export const SHORTCUTS = [
 ];
 // Alt+1…9 follow the pages the sidebar shows (Simple hides some: public/simple.js)
 const visibleNav = () => [...document.querySelectorAll('nav a[data-nav]')].filter((x) => x.offsetParent !== null).map((x) => x.getAttribute('href')).filter((h) => h !== '#/settings');
-export const NAV_ORDER = ['#/home', '#/race', '#/', '#/development', '#/leaderboard', '#/tracks', '#/cars', '#/setups', '#/game', '#/mods', '#/tabletdash', '#/tests', '#/settings'];
+export const NAV_ORDER = ['#/home', '#/race', '#/', '#/development', '#/leaderboard', '#/tracks', '#/cars', '#/setups', '#/game', '#/mods', '#/tabletdash', '#/settings'];
 
 // subsequence match with bonuses for word starts and runs; -1 = no match
 export function score(query, text) {

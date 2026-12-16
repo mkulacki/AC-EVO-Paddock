@@ -10,7 +10,6 @@
 //   GET  /api/live     the live stream (server-sent events): 'f' frames at FRAME_HZ, 'sw' switches, 'cfg' buttons,
 //                      'screen' (a wheel button flips the dash's screen)
 //   POST /api/action   a button pressed / released, or a Paddock switch
-//   GET  /api/tests    the checks still waiting for the driver (Tests screen); answered through /api/action {paddock: 'test'}
 //   POST /api/screen   the tablet's screen size (shown in Paddock)
 //   POST /api/handover a paired browser asks for a one-time code that pairs the Android app (HANDOVER_TTL_MS, used once)
 //   POST /api/claim    {code, screen} the app swaps that code for a device key of its own (a device of its own)
@@ -140,7 +139,7 @@ export function liveFrame(snap, f, assistOff = false) {
  *   apkDir             where paddock-dash.apk and paddock-dash.json are (default publicDir; tests: a scratch folder)
  *   host               where the LAN server listens ('0.0.0.0'; tests: '127.0.0.1'); listenPort: tests only (0 = any free port)
  */
-export function createDash({ dataDir, keys, evo = null, parseKey = null, live, switches, paddock, tests = null, publicDir, fontsDir, apkDir = publicDir, host = '0.0.0.0', listenPort = null, log = console.log, now = () => Date.now() }) {
+export function createDash({ dataDir, keys, evo = null, parseKey = null, live, switches, paddock, publicDir, fontsDir, apkDir = publicDir, host = '0.0.0.0', listenPort = null, log = console.log, now = () => Date.now() }) {
   const file = path.join(dataDir, 'dash.json');
   const loaded = loadJson(file, {});
   const canSave = loaded.canSave;
@@ -287,10 +286,6 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
       switches.set(a.key, a.value);
       return { ok: true, view: switches.view() };
     }
-    if (a.paddock === 'test') { // an answer on the Tests screen (Tests page of Paddock, src/testdrive.js)
-      if (!tests) throw Object.assign(new Error('Tests are not available'), { code: 404 });
-      return { ...tests.answer(String(a.id || ''), String(a.state || '')), tests: tests.list() };
-    }
     if (Object.hasOwn(PADDOCK_ACTIONS, a.paddock)) { const r = await paddock[a.paddock](); return { ok: true, result: r ?? null }; }
     throw Object.assign(new Error('Unknown action'), { code: 400 });
   }
@@ -370,7 +365,6 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
     if (p === '/api/me' && m === 'GET') return send(res, 200, { device: { id: device.id, name: device.name, app: !!device.app }, app: appInfo(), ...configView() });
     if (p === '/api/handover' && m === 'POST') return send(res, 200, handover(device));
     if (p === '/api/screen' && m === 'POST') { device.screen = screenOf((await readJson(req)).screen); seenDirty = true; return send(res, 200, { ok: true }); }
-    if (p === '/api/tests' && m === 'GET') return send(res, 200, { tests: tests ? tests.list() : [] });
     if (p === '/api/action' && m === 'POST') return send(res, 200, await act(device, await readJson(req)));
     if (p === '/api/live' && m === 'GET') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
