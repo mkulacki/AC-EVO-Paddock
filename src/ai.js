@@ -1,5 +1,6 @@
 // Gemini-based driving coach. Sends a compact per-corner summary (not raw telemetry).
 import * as settings from './settings.js';
+import { lapClock } from './stats.js';
 import * as channels from './channels.js';
 
 // Every free-text answer ends with a confidence line, which splitConfidence takes off and the page shows as a badge.
@@ -87,7 +88,7 @@ export function parseJson(text) {
 }
 export const CONFIDENCE = CONFIDENCE_RULE;
 export const levelOf = level;
-export const fmtMs = (ms) => fmt(ms);
+export const fmtMs = (ms) => (ms == null ? '-' : lapClock(ms));
 
 export async function listModels() {
   const json = await call('models?pageSize=200');
@@ -97,7 +98,7 @@ export async function listModels() {
 }
 
 const idxAt = (d, dist) => { let lo = 0, hi = d.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (d[m] < dist) lo = m + 1; else hi = m; } return lo; };
-const fmt = (ms) => (ms == null ? '-' : `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, '0')}`);
+const fmt = fmtMs;
 
 // Build the compact text summary the model gets.
 export function buildSummary(cmp, lap) {

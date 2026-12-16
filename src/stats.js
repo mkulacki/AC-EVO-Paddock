@@ -57,3 +57,6 @@ export function theilSen(xs, ys) {
 
 /** True when two medians' intervals (summary().ci) do not overlap: the difference is larger than the noise. */
 export const apart = (a, b) => !!a && !!b && Math.abs(a.median - b.median) > a.ci + b.ci;
+
+/** A lap time as m:ss.sss. Rounded to the millisecond first, so an average of 119999.75 ms reads 2:00.000, not 1:60.000. */
+export const lapClock = (ms) => { const t = Math.round(ms); return `${Math.floor(t / 60000)}:${((t % 60000) / 1000).toFixed(3).padStart(6, '0')}`; };

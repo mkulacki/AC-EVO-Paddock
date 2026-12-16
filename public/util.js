@@ -33,7 +33,7 @@ export function askText(title, value = '') {
 
 export const fmt = (ms) => {
   if (ms == null || !isFinite(ms)) return '–';
-  const neg = ms < 0; ms = Math.abs(ms);
+  const neg = ms < 0; ms = Math.round(Math.abs(ms)); // rounded first: 119999.75 ms is 2:00.000, not 1:60.000
   const m = Math.floor(ms / 60000), s = (ms % 60000) / 1000;
   return `${neg ? '−' : ''}${m}:${s.toFixed(3).padStart(6, '0')}`;
 };

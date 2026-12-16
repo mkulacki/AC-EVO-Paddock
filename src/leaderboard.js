@@ -32,6 +32,7 @@ import * as benchmarks from './benchmarks.js';
 import * as setups from './setups.js';
 import * as trackdata from './trackdata.js';
 import { gunzipLimited, LIMITS } from './lapfile.js';
+import { lapClock as fmtMs } from './stats.js';
 
 // the largest light telemetry a lap can have: a 100 km lap on the 2 m grid (a real one is under 1 MB)
 const ONLINE_TEL_BYTES = telBytes(LIMITS.trackLength / TEL_STEP + 1);
@@ -47,7 +48,6 @@ const RANKS_FILE = () => path.join(db.DATA_DIR, 'board-ranks.json');
 const round1 = (v) => Math.round(v * 10) / 10;
 const comboKey = (x) => `${x.track}|${x.layout ?? ''}|${x.car}`;
 const pretty = (s) => String(s ?? '').replace(/_/g, ' ');
-const fmtMs = (ms) => `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, '0')}`;
 /** A reason typed by the driver: one line, at most 200 characters (the server cleans it again). */
 const cleanText = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 200) || null : null);
 /** A route the server does not have (a server older than PL10 answers 404 "not found"): says so in words. */

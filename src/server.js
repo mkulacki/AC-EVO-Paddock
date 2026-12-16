@@ -632,7 +632,10 @@ async function route(req, res) {
   // ---- in-game HUD app (ACE UI App Loader) and desktop overlay: cross-origin, small payloads
   // only the HUD's own routes (/api/hudlayouts is Paddock's pages only: PL9 review)
   if (p === '/api/hud' || p.startsWith('/api/hud/')) {
-    res.setHeader('access-control-allow-origin', '*');
+    // only Paddock's own pages (hud.html opened as localhost reads 127.0.0.1): with '*' any website could read the live HUD
+    // (foreignRequest has already refused a foreign Origin on writes; a GET without one gets no header and stays same-origin)
+    const o = req.headers.origin;
+    if (o && o !== 'null' && !foreignRequest({ method: 'POST', headers: { host: req.headers.host, origin: o } })) { res.setHeader('access-control-allow-origin', o); res.setHeader('vary', 'origin'); }
     res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS');
     res.setHeader('access-control-allow-headers', 'content-type');
     if (m === 'OPTIONS') { res.writeHead(204); return res.end(); }

@@ -315,3 +315,34 @@ test('review: without RATE_SALT sign-in is refused (no reversible IP hashes); he
   assert.equal((await post(D9, '/v1/report', { lapId: 1, reason: 'x' })).status, 403);
   await post(ADMIN, '/v1/admin/suspend', { driver: D9, suspended: false, reason: 'test over' });
 });
+
+test('audit: a car\'s class is what most drivers sent; one crafted lap cannot decide it, and hiding it takes its vote away', async () => {
+  const [A, B, C] = ['76561198000000021', '76561198000000022', '76561198000000023'];
+  const vote = (who, ref, carClass, lapMs, car = 'Vote Car') => send(who, { ref, track: 'Vote', layout: '', car, carClass, lapMs, sectors: [50000, lapMs - 50000] });
+  const classes = async (car = 'Vote Car') => (await board({ track: 'Vote', layout: '', car })).rows.map((x) => x.carClass);
+  await vote(A, 'v1', 'GT2', 100000); // a crafted class first
+  await vote(B, 'v1', 'GT3', 101000);
+  assert.deepEqual(await classes(), ['GT2', 'GT2'], 'a tie: the class sent first');
+  await vote(C, 'v1', 'GT3', 102000);
+  assert.deepEqual(await classes(), ['GT3', 'GT3', 'GT3'], 'most drivers: every lap of the car moves');
+  assert.equal((await board({ track: 'Vote', layout: '', class: 'GT2' })).rows.length, 0);
+  // a lap sent without a class (an app that does not know the car) gets the car's class and has no vote
+  await vote(A, 'v2', null, 99000, 'Vote Car 2');
+  await vote(B, 'v2', 'GT3', 101000, 'Vote Car 2');
+  await vote(C, 'v2', 'GT4', 102000, 'Vote Car 2');
+  assert.deepEqual(await classes('Vote Car 2'), ['GT3', 'GT3', 'GT3'], 'GT3 sent first wins the 1:1 tie; the lap without a class has no vote');
+  // a moderator hides the lap that decided it: its vote goes, the car moves at once
+  const first = (await board({ track: 'Vote', layout: '', car: 'Vote Car 2' })).rows.find((x) => x.driver === B);
+  assert.equal((await post(ADMIN, '/v1/admin/moderate', { lapId: first.lapId, action: 'hide', reason: 'test' })).status, 200);
+  assert.deepEqual(await classes('Vote Car 2'), ['GT4', 'GT4']);
+});
+
+test('audit: every lap submission counts against a per-driver hourly limit, also a lap sent again', async () => {
+  const keep = RATE.submit;
+  RATE.submit = 3;
+  try {
+    const D = '76561198000000031', codes = [];
+    for (let i = 0; i < 5; i++) codes.push((await post(D, '/v1/laps', lap({ ref: 'same', track: 'Again', car: 'Car A' }))).status);
+    assert.deepEqual(codes, [200, 200, 200, 429, 429]);
+  } finally { RATE.submit = keep; }
+});

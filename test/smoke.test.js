@@ -423,3 +423,13 @@ test('Leaderboards → Race: game names resolve to catalogue ids (unknown ones t
   const st = await json('/api/status');
   assert.ok(Number.isFinite(st.startedAt) && st.startedAt <= Date.now());
 });
+
+test('the live HUD feed is readable by Paddock\'s own pages only (no open CORS)', async () => {
+  const allowed = async (origin) => (await fetch(`${base}/api/hud`, { headers: { origin } })).headers.get('access-control-allow-origin');
+  const own = base.replace('127.0.0.1', 'localhost'); // hud.html opened as localhost reads 127.0.0.1
+  assert.equal(await allowed(own), own);
+  assert.equal(await allowed(base), base);
+  assert.equal(await allowed('https://example.com'), null);
+  assert.equal(await allowed('http://localhost:1'), null); // another local port is another site
+  assert.equal((await fetch(`${base}/api/hud`)).headers.get('access-control-allow-origin'), null);
+});

@@ -50,6 +50,7 @@ export const RATE = {
   moderate: 120, // moderation actions per moderator (a stolen moderator login does limited harm)
   delete: 60,   // own-lap deletions per driver
   account: 5,   // account deletions per driver (a deleted account can sign in again)
+  submit: 600,  // lap submissions per driver, stored or not (a lap sent again still costs a rank query)
 };
 const HOUR = 3_600_000;
 
@@ -239,10 +240,24 @@ export async function anomalies(db, l, { telError = null, now = Date.now() } = {
   return flags;
 }
 
+/**
+ * A car's class on the boards: the class most drivers' apps sent it with (sent_class; the first sent on a tie), hidden
+ * laps not counted, so one crafted lap cannot decide it and a moderator hiding laps takes their votes away. Every lap
+ * of the car gets it (a car is on one class board); a car nobody sent a class for keeps what it has.
+ */
+export async function settleClass(db, car) {
+  const v = await db.prepare(`SELECT sent_class AS c FROM laps WHERE car_key = ${KEY} AND sent_class IS NOT NULL AND hidden = 0
+    GROUP BY sent_class ORDER BY COUNT(DISTINCT player_id) DESC, MIN(id) LIMIT 1`).bind(car).first();
+  if (v) await db.prepare(`UPDATE laps SET car_class = ? WHERE car_key = ${KEY} AND car_class IS NOT ?`).bind(v.c, car, v.c).run();
+  return v?.c ?? null;
+}
+
 async function submit(req, env, now) {
   const who = await authed(req, env, now);
   if (!who) return bad('sign in with Steam first', 401);
   if (await suspended(env, who.steamId)) return bad('this account may not send laps (suspended by a moderator)', 403);
+  // every request counts here, also a lap sent again (MAX_PER_HOUR below only counts the laps stored)
+  if (await overLimit(env, `submit:${who.steamId}`, RATE.submit, now)) return bad('too many requests this hour, try later', 429);
   const { body, error } = await readJson(req, LIMIT.body);
   if (error) return error;
   const c = checkLap(body, now);
@@ -251,20 +266,19 @@ async function submit(req, env, now) {
   const telError = c.tel ? await checkTel(c.tel, c.lap.lapMs) : null;
   const db = env.DB;
   const l = { ...c.lap, playerId: who.steamId, playerName: who.name };
-  // a car keeps the class it was first sent with (the class comes from the app, from the car's name)
-  const known = await db.prepare(`SELECT car_class FROM laps WHERE car_key = ${KEY} AND car_class IS NOT NULL LIMIT 1`).bind(l.car).first();
-  if (known) l.carClass = known.car_class;
   const recent = await db.prepare('SELECT COUNT(*) AS n FROM laps WHERE player_id = ? AND received_at > ?').bind(l.playerId, now - HOUR).first();
   if (recent && recent.n >= MAX_PER_HOUR) return bad('too many laps this hour, try later', 429);
-  const r = await db.prepare(`INSERT INTO laps (player_id, player_name, ref, track, layout, car, track_key, layout_key, car_key, car_class, lap_ms, sectors,
+  // sent_class: the class this driver's app sent (its vote); car_class: the car's class on the boards (settleClass)
+  const r = await db.prepare(`INSERT INTO laps (player_id, player_name, ref, track, layout, car, track_key, layout_key, car_key, car_class, sent_class, lap_ms, sectors,
       air_c, road_c, weather, grip, game, app, driven_at, received_at, tier)
-    VALUES (?, ?, ?, ?, ?, ?, ${KEY}, ${KEY}, ${KEY}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (player_id, ref) DO NOTHING`)
-    .bind(l.playerId, l.playerName, l.ref, l.track, l.layout, l.car, l.track, l.layout, l.car, l.carClass, l.lapMs, l.sectors,
+    VALUES (?, ?, ?, ?, ?, ?, ${KEY}, ${KEY}, ${KEY}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (player_id, ref) DO NOTHING`)
+    .bind(l.playerId, l.playerName, l.ref, l.track, l.layout, l.car, l.track, l.layout, l.car, l.carClass, l.carClass, l.lapMs, l.sectors,
       l.airC, l.roadC, l.weather, l.grip, l.game, l.app, l.drivenAt, now, 'basic').run();
   const stored = (r.meta?.changes ?? 0) > 0;
-  const row = await db.prepare('SELECT id, has_tel, car_class, tier FROM laps WHERE player_id = ? AND ref = ?').bind(l.playerId, l.ref).first();
-  // a lap sent before classes existed gets its class when it is sent again
-  if (row && l.carClass && !row.car_class) await db.prepare('UPDATE laps SET car_class = ? WHERE id = ?').bind(l.carClass, row.id).run();
+  const row = await db.prepare('SELECT id, has_tel, sent_class, tier FROM laps WHERE player_id = ? AND ref = ?').bind(l.playerId, l.ref).first();
+  // a lap sent before classes existed gets its vote when it is sent again
+  if (row && l.carClass && !row.sent_class) await db.prepare('UPDATE laps SET sent_class = ? WHERE id = ?').bind(l.carClass, row.id).run();
+  if (row) await settleClass(db, l.car);
   if (c.tel && !telError && row && !row.has_tel) {
     await db.prepare('INSERT OR REPLACE INTO telemetry (lap_id, data) VALUES (?, ?)').bind(row.id, c.tel).run();
     // telemetry that passed raises a format-checked lap to "telemetry consistent" (a legacy or reviewed label stays)
@@ -342,13 +356,23 @@ async function recent(url, env) {
 }
 
 // Boards group by canonical keys; the names shown are the first spelling stored (MIN), so a board keeps its name.
-async function combos(env) {
+// Both queries read every lap, so the answer is kept a minute per worker instance and dropped on any write here
+// (the Cache API does nothing on workers.dev). shortcut: other instances can show a new board up to 60 s late.
+const COMBOS_MS = 60_000;
+let combosCache = null; // {at, body}
+async function combos(env, now) {
+  if (combosCache && now - combosCache.at < COMBOS_MS) return json(combosCache.body);
+  const body = await combosQuery(env);
+  combosCache = { at: now, body };
+  return json(body);
+}
+async function combosQuery(env) {
   const { results } = await env.DB.prepare(`SELECT MIN(track) AS track, MIN(layout) AS layout, MIN(car) AS car, MAX(car_class) AS car_class,
       COUNT(DISTINCT player_id) AS drivers, MIN(lap_ms) AS best, MAX(received_at) AS latest
     FROM laps WHERE hidden = 0 GROUP BY track_key, layout_key, car_key ORDER BY track_key, layout_key, car_key`).all();
   const cls = await env.DB.prepare(`SELECT MIN(track) AS track, MIN(layout) AS layout, car_class, COUNT(DISTINCT player_id) AS drivers, COUNT(DISTINCT car_key) AS cars, MIN(lap_ms) AS best
     FROM laps WHERE hidden = 0 AND car_class IS NOT NULL GROUP BY track_key, layout_key, car_class ORDER BY track_key, layout_key, car_class`).all();
-  return json({ ok: true, combos: results, classes: cls.results });
+  return { ok: true, combos: results, classes: cls.results };
 }
 
 async function versions(url, env) {
@@ -364,13 +388,17 @@ async function driver(url, env) {
   if (!/^\d{17}$/.test(id)) return bad('bad driver id');
   const p = await env.DB.prepare('SELECT name FROM players WHERE steam_id = ?').bind(id).first();
   if (!p) return bad('no such driver', 404);
-  const { results } = await env.DB.prepare(`WITH best AS (
-      SELECT track_key, layout_key, car_key, MIN(track) AS track, MIN(layout) AS layout, MIN(car) AS car, player_id, MIN(lap_ms) AS ms, MAX(car_class) AS car_class
-      FROM laps WHERE hidden = 0 GROUP BY track_key, layout_key, car_key, player_id
+  // only the boards this driver is on are read (laps_player, then laps_board_key), never the whole table
+  const { results } = await env.DB.prepare(`WITH mine AS (
+      SELECT DISTINCT track_key, layout_key, car_key FROM laps WHERE player_id = ? AND hidden = 0
+    ), best AS (
+      SELECT l.track_key, l.layout_key, l.car_key, MIN(l.track) AS track, MIN(l.layout) AS layout, MIN(l.car) AS car, l.player_id, MIN(l.lap_ms) AS ms, MAX(l.car_class) AS car_class
+      FROM laps l JOIN mine m ON l.track_key = m.track_key AND l.layout_key = m.layout_key AND l.car_key = m.car_key
+      WHERE l.hidden = 0 GROUP BY l.track_key, l.layout_key, l.car_key, l.player_id
     ), ranked AS (
       SELECT b.*, RANK() OVER w AS rank, COUNT(*) OVER (PARTITION BY track_key, layout_key, car_key) AS of,
         LAG(player_id) OVER w AS ahead_id, LAG(ms) OVER w AS ahead_ms, FIRST_VALUE(player_id) OVER w AS lead_id, FIRST_VALUE(ms) OVER w AS lead_ms
-      FROM best b WHERE (track_key, layout_key, car_key) IN (SELECT track_key, layout_key, car_key FROM best WHERE player_id = ?)
+      FROM best b
       WINDOW w AS (PARTITION BY track_key, layout_key, car_key ORDER BY ms)
     )
     SELECT r.*, pa.name AS ahead_name, pl.name AS lead_name FROM ranked r
@@ -554,6 +582,7 @@ async function moderateLap(env, now, who, lapId, action, reason) {
     }
   } else return bad('unknown action');
   await env.DB.prepare('UPDATE laps SET hidden = ?, tier = ? WHERE id = ?').bind(after.hidden ? 1 : 0, after.tier, lapId).run();
+  if (after.hidden !== before.hidden) await settleClass(env.DB, l.car); // a hidden lap's class vote no longer counts
   await log(env, now, { actor: who.steamId, action, lapId, subject: l.player_id, reason,
     detail: { before, after, lap: { track: l.track, layout: l.layout, car: l.car, lapMs: l.lap_ms } } });
   return json({ ok: true, lapId, ...after });
@@ -598,7 +627,11 @@ async function adminSuspend(req, env, now) {
   if (b.suspended) {
     await env.DB.prepare('INSERT INTO suspensions (steam_id, reason, actor, at) VALUES (?, ?, ?, ?) ON CONFLICT (steam_id) DO UPDATE SET reason = excluded.reason, actor = excluded.actor, at = excluded.at')
       .bind(id, reason, m.who.steamId, now).run();
-    if (b.hideLaps === true) hidden = (await env.DB.prepare('UPDATE laps SET hidden = 1 WHERE player_id = ? AND hidden = 0').bind(id).run()).meta?.changes ?? 0;
+    if (b.hideLaps === true) {
+      hidden = (await env.DB.prepare('UPDATE laps SET hidden = 1 WHERE player_id = ? AND hidden = 0').bind(id).run()).meta?.changes ?? 0;
+      const { results: cars } = await env.DB.prepare('SELECT DISTINCT car FROM laps WHERE player_id = ?').bind(id).all();
+      for (const c of cars) await settleClass(env.DB, c.car); // their class votes no longer count
+    }
   } else {
     await env.DB.prepare('DELETE FROM suspensions WHERE steam_id = ?').bind(id).run();
   }
@@ -776,6 +809,7 @@ export default {
       if (p === '/v1/health') return json({ ok: true, version: 3, configured: { rateSalt: !!env.RATE_SALT } });
       await healKeys(env.DB, now).catch((e) => console.error(`keys not filled: ${e.message}`));
       if (req.method === 'POST') {
+        combosCache = null; // a lap sent, hidden or deleted can change the list of boards
         if (p === '/v1/laps') return await submit(req, env, now);
         if (p === '/v1/report') return await report(req, env, now);
         if (p === '/v1/laps/delete') return await deleteOwnLap(req, env, now);
@@ -793,7 +827,7 @@ export default {
       if (p === '/v1/auth/steam/callback') return await authCallback(url, env, now, req);
       if (p === '/v1/me') { const w = await authed(req, env, now); return w ? json({ ok: true, ...w, admin: isAdmin(env, w.steamId), suspended: await suspended(env, w.steamId) }) : bad('not signed in', 401); }
       if (p === '/v1/board') return await board(url, env);
-      if (p === '/v1/combos') return await combos(env);
+      if (p === '/v1/combos') return await combos(env, now);
       if (p === '/v1/recent') return await recent(url, env);
       if (p === '/v1/versions') return await versions(url, env);
       if (p === '/v1/driver') return await driver(url, env);

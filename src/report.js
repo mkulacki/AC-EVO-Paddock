@@ -4,6 +4,7 @@
 // whether the previous report's targets were met. Stored in the reports table (JSON) so targets stay as they
 // were set; "regenerate" builds it again from the laps.
 import { cn } from './cornerlabel.js';
+import { lapClock } from './stats.js';
 import * as db from './db.js';
 import * as svc from './service.js';
 import * as eras from './eras.js';
@@ -13,7 +14,7 @@ export const MIN_LAPS = 3;               // saved laps a session needs for an au
 const CLEAN_WITHIN = 1.07;               // same "clean lap" rule as the Progress page
 const VERSION = 2;                       // 2: driving style section (P6)
 
-const fmt = (ms) => (ms == null ? '-' : `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, '0')}`);
+const fmt = (ms) => (ms == null ? '-' : lapClock(ms));
 const secs = (ms, d = 2) => `${(ms / 1000).toFixed(d)} s`;
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
