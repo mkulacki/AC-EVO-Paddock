@@ -15,7 +15,7 @@ import * as settings from './settings.js';
 
 export class SwitchError extends Error { constructor(msg, code = 400) { super(msg); this.code = code; } }
 
-const sameLook = (a, b) => a.scale === b.scale && a.opacity === b.opacity
+const sameLook = (a, b) => a.mode === b.mode && a.scale === b.scale && a.opacity === b.opacity
   && Object.keys({ ...a.parts, ...b.parts }).every((k) => !!a.parts[k] === !!b.parts[k]);
 
 /**
@@ -25,8 +25,9 @@ export function createSwitches({ assist, marker, recorder, hudLayouts, board, ov
   function layoutView() {
     const lv = hudLayouts.view(), cur = settings.hudConfig();
     const names = [...lv.presets, ...lv.list.map((l) => l.name)];
-    const all = [...lv.presets.map((n) => ({ name: n, ...settings.HUD_PRESETS[n] })), ...lv.list];
-    return { current: all.find((l) => sameLook(l, cur))?.name ?? 'custom', names };
+    // a saved layout that matches the whole look, else the built-in one of its mode
+    const match = lv.list.find((l) => sameLook(l, cur))?.name ?? lv.presets.find((n) => settings.HUD_PRESETS[n].mode === cur.mode);
+    return { current: match ?? 'custom', names };
   }
 
   function view() {

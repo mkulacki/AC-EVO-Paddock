@@ -36,46 +36,51 @@ const DEFAULTS = { geminiApiKey: '', geminiModel: 'gemini-2.5-flash', driverName
   telemetryRates: null, // TL1: how often the game updates its shared memory, last measured {physicsHz, graphicsHz, readHz, seenShare, seconds, game, at}
   onboarding: null }; // the setup guide (src/onboarding.js): {state: 'done' | 'dismissed', at, skipped}; null = not finished
 
-// Paddock HUD (in game and desktop overlay): which parts are shown, its size and background opacity
-// PL9: 'summary' (post-lap summary) and 'consistency' (lap-time spread) are new and off by default (OD-PL-55, OD-PL-56)
-export const HUD_PARTS = ['lap', 'ref', 'delta', 'current', 'speed', 'predicted', 'best', 'session', 'last', 'cues', 'ideal', 'corners', 'footer',
-  'shift', 'inputs', 'sectors', 'fuel', 'target', 'board', 'summary', 'consistency'];
-const HUD_OFF = new Set(['speed', 'summary', 'consistency']);
+// Paddock HUD (in game and desktop overlay): its mode, the extras switched on, its size and background opacity.
+// The mode decides the core of the HUD (the HUD's MODE_PARTS: push = delta, predicted lap, corner cues; learn = the
+// corner first; race = last lap, delta, fuel; focus = the delta alone). Extras are the parts of the old strip, all off
+// until switched on; 'board' is the separate leaderboard window, 'summary' / 'consistency' the PL9 post-lap chips.
+export const HUD_MODES = ['push', 'learn', 'race', 'focus'];
+export const HUD_PARTS = ['lap', 'current', 'best', 'session', 'sectors', 'shift', 'inputs', 'speed', 'ideal', 'summary', 'consistency', 'footer', 'board'];
 // cueHoldMs: how long the HUD shows "braked 6 m later" / "throttle 4 m earlier" after a corner (PL9; 6 s as before)
-export const HUD_DEFAULTS = { parts: Object.fromEntries(HUD_PARTS.map((k) => [k, !HUD_OFF.has(k)])), scale: 100, opacity: 85, cueHoldMs: 6000 };
+export const HUD_DEFAULTS = { mode: 'push', parts: Object.fromEntries(HUD_PARTS.map((k) => [k, false])), scale: 100, opacity: 85, cueHoldMs: 6000 };
 const clampNum = (v, lo, hi, d) => (v !== null && v !== '' && Number.isFinite(+v) ? Math.max(lo, Math.min(hi, Math.round(+v))) : d);
 function normHud(h) {
   const parts = { ...HUD_DEFAULTS.parts };
-  for (const k of HUD_PARTS) if (typeof h?.parts?.[k] === 'boolean') parts[k] = h.parts[k];
-  return { parts, scale: clampNum(h?.scale, 60, 160, HUD_DEFAULTS.scale), opacity: clampNum(h?.opacity, 0, 100, HUD_DEFAULTS.opacity),
+  // a look from before the modes (no mode) starts from the new defaults: its part choices were for the old strip
+  if (HUD_MODES.includes(h?.mode)) for (const k of HUD_PARTS) if (typeof h.parts?.[k] === 'boolean') parts[k] = h.parts[k];
+  return { mode: HUD_MODES.includes(h?.mode) ? h.mode : HUD_DEFAULTS.mode, parts,
+    scale: clampNum(h?.scale, 60, 160, HUD_DEFAULTS.scale), opacity: clampNum(h?.opacity, 0, 100, HUD_DEFAULTS.opacity),
     cueHoldMs: clampNum(h?.cueHoldMs, 2000, 10000, HUD_DEFAULTS.cueHoldMs) };
 }
 
-// PL9 HUD layouts: named looks (parts, size, background) the driver applies in one go, and context profiles that
-// apply one when a session of a given type starts (off by default, OD-PL-54). Built-in layouts are not stored.
-const only = (on) => Object.fromEntries(HUD_PARTS.map((k) => [k, on.includes(k)]));
-export const HUD_PRESETS = {
-  Default: { parts: HUD_DEFAULTS.parts, scale: 100, opacity: 85 },
-  Minimal: { parts: only(['lap', 'ref', 'delta', 'current', 'cues', 'footer']), scale: 100, opacity: 85 },
-  Race: { parts: only(['lap', 'ref', 'delta', 'current', 'predicted', 'last', 'shift', 'inputs', 'sectors', 'fuel', 'target', 'board', 'footer']), scale: 100, opacity: 85 },
-};
+// PL9 HUD layouts: named looks (mode, extras, size, background) the driver applies in one go, and context profiles that
+// apply one when a session of a given type starts. The built-in layouts are the modes: applying one changes only the mode.
+export const HUD_PRESETS = { Push: { mode: 'push' }, Learn: { mode: 'learn' }, Race: { mode: 'race' }, Focus: { mode: 'focus' } };
 export const SESSION_CONTEXTS = ['0', '1', '2', '3']; // AC EVO session types (src/compat.js SESSION_TYPES)
+// the mode each session type starts in until the driver changes it: time attack and hot stint push, race races; cruise
+// (free roam) keeps the current look, Paddock is off there anyway
+const CONTEXT_DEFAULTS = { 0: 'Push', 1: 'Race', 2: 'Push', 3: '' };
 export const MAX_LAYOUTS = 12;
 // eslint-disable-next-line no-control-regex
 const layoutName = (n) => (typeof n === 'string' ? n.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40) : '');
-/** Saved layouts and context profiles, as far as they are valid: {list: [{name, parts, scale, opacity}], auto, byType}. */
+/** Saved layouts and context profiles, as far as they are valid: {list: [{name, mode, parts, scale, opacity}], auto, byType}.
+ * Context profiles are on, with CONTEXT_DEFAULTS, until the driver changes them. */
 export function normLayouts(x) {
   const list = [];
   for (const l of Array.isArray(x?.list) ? x.list : []) {
     const name = layoutName(l?.name);
     if (!name || Object.hasOwn(HUD_PRESETS, name) || list.some((o) => o.name === name) || list.length >= MAX_LAYOUTS) continue;
     const h = normHud(l);
-    list.push({ name, parts: h.parts, scale: h.scale, opacity: h.opacity });
+    list.push({ name, mode: h.mode, parts: h.parts, scale: h.scale, opacity: h.opacity });
   }
   const names = new Set([...Object.keys(HUD_PRESETS), ...list.map((l) => l.name)]);
   const byType = {};
-  for (const t of SESSION_CONTEXTS) { const n = layoutName(x?.byType?.[t]); byType[t] = names.has(n) ? n : ''; }
-  return { list, auto: x?.auto === true, byType };
+  for (const t of SESSION_CONTEXTS) {
+    const n = x?.byType?.[t] === undefined ? CONTEXT_DEFAULTS[t] : layoutName(x.byType[t]);
+    byType[t] = names.has(n) ? n : '';
+  }
+  return { list, auto: x?.auto !== false, byType };
 }
 export const cleanLayoutName = layoutName;
 

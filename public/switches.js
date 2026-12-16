@@ -52,8 +52,8 @@ function draw() {
   const list = sw.map((x) => toggle(...x) + (x[0] === 'spotter' ? spotterPick : '')).join('') + [
     `<label class="lsw lsw-choice" title="Whose lap the HUD shows you as a target, from the online leaderboard">${svg('target')}<span class="lbl">HUD target</span>
       <select data-pick="target" aria-label="HUD leaderboard target"><option value="next">Next</option><option value="p1">P1</option><option value="off">Off</option></select></label>`,
-    `<label class="lsw lsw-choice" title="The HUD look: built-in and your saved layouts (Settings → Paddock HUD)">${svg('layout')}<span class="lbl">Layout</span>
-      <select data-pick="layout" aria-label="HUD layout">${v.layout.current === 'custom' ? '<option value="custom" disabled>Custom</option>' : ''}${v.layout.names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>`,
+    `<label class="lsw lsw-choice" title="The HUD mode (Push, Learn, Race, Focus) or one of your saved layouts (Settings → Paddock HUD)">${svg('layout')}<span class="lbl">HUD mode</span>
+      <select data-pick="layout" aria-label="HUD mode">${v.layout.current === 'custom' ? '<option value="custom" disabled>Custom</option>' : ''}${v.layout.names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>`,
   ].join('');
   const open = listOpen();
   el.classList.toggle('open', open);

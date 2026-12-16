@@ -22,10 +22,10 @@ function make({ overlay = null, signedIn = false } = {}) {
 }
 const onDisk = () => JSON.parse(fs.readFileSync(path.join(env.ACEVO_DATA, 'settings.json'), 'utf8'));
 
-test('the view: defaults of a new install (HUD on, spotter off, recording, not sharing, Default layout, no overlay in a browser run)', () => {
+test('the view: defaults of a new install (HUD on, spotter off, recording, not sharing, Push mode, no overlay in a browser run)', () => {
   const v = make().sw.view();
   assert.deepEqual({ ...v, layout: v.layout.current }, { assistOff: false, hud: true, overlay: null, spotter: false, spotterPoints: 'best', mark: false, markBound: false,
-    paused: false, share: false, signedIn: false, target: 'next', layout: 'Default' });
+    paused: false, share: false, signedIn: false, target: 'next', layout: 'Push' });
   assert.deepEqual(v.layout.names, Object.keys(settings.HUD_PRESETS));
 });
 
@@ -42,12 +42,18 @@ test('each switch changes its own setting, and is saved there', () => {
   assert.equal(onDisk().paused, undefined); // a pause is never saved
   assert.equal(sw.set('share', true).share, true); assert.equal(onDisk().boardShare, true);
   assert.equal(sw.set('target', 'p1').target, 'p1'); assert.equal(onDisk().boardTarget, 'p1');
-  assert.equal(sw.set('layout', 'Minimal').layout.current, 'Minimal');
-  assert.deepEqual(settings.hudConfig().parts, settings.HUD_PRESETS.Minimal.parts);
-  // a part changed by hand: no layout matches any more
-  settings.update({ hud: { ...settings.hudConfig(), parts: { ...settings.hudConfig().parts, fuel: true } } });
-  assert.equal(sw.view().layout.current, 'custom');
-  sw.set('hud', true); sw.set('spotter', false); sw.set('share', false); sw.set('target', 'next'); sw.set('layout', 'Default');
+  // a mode changes only the mode: an extra switched on stays
+  settings.update({ hud: { ...settings.hudConfig(), parts: { ...settings.hudConfig().parts, shift: true } } });
+  assert.equal(sw.set('layout', 'Focus').layout.current, 'Focus');
+  assert.equal(settings.hudConfig().mode, 'focus');
+  assert.equal(settings.hudConfig().parts.shift, true);
+  // a saved layout that matches the whole look is named; once an extra changes, the mode is
+  hudLayouts.save('Mine');
+  assert.equal(sw.view().layout.current, 'Mine');
+  settings.update({ hud: { ...settings.hudConfig(), parts: { ...settings.hudConfig().parts, shift: false } } });
+  assert.equal(sw.view().layout.current, 'Focus');
+  hudLayouts.remove('Mine');
+  sw.set('hud', true); sw.set('spotter', false); sw.set('share', false); sw.set('target', 'next'); sw.set('layout', 'Push');
 });
 
 test('bad keys and values are refused with 400, the overlay outside the desktop app with 409; nothing changes', () => {
