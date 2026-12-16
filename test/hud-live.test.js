@@ -232,9 +232,9 @@ test('HUD labels: data older than 1 s, stale telemetry and an invalid delta; not
   assert.equal(T.fmtSummary({ lapMs: 91000, valid: true, vsRefMs: -120, refMode: 'best', gain: null, loss: { name: 'T2', deltaMs: 120 } }), 'LAP 1:31.000 -0.120 vs BEST · T2 +0.120');
 });
 
-test('HUD 0.18.0 has the modes and the same extras as Paddock (off by default in the in-game window too) and keeps the bridge constants', () => {
+test('HUD 0.19.0 has the modes and the same extras as Paddock (off by default in the in-game window too) and keeps the bridge constants', () => {
   const src = fs.readFileSync(path.join(ROOT, 'mod/trainerhud/trainerhud.js'), 'utf8');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'mod/trainerhud/app.json'), 'utf8')).version, '0.18.0');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'mod/trainerhud/app.json'), 'utf8')).version, '0.19.0');
   assert.deepEqual(JSON.parse(src.match(/const EXTRAS = (\[[^\]]*\]);/)[1]), settings.HUD_PARTS);
   for (const m of settings.HUD_MODES) assert.match(src, new RegExp(`\\n\\s+${m}: \\[`), `HUD knows mode ${m}`);
   assert.match(src, /type: "toggle", label: label, value: false/);

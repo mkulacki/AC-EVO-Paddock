@@ -528,16 +528,16 @@ const TrainerHud = (function () {
         + "<div class=\"th-sectors\"></div>"
         + "</div>"
         + "<div class=\"th-line\">"
-        + "<div class=\"th-chip th-bg th-qual th-empty\"></div>"
-        + "<div class=\"th-chip th-bg th-tag th-empty\"></div>"
+        + "<div class=\"th-chip th-bg th-qual th-empty\"><div class=\"th-tx\"></div></div>"
+        + "<div class=\"th-chip th-bg th-tag th-empty\"><div class=\"th-tx\"></div></div>"
         + "<div class=\"th-chip th-bg th-cue th-off\"><div class=\"th-cue-fill\"></div><div class=\"th-cue-a\"></div><div class=\"th-cue-b\"></div></div>"
-        + "<div class=\"th-chip th-bg th-nextc th-empty\"></div>"
-        + "<div class=\"th-chip th-bg th-lastc th-empty\"></div>"
+        + "<div class=\"th-chip th-bg th-nextc th-empty\"><div class=\"th-tx\"></div></div>"
+        + "<div class=\"th-chip th-bg th-lastc th-empty\"><div class=\"th-tx\"></div></div>"
         + "<div class=\"th-chip th-bg th-target th-empty\"><div class=\"th-tgt-l\"></div><div class=\"th-tgt-x\"></div></div>"
         + "<div class=\"th-chip th-bg th-pot th-empty\"><div class=\"th-ideal\"></div><div class=\"th-gap\"></div></div>"
         + "<div class=\"th-chip th-bg th-spd th-empty\"><div class=\"th-gear\"></div><div class=\"th-speed\"></div><div class=\"th-unit\">KM/H</div></div>"
-        + "<div class=\"th-chip th-bg th-sum th-empty\"></div>"
-        + "<div class=\"th-chip th-bg th-cons th-empty\"></div>"
+        + "<div class=\"th-chip th-bg th-sum th-empty\"><div class=\"th-tx\"></div></div>"
+        + "<div class=\"th-chip th-bg th-cons th-empty\"><div class=\"th-tx\"></div></div>"
         + "<div class=\"th-chip th-bg th-foot th-empty\"><div class=\"th-link\"></div><div class=\"th-saved\"></div></div>"
         + "</div>";
 
@@ -547,7 +547,7 @@ const TrainerHud = (function () {
 
     const create = function (root) {
         root.classList.add("ace-trainerhud");
-        if (!q(root, ".th-main") || !q(root, ".th-inputs") || !q(root, ".th-qual")) {
+        if (!q(root, ".th-main") || !q(root, ".th-inputs") || !q(root, ".th-qual .th-tx")) {
             root.innerHTML = MARKUP;
         }
         return {
@@ -584,7 +584,7 @@ const TrainerHud = (function () {
                 gear: q(root, ".th-gear"),
                 speed: q(root, ".th-speed"),
                 ref: q(root, ".th-ref"),
-                tag: q(root, ".th-tag"),
+                tag: q(root, ".th-tag .th-tx"),
                 left: q(root, ".th-left"),
                 right: q(root, ".th-right"),
                 delta: q(root, ".th-delta"),
@@ -599,17 +599,17 @@ const TrainerHud = (function () {
                 cueFill: q(root, ".th-cue-fill"),
                 ideal: q(root, ".th-ideal"),
                 gap: q(root, ".th-gap"),
-                lastc: q(root, ".th-lastc"),
-                nextc: q(root, ".th-nextc"),
+                lastc: q(root, ".th-lastc .th-tx"),
+                nextc: q(root, ".th-nextc .th-tx"),
                 link: q(root, ".th-link"),
                 saved: q(root, ".th-saved"),
                 fuelL: q(root, ".th-fuel-l"),
                 fuelX: q(root, ".th-fuel-x"),
                 tgtL: q(root, ".th-tgt-l"),
                 tgtX: q(root, ".th-tgt-x"),
-                qual: q(root, ".th-qual"),
-                sum: q(root, ".th-sum"),
-                cons: q(root, ".th-cons")
+                qual: q(root, ".th-qual .th-tx"),
+                sum: q(root, ".th-sum .th-tx"),
+                cons: q(root, ".th-cons .th-tx")
             },
             host: opt("host"),
             liveBase: me && me.base ? me.base : "ACEUIAppLoader/trainerhud/",
@@ -1107,8 +1107,8 @@ const TrainerHud = (function () {
         state.quality = qual;
         setClass(state, root, "root", "th-stale", qual.stale || qual.tel === "stale");
         setText(state, "qual", qual.label);
-        setClass(state, state.el.qual, "qual", "bad", qual.cls === "bad");
-        setClass(state, state.el.qual, "qual", "warn", qual.cls === "warn");
+        setClass(state, state.chips.qual, "qual", "bad", qual.cls === "bad");
+        setClass(state, state.chips.qual, "qual", "warn", qual.cls === "warn");
 
         setClass(state, root, "root", "th-offline", !d);
         if (LOADER && opts) {
@@ -1175,9 +1175,9 @@ const TrainerHud = (function () {
                 tagCls = "good";
             }
             setText(state, "tag", tag);
-            setClass(state, state.el.tag, "tag", "bad", tagCls === "bad");
-            setClass(state, state.el.tag, "tag", "warn", tagCls === "warn");
-            setClass(state, state.el.tag, "tag", "good", tagCls === "good");
+            setClass(state, state.chips.tag, "tag", "bad", tagCls === "bad");
+            setClass(state, state.chips.tag, "tag", "warn", tagCls === "warn");
+            setClass(state, state.chips.tag, "tag", "good", tagCls === "good");
 
             // corners
             const c = d.corner || {};
@@ -1186,8 +1186,8 @@ const TrainerHud = (function () {
             } else {
                 setText(state, "lastc", "");
             }
-            setClass(state, state.el.lastc, "lastc", "gain", !!(c.last && c.last.deltaMs < 0));
-            setClass(state, state.el.lastc, "lastc", "lose", !!(c.last && c.last.deltaMs > 0));
+            setClass(state, state.chips.lastc, "lastc", "gain", !!(c.last && c.last.deltaMs < 0));
+            setClass(state, state.chips.lastc, "lastc", "lose", !!(c.last && c.last.deltaMs > 0));
             if (c.next) {
                 const n = c.next;
                 let txt = "NEXT " + n.name;
@@ -1208,7 +1208,7 @@ const TrainerHud = (function () {
             }
             setClass(state, state.el.saved, "saved", "pb", !!(d.saved && d.saved.pb));
             setText(state, "sum", fmtSummary(d.summary));
-            setClass(state, state.el.sum, "sum", "pb", !!(d.summary && d.summary.pb));
+            setClass(state, state.chips.sum, "sum", "pb", !!(d.summary && d.summary.pb));
             setText(state, "cons", fmtSpread(d.consistency));
             setText(state, "link", d.combo ? "" : "PADDOCK · waiting for track");
         } else {
