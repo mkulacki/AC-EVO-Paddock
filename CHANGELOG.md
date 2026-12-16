@@ -2,7 +2,24 @@
 
 All notable changes to AC EVO Paddock. Newest first.
 
-## Unreleased
+## 0.12.0-beta.1
+
+### Simple mode (the new default)
+- Paddock opens in **Simple** mode: Home, Race, Sessions, Leaderboards, Setups and Settings. Home shows your last session, one thing to fix and a big **Drive** button; a session page shows the main corner and how it went against your best, with **More detail** for the rest. The **Simple / Full** switch at the bottom of the sidebar brings every page back.
+
+### Direct starts
+- With AC EVO closed, Paddock starts the game **straight into your session** (no intro, no menus) and it opens on the pit screen. Practice works for any car, track and conditions you have driven before; a Race or Race weekend when it repeats one you started through the menus once. Everything else, and every start while the game runs, still goes through the menus.
+- **Drive straight away** (Race tab, off by default): the Paddock HUD (0.17.0) presses Drive on the pit screen for you.
+
+### AC EVO 0.10 follow-ups
+- **Race tab:** AI behaviour **Safe / Balanced** (the AI strength now picks the drivers, not their pace), and **mandatory pit stops** (count, tyre change, refuelling) for timed races of 20 minutes or more.
+- **Free Roam:** Paddock stays out of it completely: nothing recorded, no HUD, overlay, spotter or brake marks.
+- **Bests by physics:** 0.10 reworked the tyre model, so best and ideal laps, the HUD reference, the spotter and report PBs use laps on the current physics once you have one (Settings can turn this off).
+- **Setups:** BMW M4 GT3 setups saved before 0.10 are flagged (Kunos says they are incompatible).
+
+### Setups
+- **Recent sessions** at the top of Setups sets car and track in one click and opens the setup you drove there.
+- **Ask the AI engineer** right on a session's *Car & setup* tab, on that session's setup, with Save / Save as new setup.
 
 ### Fixes (code audit)
 - **Lap times never read "1:60.000":** an average such as 119,999.75 ms now shows 2:00.000 (Consistency, reports, exports, tablet dash).
@@ -15,12 +32,14 @@ All notable changes to AC EVO Paddock. Newest first.
 - The app comes with Paddock, not from the Play Store: Android asks you to allow installing it, and may warn about an unknown app.
 
 ### Tablet dash: easier to use on a tablet
+- **Button box look:** buttons coloured by what they do (pit limiter yellow, ignition red, starter green, TC, ABS, bias, maps, lights, DRS…) as pressable caps; hold buttons are marked, buttons with no key are greyed. The Drive screen says why there is no live data (menus, paused, AC EVO not running) and its rev strip flashes at the shift point.
 - **Swiping works** everywhere on the dash, also across the buttons and on the top bar (before, the browser took most sideways swipes for itself). A quick flick is enough.
 - **A swipe never presses a button:** tap buttons now act when your finger lifts without having moved. Hold buttons still act the moment you touch them (a swipe can't start on those).
 - **Bigger top bar:** larger screen tabs and full-screen button, easier to hit while driving.
 - **Vibration the moment you touch a button**, a double buzz when it did not act (for example a button with no key in AC EVO). Longer than before so a tablet motor can be felt; in the app (1.0.1) it is the app's own vibration, since Android's WebView can't vibrate. Tablets without a vibration motor stay silent.
 
 ### Removed
+- **The Tests page** (and the tablet's Tests screen, the test drive and the MoTeC log check): the in-game checks are done. Readings that were never confirmed stay marked as unconfirmed; *Setups → Setup recognition* can still confirm one. Your old answers in `data\ingame-tests.json` are no longer used and can be deleted.
 - **Race → Online** is gone for now: joining a server needs AC EVO running anyway, so it is quicker in the game itself. Race is Solo only. Old online presets are no longer shown; saved servers in `race.json` are left untouched.
 
 ## 0.11.0-beta.1
