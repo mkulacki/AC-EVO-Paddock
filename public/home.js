@@ -2,7 +2,7 @@
 // (src/service.js dashboard): what needs attention, totals, recent sessions, open practice targets, the best lap per
 // driving day for your most driven cars and tracks, and your records. Every number links to where it comes from.
 import { mountOneThing } from './simple.js';
-import { esc, api, post, fmt, fmtGap, prettyName, emptyHtml, info, getMirror } from './util.js';
+import { esc, api, fmt, fmtGap, prettyName, emptyHtml, info, getMirror, beatIt } from './util.js';
 import { mountChallenge } from './challenge.js';
 import { thumbUrl } from './garage.js';
 
@@ -120,17 +120,7 @@ export async function viewHome(view, cleanup) {
   view.querySelector('.hero-car-img')?.addEventListener('error', (e) => e.target.remove());
   // "Beat it": this car and track as a practice session in the game, right now; progress shows on the Race tab
   view.querySelectorAll('[data-beat]').forEach((b) => {
-    b.onclick = async () => {
-      const c = d.records.find((x) => x.key === b.dataset.beat);
-      if (!c) return;
-      b.disabled = true;
-      try {
-        let g = null; try { g = await api('/api/race/status'); } catch { /* unknown: just try */ }
-        if (g?.inSession && !confirm('A session is running in the game.\n\nEnd it and start a practice session?')) { b.disabled = false; return; }
-        await post('/api/race/hotlap', { track: c.track, layout: c.layout, car: c.car, endSession: !!g?.inSession });
-        location.hash = '#/race';
-      } catch (e) { b.disabled = false; alert(`Could not start the session: ${e.message}`); }
-    };
+    b.onclick = () => { const c = d.records.find((x) => x.key === b.dataset.beat); if (c) beatIt(c, b); };
   });
 }
 

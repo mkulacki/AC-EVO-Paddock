@@ -11,6 +11,18 @@ export async function api(url, opts = {}) {
 }
 export const post = (url, body) => api(url, { method: 'POST', body: JSON.stringify(body) });
 
+/** "Beat it": this car and track as a practice session in the game now (90 minutes, clear weather, optimum grip);
+ *  progress shows on the Race tab. A running session is ended only after asking. */
+export async function beatIt(c, btn, ask = 'End it and start a practice session?') {
+  btn.disabled = true;
+  try {
+    let g = null; try { g = await api('/api/race/status'); } catch { /* unknown: just try */ }
+    if (g?.inSession && !confirm(`A session is running in the game.\n\n${ask}`)) { btn.disabled = false; return; }
+    await post('/api/race/hotlap', { track: c.track, layout: c.layout, car: c.car, endSession: !!g?.inSession });
+    location.hash = '#/race';
+  } catch (e) { btn.disabled = false; alert(`Could not start the session: ${e.message}`); }
+}
+
 // Text input dialog: replaces window.prompt(), which the desktop app (Electron) does not support.
 // Resolves to the trimmed text, or null when cancelled.
 export function askText(title, value = '') {

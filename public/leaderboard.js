@@ -1,10 +1,11 @@
-// Leaderboards tab, in three subpages (#/leaderboard?tab=…):
+// Leaderboards tab, in four subpages (#/leaderboard?tab=…):
 // - Boards (default): pick a track, then a car or a car class there; the board with its sectors, "Show me", driver
 //   profiles, comparing with another driver's lap, reports, removing your own laps and (moderators) the moderation
 //   queue with its evidence and trail (PL10, docs/platform/LEADERBOARD_TRUST.md). #/leaderboard?combo=<key> opens a board.
+// - Popular (?tab=popular): the car and track boards with the most drivers, your place on each, and Beat it!.
 // - My best laps (?tab=mine): your best lap per track, car and game version, with its place and gap to P1.
 // - Settings (?tab=settings): Steam sign-in, what is shared and when, the in-game HUD target and the server address.
-import { $, esc, api, post, fmt, fmtGap, prettyName, info } from './util.js';
+import { $, esc, api, post, fmt, fmtGap, prettyName, info, beatIt } from './util.js';
 import { mountChallenge } from './challenge.js';
 
 // a board: a car on a track/layout, or a car class there ("cls" set)
@@ -45,7 +46,10 @@ const rankInFlight = new Set(); // boards being read right now
 const rankCache = new Map(); // `${comboKey}|${game}` -> {at, val: {rank, of, gap} | 'error'}
 const rankKey = (b) => `${comboKey(b)}|${b.cond?.game ?? ''}`;
 
-const SUBPAGES = [['boards', 'Boards', '#/leaderboard'], ['mine', 'My best laps', '#/leaderboard?tab=mine'], ['settings', 'Settings', '#/leaderboard?tab=settings']];
+const POPULAR_MAX = 20; // boards on the Popular subpage
+const popCache = new Map(); // comboKey -> {at, val: {rank} | 'error'}: your place on a Popular board, all game versions
+
+const SUBPAGES = [['boards', 'Boards', '#/leaderboard'], ['popular', 'Popular', '#/leaderboard?tab=popular'], ['mine', 'My best laps', '#/leaderboard?tab=mine'], ['settings', 'Settings', '#/leaderboard?tab=settings']];
 
 /**
  * A small accessible combobox: an input that filters a listbox as you type (ARIA 1.2 combobox pattern).
@@ -114,6 +118,7 @@ export async function viewLeaderboard(view, cleanup, params) {
 
   const body = {
     boards: '<div class="lb-feeds"><div id="lbNotices"></div><div id="lbRecent"></div></div><div class="card ch-card" id="lbChallenge" hidden></div><div class="card" id="lbBoard"></div><div id="lbProfile"></div><div id="lbAdmin"></div>',
+    popular: '<div class="card" id="lbPopular"></div><div id="lbProfile"></div>',
     mine: '<div id="lbNotices"></div><div class="card" id="lbRating" hidden></div><div class="card" id="lbMine"></div><div id="lbProfile"></div>',
     settings: '<div class="card" id="lbShare"></div><div id="lbProfile"></div>',
   }[tab];
@@ -125,7 +130,7 @@ export async function viewLeaderboard(view, cleanup, params) {
   const say = (m) => { state.msg = m; const el = $('#lbMsg'); if (el) el.textContent = m; };
   const reloadBoards = () => (tab === 'boards' ? loadCombos() : null);
   const drawStatus = () => {
-    noticesCard(); shareCard(); mineCard();
+    noticesCard(); shareCard(); mineCard(); popularCard();
     // Paddock sent laps since the recent laps were read: read them again (your own new lap shows)
     if (state.recent && (state.status?.lastSync ?? null) !== recentSync) loadRecent(); else recentCard();
   };
@@ -321,8 +326,64 @@ export async function viewLeaderboard(view, cleanup, params) {
     if (focused) $(`#lbMine [data-sort="${focused}"]`)?.focus(); // a refresh keeps the keyboard where it was
   }
 
+  // ------------------------------------------------------------ Popular: the boards with the most drivers
+  /** Your fastest lap sent to a board (any game version), or null. */
+  const myBest = (c) => (state.status?.bests || []).filter((b) => comboKey(b) === comboKey(c))
+    .reduce((m, b) => (m && m.lapMs <= b.lapMs ? m : b), null);
+  async function loadPopular() {
+    try {
+      const r = await api('/api/board/combos');
+      // car boards only (a class board has no one car to start); ties: the board with the newest lap first
+      state.popular = [...(r.combos || [])].sort((a, b) => b.drivers - a.drivers || (b.latest ?? 0) - (a.latest ?? 0)).slice(0, POPULAR_MAX);
+      state.error = null;
+    } catch (e) { state.popular = []; state.error = `The leaderboard server is not reachable at ${state.status?.url || '?'}: ${e.message}`; }
+    popularCard();
+    // your place: read the boards you have a lap on (RANK_PARALLEL at a time), until the page is left or one fails
+    const run = ++rankRun, now = Date.now();
+    const queue = state.popular.filter((c) => myBest(c)).filter((c) => {
+      const x = popCache.get(comboKey(c)); return !x || now - x.at > (x.val === 'error' ? RANK_ERROR_TTL : RANK_TTL);
+    });
+    let failed = false;
+    const one = async (c) => {
+      let val;
+      try {
+        const rows = (await api(`/api/board/table?${new URLSearchParams({ track: c.track, layout: c.layout ?? '', car: c.car })}`)).rows || [];
+        const i = rows.findIndex((x) => x.me);
+        val = { rank: i >= 0 ? i + 1 : null, below: i < 0 && rows.length >= 100 && !!state.status?.signedIn }; // the server sends the first 100 drivers
+      } catch { val = 'error'; failed = true; }
+      popCache.set(comboKey(c), { at: Date.now(), val });
+    };
+    await Promise.all(Array.from({ length: Math.min(RANK_PARALLEL, queue.length) }, async () => {
+      while (queue.length && run === rankRun && !failed) { await one(queue.shift()); if (run === rankRun) popularCard(); }
+    }));
+  }
+  function popularCard() {
+    const box = $('#lbPopular');
+    if (!box || !state.popular) return;
+    if (state.error) { box.innerHTML = `<h2>Popular</h2><p class="error">${esc(state.error)}</p>`; return; }
+    if (!state.popular.length) { box.innerHTML = '<h2>Popular</h2><p class="muted">No laps on the leaderboard yet.</p>'; return; }
+    const placeCell = (c, mine) => {
+      if (!mine) return '<span class="muted">not driven</span>';
+      const v = popCache.get(comboKey(c))?.val;
+      if (!v) return '<span aria-busy="true">…</span>';
+      if (v === 'error') return '–';
+      return v.rank ? place(v.rank, c.drivers) : v.below ? '<span class="muted">below P100</span>'
+        : `<span class="muted" title="${esc(state.status?.signedIn ? 'Your lap is not on this board (yet)' : 'Sign in with Steam (Settings) to see your place')}">–</span>`;
+    };
+    box.innerHTML = `<h2>Popular</h2>
+      <p class="muted" style="font-size:13px;margin-top:0">The ${state.popular.length} cars and tracks with the most drivers on the leaderboard (all game versions), with your place on each. <b>Beat it!</b> starts a practice session there in AC EVO now (90 minutes, clear weather, optimum grip).</p>
+      <div style="overflow-x:auto"><table class="lb-mine" id="lbPopTable"><thead><tr><th>#</th><th>Board</th><th>Drivers</th><th>P1</th><th>Your best</th><th>Your place</th><th>Gap to P1</th><th></th></tr></thead><tbody>${state.popular.map((c, i) => {
+        const mine = myBest(c);
+        return `<tr data-board="${esc(comboKey(c))}"><td>${i + 1}</td><td><a href="${boardLink(c)}">${esc(comboLabel(c))}</a>${c.car_class ? ` <span class="muted">· ${esc(c.car_class)}</span>` : ''}</td>
+          <td>${c.drivers}</td><td class="mono">${fmt(c.best)}</td><td class="mono">${mine ? fmt(mine.lapMs) : '–'}</td><td class="lb-rank">${placeCell(c, mine)}</td>
+          <td class="mono lb-gap">${mine ? (mine.lapMs <= c.best ? 'P1' : fmtGap(mine.lapMs - c.best)) : '–'}</td>
+          <td><button class="small go" data-pop="${i}" title="Start a practice session on this car and track in AC EVO now (90 minutes, clear weather, optimum grip)">Beat it!</button></td></tr>`;
+      }).join('')}</tbody></table></div>`;
+    box.querySelectorAll('[data-pop]').forEach((b) => { b.onclick = () => beatIt(state.popular[Number(b.dataset.pop)], b); });
+  }
+
   // ------------------------------------------------------------ Boards
-  const current = () => state.combos.find((x) => comboKey(x) === state.combo) || state.combos[0];
+  const current =() => state.combos.find((x) => comboKey(x) === state.combo) || state.combos[0];
 
   /** Your row against P1 and the driver just ahead, sector by sector; and the board's ideal lap. */
   function analysis(rows, nSec) {
@@ -654,6 +715,7 @@ export async function viewLeaderboard(view, cleanup, params) {
   api('/api/board/profile').then((r) => { if (r?.status) { state.status = r.status; drawStatus(); } }).catch(() => {});
   if (tab === 'boards') { loadRecent(); mountChallenge($('#lbChallenge')); await loadCombos(); loadAdmin(); }
   if (tab === 'mine') loadRanks();
+  if (tab === 'popular') loadPopular();
   if (state.driver) loadProfile(state.driver);
   const t = setInterval(() => { if (!state.status?.syncing) refreshStatus().then(() => { if (tab === 'mine') loadRanks(); }).catch(() => {}); }, 15000);
   cleanup.push(() => clearInterval(t), () => { rankRun++; boardRun++; });

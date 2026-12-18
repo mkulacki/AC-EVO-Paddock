@@ -1062,7 +1062,7 @@ function fakeBoard() {
     if (p === '/v1/combos') {
       const group = (key, pick) => [...laps.reduce((m, l) => { const k = key(l); if (k) m.set(k, [...(m.get(k) || []), l]); return m; }, new Map()).values()].map(pick);
       return json(res, 200, { ok: true,
-        combos: group((l) => `${l.track}|${l.layout}|${l.car}`, (g) => ({ track: g[0].track, layout: g[0].layout, car: g[0].car, car_class: g[0].carClass, drivers: new Set(g.map((x) => x.driver)).size })),
+        combos: group((l) => `${l.track}|${l.layout}|${l.car}`, (g) => ({ track: g[0].track, layout: g[0].layout, car: g[0].car, car_class: g[0].carClass, drivers: new Set(g.map((x) => x.driver)).size, best: Math.min(...g.map((x) => x.lapMs)), latest: Math.max(...g.map((x) => x.lapId)) })),
         classes: group((l) => l.carClass && `${l.track}|${l.layout}|${l.carClass}`, (g) => ({ track: g[0].track, layout: g[0].layout, car_class: g[0].carClass, drivers: new Set(g.map((x) => x.driver)).size, cars: new Set(g.map((x) => x.car)).size })) });
     }
     const of = () => laps.filter((l) => same(l, { track: q.get('track'), layout: q.get('layout') }) && (q.get('class') ? l.carClass === q.get('class') : l.car === q.get('car')));
@@ -1186,6 +1186,13 @@ test('leaderboards: Boards, My best laps and Settings subpages; track then car; 
     await js("document.querySelector('#lbMineTable [data-sort=track]').click(); 1");
     const tracks = await js("[...document.querySelectorAll('#lbMineTable tbody tr a')].map((a) => a.textContent.split(' · ')[0])");
     assert.deepEqual(tracks, [...tracks].sort((a, b) => a.localeCompare(b)), 'by track');
+    // Popular: car boards by number of drivers, your place on those you drove, a Beat it! on each
+    await js("window.__rendered = 0; document.querySelector('.tabs a[data-sub=popular]').click(); 1");
+    await waitFor("window.__rendered > 0 && document.querySelector('#lbPopTable') && !document.querySelector('#lbPopTable [aria-busy]')", 'Popular');
+    const drivers = await js("[...document.querySelectorAll('#lbPopTable tbody tr')].map((tr) => Number(tr.children[2].textContent))");
+    assert.deepEqual(drivers, [...drivers].sort((a, b) => b - a), 'most drivers first');
+    assert.match(await js(`document.querySelector('#lbPopTable tr[data-board="${comboKey(b0)}"] .lb-rank').textContent`), /^P\d+ of \d+$/);
+    assert.equal(await js("document.querySelectorAll('#lbPopTable tbody tr').length === document.querySelectorAll('#lbPopTable [data-pop]').length"), true);
     // Ctrl+K finds the subpages
     await press('k', { ctrl: true });
     await waitFor("document.querySelector('.palette input') === document.activeElement", 'palette open');
