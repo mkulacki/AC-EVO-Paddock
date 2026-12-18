@@ -49,7 +49,9 @@ export function status() {
   else if (!present) state = 'missing';
   else state = variant === 'other' ? 'other' : 'current';
   return { state, installed: present, variant, bundled: b?.version ?? null, builtFor: b?.game ?? null, game,
-    gameMatch: game && b ? game === b.game : null, strays: strays(), removed: fs.existsSync(REMOVED_FLAG), autoError: lastAuto.error, url: LOADER_URL };
+    gameMatch: game && b ? game === b.game : null,
+    // the game is older than the loader (Steam has not updated it yet): update the game, not Paddock
+    gameBehind: !!(game && b && game !== b.game && game.localeCompare(b.game, 'en', { numeric: true }) < 0), strays: strays(), removed: fs.existsSync(REMOVED_FLAG), autoError: lastAuto.error, url: LOADER_URL };
 }
 
 export function install({ force = false } = {}) {

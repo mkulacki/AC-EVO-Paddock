@@ -35,7 +35,7 @@ export async function viewMods(view, cleanup) {
     if (!h || !box) return;
     // the community ACE UI App Loader the HUD runs in: Paddock installs it too, this only explains when it could not
     const L = h.loaderInfo || {}, link = `<a href="${esc(h.loaderUrl)}" target="_blank">ACE UI App Loader</a>`;
-    const loaderMsg = L.gameMatch === false ? `The ${link} in this Paddock (${esc(L.bundled)}) is built for AC EVO ${esc(L.builtFor)}, but the game is ${esc(L.game)}. Update Paddock${L.installed ? '' : ', or install the loader release for this game version yourself'}.`
+    const loaderMsg = L.gameMatch === false ? `The ${link} in this Paddock (${esc(L.bundled)}) is built for AC EVO ${esc(L.builtFor)}, but the game is ${esc(L.game)}. ${L.gameBehind ? 'Update AC EVO in Steam: Paddock puts the new loader in once the game has run on the new version and is closed.' : `Update Paddock${L.installed ? '' : ', or install the loader release for this game version yourself'}.`}`
       : L.state === 'current' || L.state === 'no-game' ? ''
       : L.removed ? `The ${link} was disabled or deleted in this tab, so Paddock does not put it back by itself. The HUD needs it${L.installed ? '' : ': the button installs it again'}.`
       : L.autoError ? `<span class="error">Installing the ${link} failed: ${esc(L.autoError)}</span>`

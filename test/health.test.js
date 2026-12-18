@@ -68,7 +68,9 @@ test('HUD: outdated, missing, switched off, loader for another game version', ()
   assert.match(hud({ state: 'outdated', installed: '0.13.0' }).steps[0], /Close AC EVO/);
   assert.match(hud({ state: 'missing', removed: true }).summary, /switched off/);
   const l = hud({ loaderInfo: { state: 'current', gameMatch: false, builtFor: '0.5.0', game: '0.6.1' } });
-  assert.equal(l.state, 'bad'); assert.match(l.details.join(' '), /built for AC EVO 0\.5\.0/);
+  assert.equal(l.state, 'bad'); assert.match(l.details.join(' '), /built for AC EVO 0\.5\.0/); assert.match(l.steps.at(-1), /Update Paddock/);
+  // the game not updated yet: update the game, not Paddock
+  assert.match(hud({ loaderInfo: { state: 'other', gameMatch: false, gameBehind: true, builtFor: '0.10.2+release.122', game: '0.10.1+release.112' } }).steps.at(-1), /Update AC EVO in Steam/);
   assert.equal(by(build(base({ hud: { error: 'boom' } })), 'hud').state, 'unknown');
   const stopped = by(build(base({ game: { running: true, version: '0.6.1', liveAgeMs: 9000 } })), 'hud');
   assert.match(stopped.details.join(' '), /not updating/);

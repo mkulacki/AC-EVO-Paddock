@@ -43,7 +43,7 @@ export async function viewGame(view, cleanup) {
   const loaderLine = (l) => {
     if (!l) return [false, 'unknown'];
     const v = l.variant === 'alternate' ? `${l.bundled} (alternate build)` : l.bundled;
-    if (l.gameMatch === false) return [false, `built for AC EVO ${l.builtFor}, but the game is ${l.game}: update Paddock${l.installed ? '' : ' (the loader is not installed)'}`];
+    if (l.gameMatch === false) return [false, `built for AC EVO ${l.builtFor}, but the game is ${l.game}: ${l.gameBehind ? 'update AC EVO in Steam; Paddock puts the new loader in once the game has run on the new version and is closed' : 'update Paddock'}${l.installed ? '' : ' (the loader is not installed)'}`];
     if (l.state === 'current') return [true, `installed, ${v}`];
     if (l.removed) return [false, `${l.installed ? 'not the one Paddock ships' : 'removed'} (disabled or deleted in the Mods tab, so Paddock leaves it alone)`];
     if (l.state === 'missing' || l.state === 'other') return [false, `${l.state === 'missing' ? 'missing' : 'a different version'}: Paddock installs ${l.bundled} as soon as AC EVO is closed`];

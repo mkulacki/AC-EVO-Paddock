@@ -1160,7 +1160,7 @@ async function route(req, res) {
     if (hud?.state === 'outdated') add('warning', `A Paddock HUD update (${hud.installed} → ${hud.bundled}) is waiting for AC EVO to close.`, '#/mods', 'Mods');
     else if (hud?.state === 'missing' && !hud.removed && fs.existsSync(ACE)) add('warning', hud.autoError ? `The Paddock HUD could not be installed: ${hud.autoError}` : 'The Paddock HUD is not installed yet; Paddock installs it when AC EVO is closed.', '#/mods', 'Mods');
     const loader = hud?.loaderInfo ?? safe(() => loaderInstall.status());
-    if (loader?.gameMatch === false) add('warning', `AC EVO was updated (${loader.game}); the bundled ACE UI App Loader is for ${loader.builtFor}. Update Paddock when a new version is out.`, '#/game', 'Game');
+    if (loader?.gameMatch === false) add('warning', loader.gameBehind ? `This Paddock's ACE UI App Loader is for AC EVO ${loader.builtFor}; the game is still ${loader.game}. Update AC EVO in Steam.` : `AC EVO was updated (${loader.game}); the bundled ACE UI App Loader is for ${loader.builtFor}. Update Paddock when a new version is out.`, '#/game', 'Game');
     const unchecked = channels.list().filter((g) => g.confirmable && g.status !== 'verified');
     const wrong = unchecked.filter((g) => g.status === 'mismatch');
     const again = unchecked.filter((g) => g.status === 'unverified' && g.needsRecheck);
