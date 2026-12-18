@@ -1,10 +1,10 @@
 {
   "_": "ACE UI App Loader by Andreas Grech (dreasgrech), MIT licence (LICENSE). Unmodified release zips from https://github.com/dreasgrech/ACEUIAppLoader/releases. Paddock installs it by itself (src/loaderinstall.js). To update: replace both zips, then version, game and the two kspkg SHA-256s.",
-  "version": "0.27.0",
-  "game": "0.9.1+release.6",
-  "source": "https://github.com/dreasgrech/ACEUIAppLoader/releases/tag/v0.27.0",
+  "version": "0.28.1",
+  "game": "0.10.2+release.122",
+  "source": "https://github.com/dreasgrech/ACEUIAppLoader/releases/tag/v0.28.1",
   "variants": {
-    "normal": { "zip": "ACEUIAppLoader.zip", "sha256": "aeacaf406a9ad84855c5023ac3b331bca64b5b9dfc6932d4b9f60920216c10b3" },
-    "alternate": { "zip": "ACEUIAppLoader-alternate.zip", "sha256": "775e8ddee892e0ac7032eaf8bd463938e645044f76612fb70f82e6b6eaf104a3" }
+    "normal": { "zip": "ACEUIAppLoader.zip", "sha256": "5264737f07daa25dc20ec8298d16dc5b9d2f915c94858b3c7c3c1b7869090b88" },
+    "alternate": { "zip": "ACEUIAppLoader-alternate.zip", "sha256": "0adeb7ece16de6a4f5552e51741b3355571aee4217e469cd20823c5d67f30dd4" }
   }
 }
