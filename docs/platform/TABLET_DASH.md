@@ -70,7 +70,8 @@ right after the first pairing** in a browser on Android (not on a permanent menu
   (first start, or the PC got a new address); several: the driver picks. While the dash is up, the app checks
   `/manifest.json` every 5 s; 3 misses in a row and it shows the panel and looks again.
 - **Getting it.** After the first PIN pairing in a browser on Android, the page sets `paddockDash.appOffer` and shows a
-  card: *Download the app* (`/paddock-dash.apk`, served without a device key: it holds nothing secret), install
+  card: *Download the app* (`/paddock-dash.apk`, served without a device key: it holds nothing secret; in a release build,
+  which leaves the APK out of the zip, the `Paddock-dash.apk` asset of that version's GitHub release), install
   steps, **Open in app**, *Continue in browser*. The card stays across reloads (the driver leaves to install) until
   *Open in app* or *Continue in browser*.
 - **Handing the pairing over.** *Open in app* asks `POST /api/handover` (paired devices only) for a one-time code and
@@ -89,7 +90,8 @@ right after the first pairing** in a browser on Android (not on a permanent menu
   buttons act on release when the finger did not swipe or leave the button; the click that ends a swipe is swallowed.
 - **Building it.** `npm run android` (`android/build.mjs`): aapt2 → javac (Java 8 level, `core-lambda-stubs.jar`) → d8 →
   zipalign → apksigner, into `public/dash/paddock-dash.apk` + `paddock-dash.json` (version, size, SHA-256), both
-  committed so every Paddock build ships the app without the Android SDK. Needs the JDK 17 and Android SDK in
+  committed, so every Paddock build knows the app without the Android SDK. The release zip leaves the APK out (overtake.gg
+  gets no APK); it is uploaded to the GitHub release as `Paddock-dash.apk` instead (CLAUDE.md release checklist). Needs the JDK 17 and Android SDK in
   `E:\android-sdk` (`jdk-17`, `cmdline-tools\latest`, `platforms;android-34`, `build-tools;34.0.0`) or
   `ANDROID_HOME` / `JAVA_HOME`. Bump `android/version.json` (`versionCode` +1) for every changed APK.
 - **Signing key.** Made on the first build, outside the repo: `%USERPROFILE%\.android\paddock-dash.jks` and its random

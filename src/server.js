@@ -332,6 +332,7 @@ dash = createDash({
   switches: { view: () => switches.view(), set: (k, v) => { switches.set(k, v); switchesChanged(); } },
   paddock: { ref: () => { if (!assist.isOff()) hud.setMode('cycle'); return hud.snapshot().ref?.label ?? null; }, mark: () => marker.press(), assist: () => assist.set('toggle') },
   publicDir: path.join(ROOT, 'public', 'dash'), fontsDir: path.join(ROOT, 'node_modules', '@fontsource'),
+  apkUrl: `https://github.com/${updates.REPO}/releases/download/v${VERSION}/Paddock-dash.apk`, // the release zip leaves the APK out
   host: process.env.PADDOCK_DASH_HOST || '0.0.0.0', // development and screenshots: 127.0.0.1 (no firewall prompt)
 });
 wheel.watchButton(() => dash.screenButton(), () => dash.flipScreen(1)); // a wheel button flips the tablet to its next screen
