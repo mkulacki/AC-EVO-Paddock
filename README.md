@@ -221,7 +221,7 @@ A dashboard and button box on a tablet or phone on your home network, instead of
 
 - Paddock serves the dash page on its own port (8090); the main app stays reachable from this PC only. A device pairs with a 6-digit PIN shown in Paddock, and paired devices can be removed at any time.
 - Screens **Drive** (live data), **Buttons** and **Paddock**; swipe or use the wheel button to change screen.
-- A button is an AC EVO action. It presses whatever key the game has for it; actions without a key get a free one (F13–F24 first) written into the game's keyboard file, only while the game is closed, after a backup, and never changing your own bindings. Keys are only sent while AC EVO is in front.
+- A button is an AC EVO action, and Paddock makes sure each one has a key of its own, by itself: an action with no key, or with a key that also does something else, gets a free one (F13–F24 first) written into the game's keyboard file. The other action keeps the old key. This happens only while the game is closed, after a backup. A pressed button turns white. Keys are only sent while AC EVO is in front.
 - Not yet checked in game on every action: please report what works. Design and threat model: [docs/platform/TABLET_DASH.md](docs/platform/TABLET_DASH.md).
 
 ## Mods tab
@@ -396,7 +396,7 @@ Before a pull request, run **`npm run verify`** (on a clean checkout: `npm ci` f
 
 They all use temporary folders and need neither the game, nor your `data\`, nor a network service or an AI key. The same checks are set up to run on GitHub for every push and pull request (`.github/workflows/ci.yml`).
 Before a release, `npm run smoke:packaged -- --build` builds the desktop app and starts it once with scratch data and game folders (it skips when port 8080 is in use: quit Paddock first). Where the test data comes from: `test/fixtures/README.md`.
-Project documentation (architecture, feature inventory, roadmap) is in [docs/](docs/).
+Project documentation (architecture, decisions, design notes) is in [docs/](docs/).
 
 ## Support the project
 
