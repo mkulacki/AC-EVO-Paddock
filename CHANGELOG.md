@@ -2,6 +2,28 @@
 
 All notable changes to AC EVO Paddock. Newest first.
 
+## 0.13.0-beta.1
+
+### New in-game HUD (Paddock HUD 0.19.0)
+- **One clean panel at the top centre** with a big delta and its bar, in a slanted racing style. The rest depends on the **mode**:
+  - **Push:** delta, reference and predicted lap, the brake countdown, last corner.
+  - **Learn:** the corner first (big countdown, min speed and gear, last corner), small delta.
+  - **Race:** last lap, delta to your best, fuel laps left; no cues.
+  - **Focus:** the delta only.
+- The session type picks the mode (practice, qualifying and hotlap start in Push, a race in Race). Change it from the sidebar switch or Settings.
+- The old strip's parts (shift lights, pedals, speed, sectors, ideal lap and more) are still there as extras, off until you switch them on. Lap invalid and data warnings show only when they apply.
+
+### Leaderboards
+- **Popular** tab: the boards with the most drivers, your place on each and **Beat it!**
+
+### Tablet dash
+- **Every button has a key of its own, automatically.** A button whose AC EVO action has no key, or a key that also does something else (for example PgUp for both pit limiter and engine map), gets a free key (F13 to F24) written into the game's keyboard controls by itself, while AC EVO is closed and after a backup. The other action keeps the old key. The *Set up in AC EVO* button is gone.
+- A pressed button turns **solid white** (light ones lime), so you always see that it was pressed. No more vibration.
+- The Android app is no longer inside the zip: the dash offers it from the GitHub release (`Paddock-dash.apk`).
+
+### AC EVO 0.10.2
+- Bundles **ACE UI App Loader 0.28.1**, built for AC EVO 0.10.2 (release 122). A fresh install no longer needs the loader installed by hand. When your game is older than the loader, Paddock says to update AC EVO.
+
 ## 0.12.0-beta.1
 
 ### Simple mode (the new default)
