@@ -335,6 +335,24 @@ dash = createDash({
   apkUrl: `https://github.com/${updates.REPO}/releases/download/v${VERSION}/Paddock-dash.apk`, // the release zip leaves the APK out
   host: process.env.PADDOCK_DASH_HOST || '0.0.0.0', // development and screenshots: 127.0.0.1 (no firewall prompt)
 });
+// every AC EVO button on the tablet gets a key of its own, without the driver asking: a missing key is added, a key
+// that also does another action is moved to a free one. Checked every 15 s (cheap: the file is read again only when it
+// changed), written only while the dash is on and the game is closed (it writes its controls back when it quits).
+let autoBind = { at: null, result: null, error: null };
+const gameButtons = () => dash.buttons().filter((x) => x.kind === 'game').map((x) => x.action);
+function autoBindKeys() {
+  try {
+    if (!dash.isOn() || !evoInput.needsBind(gameButtons()) || game.isRunning()) return;
+    const r = evoInput.bind(gameButtons());
+    autoBind = { at: Date.now(), result: r, error: null };
+    dash.configChanged();
+  } catch (e) {
+    if (e.message !== autoBind.error) console.log(`[evoinput] keys for the tablet not set up: ${e.message}`);
+    autoBind = { ...autoBind, error: e.code === 409 && /Close AC EVO/.test(e.message) ? null : e.message };
+  }
+}
+setTimeout(autoBindKeys, 3000);
+setInterval(autoBindKeys, 15000).unref();
 wheel.watchButton(() => dash.screenButton(), () => dash.flipScreen(1)); // a wheel button flips the tablet to its next screen
 globalThis.__paddockSwitchesChanged = switchesChanged; // the desktop app: the overlay window opened or closed
 // PL9 context profiles: a session of a type with a chosen layout starts -> that layout (off unless switched on).
@@ -667,27 +685,23 @@ async function route(req, res) {
       const byKey = new Map();
       for (const a of evo.actions || []) if (a.keyNow) byKey.set(a.keyNow, [...(byKey.get(a.keyNow) || []), a.label]);
       evo.conflicts = [...byKey].filter(([, l]) => l.length > 1).map(([key, labels]) => ({ key, labels }));
+      try { evo.pending = evoInput.needsBind(gameButtons()); } catch { evo.pending = false; }
+      evo.auto = autoBind;
       return { ...dash.status(), evo };
     };
     if (m !== 'POST') return send(res, 200, view());
     try {
       const b = await readJson(req, 64 * 1024);
-      if (b.action === 'on') await dash.setOn(b.on === true);
+      if (b.action === 'on') { await dash.setOn(b.on === true); autoBindKeys(); }
       else if (b.action === 'port') await dash.setPort(b.port);
       else if (b.action === 'onlyGame') dash.setOnlyGame(b.on !== false);
       else if (b.action === 'pair') dash.startPairing();
       else if (b.action === 'cancelPair') dash.cancelPairing();
       else if (b.action === 'revoke') dash.revoke(String(b.id));
       else if (b.action === 'rename') dash.rename(String(b.id), b.name);
-      else if (b.action === 'buttons') dash.setButtons(b.buttons);
-      else if (b.action === 'defaults') dash.setButtons(DEFAULT_BUTTONS);
-      else if (b.action === 'bind') {
-        // AC EVO actions on the buttons that have no keyboard key yet get a free one (the game must be closed)
-        const wanted = dash.buttons().filter((x) => x.kind === 'game').map((x) => x.action);
-        const r = evoInput.bind(Array.isArray(b.keys) ? b.keys : wanted);
-        dash.configChanged();
-        return send(res, 200, { ...view(), bound: r });
-      } else if (b.action === 'testKey') {
+      else if (b.action === 'buttons') { dash.setButtons(b.buttons); autoBindKeys(); }
+      else if (b.action === 'defaults') { dash.setButtons(DEFAULT_BUTTONS); autoBindKeys(); }
+      else if (b.action === 'testKey') {
         // D0 check: the key goes to the game 5 s later (time to click into AC EVO), sent as a tablet button would
         const spec = parseKey(b.key).spec;
         await new Promise((r) => setTimeout(r, 5000));

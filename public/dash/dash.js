@@ -184,20 +184,18 @@ function drawButtons() {
   }).join('') : '<p class="muted">No buttons yet: add them in Paddock (Tablet dash).</p>';
   layoutGrids();
 }
-// feedback in the hand: a short buzz when a button acts, a double one when it did not. The app vibrates natively
-// (Android's WebView has no navigator.vibrate); a tablet with no vibration motor stays silent.
-function buzz(bad = false) {
-  try { if (window.PaddockApp?.buzz) { window.PaddockApp.buzz(bad ? 1 : 0); return; } } catch { /* the app's bridge went away */ }
-  try { navigator.vibrate?.(bad ? [45, 70, 45] : 40); } catch { /* not allowed before the first touch */ }
+// a button that acted stays lit a moment, so even a quick tap is seen (the finger hides it while it is down)
+function lit(el) {
+  if (!el) return;
+  el.classList.add('hit');
+  clearTimeout(el._hit);
+  el._hit = setTimeout(() => el.classList.remove('hit'), 350);
 }
-// the buzz comes the moment a finger touches a button (a tap button acts when the finger lifts, but the hand should
-// feel the press at once)
-$('#dash').addEventListener('pointerdown', (e) => { if (e.target.closest('.tile')) buzz(); });
 async function press(id, phase, el) {
   try {
     await call('/api/action', { btn: id, phase });
+    if (phase === 'down') lit(el);
   } catch (e) {
-    if (phase === 'down') buzz(true);
     el?.classList.add('warn');
     setTimeout(() => el?.classList.remove('warn'), 1200);
     toast(e.message, true);
@@ -274,9 +272,10 @@ $('#padGrid').addEventListener('click', async (e) => {
   try {
     const r = await call('/api/action', padActs.get(t.dataset.pad));
     if (r.view) { sw = r.view; drawPaddock(); }
+    lit($(`#padGrid [data-pad="${t.dataset.pad}"]`)); // redrawn: the new tile
     if (t.dataset.pad === 'ref' && r.result) toast(`Reference: ${r.result}`);
     if (t.dataset.pad === 'markone') toast('Brake point marked');
-  } catch (err) { buzz(true); toast(err.message, true); }
+  } catch (err) { toast(err.message, true); }
 });
 $('#padFoot').textContent = IN_APP || ('wakeLock' in navigator && isSecureContext) ? '' : 'Tip: to keep this screen on, turn on Android Settings → Developer options → Stay awake (while charging).';
 

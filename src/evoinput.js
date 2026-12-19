@@ -12,10 +12,11 @@
 //   content.kspkg uiresources\localization\en.loc                 the Controls screen's labels: binding-pit-limiter-toggle=…
 //     an _X_2 action's slots: binding-<name>1 = Decrease (brake bias: Rear), binding-<name>2 = Increase (Front)
 //
-// Rules: a binding the driver has is never changed or removed. The file is only written while AC EVO is closed (the
-// game keeps its own copy in memory and writes it back), after a copy into data\evo-input-backups, and is read back to
-// check every earlier binding is still there. A new binding copies what the game itself writes for one made in its
-// Controls screen: field 2 = 1, context -1.
+// Rules: a binding is never removed. A tablet button's action whose key also does another action moves to a free key
+// of its own (one press, one thing); the other action keeps the key. Nothing else changes. The file is only written
+// while AC EVO is closed (the game keeps its own copy in memory and writes it back), after a copy into
+// data\evo-input-backups, and is read back to check every other binding is unchanged. A new binding copies what the
+// game itself writes for one made in its Controls screen: field 2 = 1, context -1.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fields, sub, one, all, str } from './pb.js';
@@ -49,7 +50,7 @@ function packed(b, it) {
 }
 const signed = (v) => (v == null ? null : v >= 2 ** 63 ? -1 : v); // a 10-byte -1 reads as ~1.8e19
 
-/** The bindings in a keyboard file. -> {bindings: [{id, slot, ui, ctx, vk, mods}], insertAt} ; throws when not recognised. */
+/** The bindings in a keyboard file. -> {bindings: [{id, slot, ui, ctx, vk, mods, at, actionAt}], insertAt} ; throws when not recognised. */
 export function parseKeyboard(buf) {
   const top = fields(buf);
   if (!top.length || top.some((x) => ![1, 2, 3].includes(x.f) || x.wt !== 2)) throw new Error('AC EVO\'s keyboard file is not in the format Paddock knows (a game update?)');
@@ -60,7 +61,8 @@ export function parseKeyboard(buf) {
     const e = sub(buf, x), k = one(e, 1);
     if (!k || k.wt !== 2) throw new Error('A keyboard binding without an action (format not recognised)');
     const a = sub(buf, k), m = one(e, 3);
-    bindings.push({ id: one(a, 1)?.v ?? 0, slot: one(a, 3)?.v ?? 0, ui: one(a, 2)?.v ?? 0, ctx: signed(one(a, 4)?.v ?? 0), vk: one(e, 2)?.v ?? 0, mods: m && m.wt === 2 ? packed(buf, m) : [] });
+    bindings.push({ id: one(a, 1)?.v ?? 0, slot: one(a, 3)?.v ?? 0, ui: one(a, 2)?.v ?? 0, ctx: signed(one(a, 4)?.v ?? 0), vk: one(e, 2)?.v ?? 0, mods: m && m.wt === 2 ? packed(buf, m) : [],
+      at: [x.s, x.e], actionAt: [k.s, k.e] }); // byte ranges in buf: the entry's payload, its action key
     insertAt = x.e;
   }
   if (insertAt == null) insertAt = (top.find((x) => x.f === 1)?.e) ?? 0;
@@ -139,6 +141,13 @@ export function freeKey(bindings, taken = []) {
   return POOL.find((vk) => !used.has(vk)) ?? null;
 }
 
+const MENUS = 200; // a binding in this context acts only in the menus, so it never clashes with one used while driving
+/** The other bindings on b's key (same modifiers) that act at the same time as b. */
+export function sharing(bindings, b) {
+  const mods = b.mods.join();
+  return bindings.filter((x) => x !== b && x.vk === b.vk && x.mods.join() === mods && !(x.id === b.id && x.slot === b.slot) && x.ctx !== MENUS && b.ctx !== MENUS);
+}
+
 // ---------------------------------------------------------------- the module
 /**
  * aceDir: AC EVO's user folder; archive(): the game's content.kspkg (src/trackdata.js archive) or null;
@@ -190,34 +199,63 @@ export function createEvoInput({ aceDir, archive, dataDir, isRunning, isRunningN
     };
   }
 
+  /** What bind() has to do for these action keys: [{key, a}] for each that has no key or one that also does another action. */
+  function plan(parsed, actionKeys) {
+    const list = actions().list, out = [];
+    for (const key of [...new Set(actionKeys)]) {
+      const a = list.find((x) => x.key === key);
+      if (!a) continue;
+      const have = parsed.bindings.find((x) => x.id === a.id && x.slot === a.slot);
+      if (!have || sharing(parsed.bindings, have).length) out.push({ key, a });
+    }
+    return out;
+  }
+
+  /** Whether bind(actionKeys) has anything to do (cheap: the file is read again only when it changed). */
+  function needsBind(actionKeys) {
+    const b = bindings();
+    return !!(b.exists && !b.error && plan(b, actionKeys).length);
+  }
+
   /**
-   * Gives every action key in the list that has no keyboard key a free one, written into the game's file.
-   * -> {added: [{key, label, spec}], kept: [{key, spec}], backup}; throws (code 409) while the game runs.
+   * Gives every action key in the list a key of its own, written into the game's file: a free one when it has none, or
+   * when its key also does another action (that action keeps the key).
+   * -> {added: [{key, label, spec}], moved: [{key, label, from, spec}], backup}; throws (code 409) while the game runs.
    */
   function bind(actionKeys) {
     if (isRunningNow()) throw Object.assign(new Error('Close AC EVO first: the game writes its controls back when it closes, so a change made now would be lost.'), { code: 409 });
     let buf;
     try { buf = fs.readFileSync(file); } catch { throw Object.assign(new Error('AC EVO has not saved a keyboard file yet. Start the game once, open Controls, then try again.'), { code: 409 }); }
     const parsed = parseKeyboard(buf);
-    const list = actions().list;
-    const added = [], kept = [], taken = [], entries = [];
-    for (const key of [...new Set(actionKeys)]) {
-      const a = list.find((x) => x.key === key);
-      if (!a) continue;
-      const have = parsed.bindings.find((x) => x.id === a.id && x.slot === a.slot);
-      if (have) { kept.push({ key, spec: specOf(have.vk, have.mods) }); continue; }
+    const added = [], moved = [], taken = [], entries = [], swap = new Map(); // binding index -> its new VK
+    // one at a time against the bindings as they become: once one of two clashing buttons has moved, the other is alone
+    const now = parsed.bindings.map((b) => ({ ...b }));
+    for (const { key, a } of plan(parsed, actionKeys)) {
+      const i = now.findIndex((x) => x.id === a.id && x.slot === a.slot);
+      if (i >= 0 && !sharing(now, now[i]).length) continue;
       const vk = freeKey(parsed.bindings, taken);
       if (vk == null) throw Object.assign(new Error('No free key left to give this button.'), { code: 409 });
       taken.push(vk);
-      entries.push(encodeBinding({ id: a.id, slot: a.slot, vk }));
-      added.push({ key, label: a.label, spec: specOf(vk) });
+      if (i < 0) { entries.push(encodeBinding({ id: a.id, slot: a.slot, vk })); added.push({ key, label: a.label, spec: specOf(vk) }); continue; }
+      moved.push({ key, label: a.label, from: specOf(now[i].vk, now[i].mods), spec: specOf(vk) });
+      Object.assign(now[i], { vk, mods: [] });
+      swap.set(i, vk);
     }
-    if (!entries.length) return { added, kept, backup: null };
-    const next = Buffer.concat([buf.subarray(0, parsed.insertAt), ...entries, buf.subarray(parsed.insertAt)]);
-    // read back before writing: every earlier binding unchanged, the new ones there
+    if (!entries.length && !swap.size) return { added, moved, backup: null };
+    // a moved binding keeps its action key bytes (context and all) and gets the new VK, without modifiers
+    const parts = [];
+    let p = 0;
+    for (const [i, vk] of [...swap].sort((x, y) => x[0] - y[0])) {
+      const { at, actionAt } = parsed.bindings[i];
+      parts.push(buf.subarray(p, at[0] - varint(at[1] - at[0]).length - 1)); // up to the entry's tag (1 byte) and length
+      parts.push(Buffer.from(lenField(2, [...lenField(1, [...buf.subarray(actionAt[0], actionAt[1])]), ...intField(2, vk)])));
+      p = at[1];
+    }
+    const next = Buffer.concat([...parts, buf.subarray(p, parsed.insertAt), ...entries, buf.subarray(parsed.insertAt)]);
+    // read back before writing: every other binding unchanged, the moved ones on their new key, the new ones there
     const check = parseKeyboard(next);
-    const same = (x, y) => x.id === y.id && x.slot === y.slot && x.vk === y.vk && x.ctx === y.ctx && x.mods.join() === y.mods.join();
-    if (!parsed.bindings.every((b, i) => same(b, check.bindings[i])) || check.bindings.length !== parsed.bindings.length + entries.length) {
+    const same = (x, y) => x.id === y.id && x.slot === y.slot && x.vk === y.vk && x.ctx === y.ctx && x.ui === y.ui && x.mods.join() === y.mods.join();
+    if (!now.every((b, i) => same(b, check.bindings[i])) || check.bindings.length !== parsed.bindings.length + entries.length) {
       throw new Error('The new keyboard file did not read back as expected; nothing was changed.');
     }
     const dir = path.join(dataDir, BACKUPS);
@@ -227,9 +265,9 @@ export function createEvoInput({ aceDir, archive, dataDir, isRunning, isRunningN
     for (const old of fs.readdirSync(dir).filter((n) => n.startsWith(KEYBOARD_FILE)).sort().slice(0, -KEEP_BACKUPS)) fs.rmSync(path.join(dir, old), { force: true });
     writeFileAtomic(file, next);
     cache = null;
-    log(`[evoinput] bound ${added.map((x) => `${x.label} = ${x.spec}`).join(', ')} (backup: ${path.basename(backup)})`);
-    return { added, kept, backup: path.basename(backup) };
+    log(`[evoinput] ${[...added.map((x) => `bound ${x.label} = ${x.spec}`), ...moved.map((x) => `moved ${x.label} ${x.from} -> ${x.spec}`)].join(', ')} (backup: ${path.basename(backup)})`);
+    return { added, moved, backup: path.basename(backup) };
   }
 
-  return { actions: () => actions().list, bindings, keyFor, status, bind, file };
+  return { actions: () => actions().list, bindings, keyFor, status, bind, needsBind, file };
 }

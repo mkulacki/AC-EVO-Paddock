@@ -94,11 +94,11 @@ export async function viewTabletDash(view, cleanup) {
       </tr>`).join('')}</tbody></table>
       <div class="row" style="margin-top:12px"><button class="${dirty ? 'primary' : ''}" id="tdSave" ${dirty ? '' : 'disabled'}>Save buttons</button><span id="tdMsg" class="${msgBad ? 'error' : 'muted'}" role="status">${esc(msg)}</span></div>
       <div class="td-evo">
-        <div><b>${missing.length ? `${missing.length} button${missing.length === 1 ? ' has' : 's have'} no key in AC EVO yet.` : 'Every AC EVO button has a key in the game.'}</b>
-          <div class="muted">Set up in AC EVO gives each of them a key nothing else uses (F13–F24 first) and writes it into the game's keyboard controls. Your own bindings are never changed. A copy of the controls file is kept first.</div>
-          ${evo.gameRunning ? '<div class="td-warn">Close AC EVO first: the game writes its controls back when it closes.</div>' : ''}
-          ${evo.conflicts?.length ? `<div class="td-warn" style="margin-top:6px">In AC EVO, ${evo.conflicts.map((c) => `<kbd>${esc(c.key)}</kbd> does ${esc(c.labels.join(' and '))}`).join('; ')}. One press does both. Change one of them in the game's Controls if that is not what you want.</div>` : ''}</div>
-        <button class="go" id="tdBind" ${missing.length && evo.canWrite && !dirty ? '' : 'disabled'} title="${dirty ? 'Save the buttons first' : ''}">Set up in AC EVO</button>
+        <div><b>${evo.pending ? (missing.length ? `${missing.length} button${missing.length === 1 ? ' has' : 's have'} no key of its own in AC EVO yet.` : 'Some buttons share a key with another action in AC EVO.') : 'Every AC EVO button has a key of its own in the game.'}</b>
+          <div class="muted">Paddock does this by itself: a button with no key, or with a key that also does something else, gets a key nothing else uses (F13–F24 first), written into the game's keyboard controls while AC EVO is closed. The other action keeps the old key. A copy of the controls file is kept first.</div>
+          ${evo.pending && evo.gameRunning ? '<div class="td-warn">Done when you close AC EVO (the game writes its controls back when it closes).</div>' : ''}
+          ${evo.auto?.error ? `<div class="td-warn">${esc(evo.auto.error)}</div>` : ''}
+          ${evo.auto?.result?.moved?.length ? `<div class="muted" style="margin-top:6px">Last change: ${evo.auto.result.moved.map((x) => `${esc(x.label)} ${esc(x.from)} → <kbd>${esc(x.spec)}</kbd>`).join(', ')}.</div>` : ''}</div>
       </div></div>`;
     const row = (el) => buttons[Number(el.closest('[data-row]').dataset.row)];
     const changed = () => { dirty = true; drawButtons(); };
@@ -134,10 +134,6 @@ export async function viewTabletDash(view, cleanup) {
     $('#tdSave').onclick = async () => {
       const r = await act({ action: 'buttons', buttons: buttons.map(({ autoLabel, ...b }) => b) });
       if (!msgBad) { buttons = r.buttons.map((b) => ({ ...b, action: b.action })); dirty = false; say('Saved. The tablet shows them at once.'); drawButtons(); }
-    };
-    $('#tdBind').onclick = async () => {
-      const r = await act({ action: 'bind' });
-      if (r?.bound) say(r.bound.added.length ? `Set up in AC EVO: ${r.bound.added.map((x) => `${x.label} = ${x.spec}`).join(', ')}.` : 'Nothing to set up: every button has a key.');
     };
   }
 

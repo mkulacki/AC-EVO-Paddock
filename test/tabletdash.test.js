@@ -96,7 +96,7 @@ test('the keyboard file reads: actions, slots, contexts, modifiers', () => {
   assert.deepEqual(bindings.map((b) => [b.id, b.slot, b.ctx, b.vk, b.mods.join()]), [[138, 0, -1, 0x21, ''], [140, 1, -1, 0x23, ''], [418, 0, -1, 0x20, '17']]);
   assert.throws(() => evoMod.parseKeyboard(Buffer.from([0x08, 0x01])), /not in the format/);
   const enc = evoMod.encodeBinding({ id: 427, vk: 0x7c });
-  assert.deepEqual(evoMod.parseKeyboard(enc).bindings[0], { id: 427, slot: 0, ui: 1, ctx: -1, vk: 0x7c, mods: [] });
+  assert.deepEqual(evoMod.parseKeyboard(enc).bindings[0], { id: 427, slot: 0, ui: 1, ctx: -1, vk: 0x7c, mods: [], at: [2, 25], actionAt: [4, 23] });
 });
 
 test('offered actions: the game\'s labels, one per direction, no axes or direct stages', () => {
@@ -121,7 +121,7 @@ test('binding: existing keys kept, missing ones get free keys, only while the ga
   assert.throws(() => evo.bind(['140:2']), /Close AC EVO first/);
   running = false;
   const r = evo.bind(['138:0', '140:2', '427:0', 'nope']);
-  assert.deepEqual(r.kept, [{ key: '138:0', spec: 'PageUp' }]);
+  assert.deepEqual(r.moved, []); // PgUp does only the pit limiter: kept
   assert.deepEqual(r.added.map((x) => [x.key, x.spec]), [['140:2', 'F13'], ['427:0', 'F14']]);
   const after = evoMod.parseKeyboard(fs.readFileSync(file)).bindings;
   assert.deepEqual(after.slice(0, 3), evoMod.parseKeyboard(kbFile()).bindings); // the driver's own, unchanged
@@ -131,6 +131,31 @@ test('binding: existing keys kept, missing ones get free keys, only while the ga
   assert.equal(backups.length, 1);
   assert.deepEqual(fs.readFileSync(path.join(env.ACEVO_DATA, 'evo-input-backups', backups[0])), kbFile());
   assert.equal(evo.bind(['140:2', '427:0']).added.length, 0); // nothing twice
+});
+
+test('binding: a button whose key also does another action moves to a free key; the other keeps it', () => {
+  const ace = path.join(env.dir, 'ace-kb-clash'); fs.mkdirSync(ace, { recursive: true });
+  const file = path.join(ace, evoMod.KEYBOARD_FILE);
+  // PgUp: pit limiter and TC − (one press does both); Ctrl+Space on reset view, Space in the menus only on TC +
+  const clash = Buffer.from([...L(1, [16, 17, 18]),
+    ...L(2, [...L(1, [...I(1, 138), ...I(2, 1), ...I(4, -1), ...I(5, 138)]), ...I(2, 0x21)]),
+    ...L(2, [...L(1, [...I(1, 140), ...I(2, 1), ...I(3, 1), ...I(4, -1), ...I(5, 140)]), ...I(2, 0x21)]),
+    ...L(2, [...L(1, [...I(1, 418), ...I(4, -1), ...I(5, 418)]), ...I(2, 0x20), ...L(3, [17])]),
+    ...L(2, [...L(1, [...I(1, 140), ...I(2, 1), ...I(3, 2), ...I(4, 200), ...I(5, 140)]), ...I(2, 0x20), ...L(3, [17])]),
+    ...L(3, [])]);
+  fs.writeFileSync(file, clash);
+  const evo = evoMod.createEvoInput({ aceDir: ace, archive, dataDir: env.ACEVO_DATA, isRunning: () => false, log: quiet });
+  assert.equal(evo.needsBind(['138:0', '140:2']), true);
+  assert.equal(evo.needsBind(['140:2']), false); // its key is shared only with a menu-only binding
+  const r = evo.bind(['138:0', '140:1', '140:2', '427:0']);
+  assert.deepEqual(r.moved.map((x) => [x.key, x.from, x.spec]), [['138:0', 'PageUp', 'F13']]); // TC − is then alone on PgUp
+  assert.deepEqual(r.added.map((x) => [x.key, x.spec]), [['427:0', 'F14']]);
+  const before = evoMod.parseKeyboard(clash).bindings, after = evoMod.parseKeyboard(fs.readFileSync(file)).bindings;
+  const pick = (b) => [b.id, b.slot, b.ui, b.ctx, b.vk, b.mods.join()];
+  assert.deepEqual(after.map(pick), [[138, 0, 1, -1, 0x7c, ''], ...before.slice(1).map(pick), [427, 0, 1, -1, 0x7d, '']]);
+  assert.equal(evo.keyFor('140:1').spec, 'PageUp');
+  assert.equal(evo.needsBind(['138:0', '140:1', '140:2', '427:0']), false);
+  assert.deepEqual(evo.bind(['138:0', '140:1']).moved, []);
 });
 
 test('free keys skip every key in use (with any modifier) and Paddock\'s own', () => {

@@ -80,10 +80,9 @@ right after the first pairing** in a browser on Android (not on a permanent menu
   The app loads `http://<pc:port>/#handover=<code>`; the page removes the code from the address and, unless it is
   paired already, swaps it at `POST /api/claim` for a device key of its own (same cookie as PIN pairing). The app is a
   device of its own (`app: true`, shown as *· app* in Paddock), named after the browser's device + " app".
-- **Feedback.** Android's WebView has no `navigator.vibrate`, so the app gives the page `window.PaddockApp.buzz(kind)`
-  (0: a finger touched a button, one 35 ms buzz, given on pointerdown even for tap buttons that act on release;
-  1: the action failed, two). Only the PC's dash page is loaded in the WebView, and the
-  bridge can only vibrate. In a browser the page uses `navigator.vibrate` (40 ms; 45-70-45 when it failed).
+- **Feedback** (2026-12-19). A pressed button turns solid white (light caps: lime) while the finger is on it and for
+  350 ms after it acted, so a quick tap is seen. The page no longer vibrates (the user did not want it); the app 1.0.1
+  still offers `window.PaddockApp.buzz(kind)`, which nothing calls now.
 - **Swiping** (2026-12-15). The dash sets `touch-action: pan-y` (tiles `none`), so a sideways move is the page's swipe and
   not the browser's (before, Chrome claimed it and cancelled the pointer). A swipe can start anywhere, tab bar and tiles
   included, except a hold button; it changes screen past 15 % of the width (at most 100 px) or on a quick flick. Tap
@@ -141,12 +140,16 @@ the PC, and the Live switches.
 - The game's defaults: `system\input\keyboard_default.settingspreset`. Device (wheel) bindings:
   `input_devices.inputdeviceconfiguration`, same binding message with a button number in field 2.
 
-Paddock adds a binding only for an action (and slot) that has **no** keyboard key, copying what the game writes for a
-binding made in its Controls screen (field 2 = 1, context -1). Free keys: F13–F24 first (no physical key, nothing else
+Every AC EVO action on a tablet button gets a key of its own, automatically (2026-12-19, the user's choice): every 15 s,
+while the dash is on and AC EVO is closed, Paddock adds a binding for an action (and slot) that has **no** keyboard key,
+copying what the game writes for a binding made in its Controls screen (field 2 = 1, context -1), and **moves** an
+action whose key also does another action (same VK and modifiers, neither in the menus-only context 200) to a free
+key: its action key bytes stay, the VK changes, modifiers go. The other action keeps the old key, so the driver's
+keyboard loses nothing. Free keys: F13–F24 first (no physical key, nothing else
 uses them), then unused F1–F12 (never F8, the HUD's), then unused letters; never the numpad (with Num Lock off its keys
 become Home, End, PgUp…), Esc, Enter, Space, Tab or arrows. The file is written only while AC EVO is closed (it writes
 its controls back on exit), after a copy into `data\evo-input-backups` (last 10 kept), and it is read back first to
-check every earlier binding is unchanged. Existing bindings are never changed or removed.
+check every other binding is unchanged. No binding is ever removed.
 
 Open questions for D0 (in game):
 - Does AC EVO act on SendInput scan codes? (Tablet dash → More → Check key presses.)
