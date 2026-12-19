@@ -117,6 +117,7 @@ function showAppCard(app, message = '') {
   $('#app').hidden = false;
   stopLive();
   const size = !app?.size ? '' : app.size < 1024 * 1024 ? `${Math.max(1, Math.round(app.size / 1024))} KB` : `${(app.size / 1024 / 1024).toFixed(1)} MB`;
+  if (app?.url) $('#appGet').href = app.url; // beside the dash page, or (release builds) the GitHub release
   $('#appSize').textContent = size ? `(${size}${app.version ? `, version ${app.version}` : ''})` : '';
   $('#appErr').textContent = message;
 }

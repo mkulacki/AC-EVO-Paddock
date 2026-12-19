@@ -36,14 +36,16 @@ Ask the user before pushing, tagging or publishing. Each of those is public.
    - The Claude session has `ELECTRON_RUN_AS_NODE=1` set, so it must be cleared or Electron runs as plain Node.
    - Then confirm `dist/win-unpacked/data` does **not** exist.
 7. **Zip:** copy `dist/win-unpacked` to a staging folder named `AC EVO Paddock`, then use PowerShell's `tar.exe -a -c -f release\AC-EVO-Paddock-v<ver>-win64.zip -C <stage-parent> "AC EVO Paddock"`.
-   - Verify with .NET `System.IO.Compression.ZipFile.OpenRead`, because Git Bash's `tar` can't read zip files. There should be no `/data/`, `settings.json` or `.db` entries.
+   - Verify with .NET `System.IO.Compression.ZipFile.OpenRead`, because Git Bash's `tar` can't read zip files. There should be no `/data/`, `settings.json`, `.db` or `.apk` entries (the Android dash app is a separate release asset, so the zip that also goes to overtake.gg carries no APK).
    - grep the staged folder for the API key prefix and the driver name.
    - Get the SHA-256 with `Get-FileHash`.
 8. **Tag and release:**
    ```
    git tag -a v<ver> -m "v<ver>" && git push origin v<ver>
-   gh release create v<ver> release/AC-EVO-Paddock-v<ver>-win64.zip -R mkulacki/ac-evo-paddock --prerelease --title "AC EVO Paddock v<ver>" --notes-file <notes.md>
+   cp public/dash/paddock-dash.apk release/Paddock-dash.apk
+   gh release create v<ver> release/AC-EVO-Paddock-v<ver>-win64.zip release/Paddock-dash.apk -R mkulacki/ac-evo-paddock --prerelease --title "AC EVO Paddock v<ver>" --notes-file <notes.md>
    ```
+   The APK must be on every release, named exactly `Paddock-dash.apk`: a release build's tablet dash downloads it from `releases/download/v<ver>/Paddock-dash.apk`.
    Drop `--prerelease` for a stable release. Check the asset with `gh release view v<ver> --json assets` (state should be `uploaded`).
 9. **Local install (optional):** `node desktop/deploy.mjs` updates `..\AC EVO Paddock\`. It keeps that folder's `data\` and refuses to run while the app is open. Quit the app from the tray first.
 

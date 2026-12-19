@@ -58,7 +58,8 @@
       "mod/**",
       "overlay/**",
       "!desktop/make-icon.mjs",
-      "!desktop/deploy.mjs"
+      "!desktop/deploy.mjs",
+      "!public/dash/paddock-dash.apk"
     ],
     "win": {
       "target": ["dir"],

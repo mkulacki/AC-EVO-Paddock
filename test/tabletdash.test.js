@@ -173,7 +173,7 @@ before(async () => {
   const keys = { tap: async (k) => { pressed.push(['tap', k]); return k; }, down: (o, k) => { pressed.push(['down', k]); return k; }, up: (o, k) => { pressed.push(['up', k]); return true; }, releaseAll: (o) => { pressed.push(['release', o ?? 'all']); return 0; } };
   dash = dashMod.createDash({ dataDir: env.ACEVO_DATA, keys, evo: { keyFor: (a) => (a === '138:0' ? { spec: 'PageUp' } : a === '427:0' ? { spec: 'F14' } : null) }, parseKey: keysMod.parse,
     live: liveFrameArgs, switches: { view: () => ({ ...sw }), set: (k, val) => { sw[k] = val; } }, paddock: { ref: () => 'Ideal', mark: () => true, assist: () => ({ off: true }) },
-    publicDir: path.join(ROOT, 'public', 'dash'), fontsDir: path.join(ROOT, 'node_modules', '@fontsource'), apkDir, host: '127.0.0.1', listenPort: 0, log: quiet });
+    publicDir: path.join(ROOT, 'public', 'dash'), fontsDir: path.join(ROOT, 'node_modules', '@fontsource'), apkDir, apkUrl: 'https://example.invalid/Paddock-dash.apk', host: '127.0.0.1', listenPort: 0, log: quiet });
   const st = await dash.setOn(true);
   assert.equal(st.listening, true);
   assert.equal(st.port, 8090); // the configured port; the test listens on a free one
@@ -276,13 +276,17 @@ test('the Android app: served without a key; a paired browser hands its pairing 
   // no APK built: nothing to download, and /api/me says so
   assert.equal((await req('/paddock-dash.apk')).status, 404);
   assert.equal((await (await req('/api/me', { cookie })).json()).app, null);
+  // a release build: only paddock-dash.json (the zip leaves the APK out), so the app is downloaded from apkUrl
+  fs.writeFileSync(path.join(apkDir, 'paddock-dash.json'), JSON.stringify({ versionName: '1.2.3', versionCode: 4, size: 25208 }));
+  assert.deepEqual((await (await req('/api/me', { cookie })).json()).app, { size: 25208, version: '1.2.3', code: 4, url: 'https://example.invalid/Paddock-dash.apk' });
+  assert.equal((await req('/paddock-dash.apk')).status, 404);
+  // built here (source, npm run android): served beside the page
   fs.writeFileSync(path.join(apkDir, 'paddock-dash.apk'), 'PK fake apk');
-  fs.writeFileSync(path.join(apkDir, 'paddock-dash.json'), JSON.stringify({ versionName: '1.2.3', versionCode: 4 }));
   const dl = await req('/paddock-dash.apk');
   assert.equal(dl.status, 200);
   assert.equal(dl.headers.get('content-type'), 'application/vnd.android.package-archive');
   assert.match(dl.headers.get('content-disposition'), /attachment; filename="Paddock-dash\.apk"/);
-  assert.deepEqual((await (await req('/api/me', { cookie })).json()).app, { size: 11, version: '1.2.3', code: 4 });
+  assert.deepEqual((await (await req('/api/me', { cookie })).json()).app, { size: 11, version: '1.2.3', code: 4, url: '/paddock-dash.apk' });
 
   // only a paired device gets a code, and only with the dash's header
   assert.equal((await req('/api/handover', { body: {} })).status, 401);

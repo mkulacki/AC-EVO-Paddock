@@ -137,9 +137,10 @@ export function liveFrame(snap, f, assistOff = false) {
  *   paddock            {ref(), mark(), assist()}
  *   publicDir          the dash page's files (public/dash); fontsDir: node_modules/@fontsource
  *   apkDir             where paddock-dash.apk and paddock-dash.json are (default publicDir; tests: a scratch folder)
+ *   apkUrl             where the app is downloaded when apkDir has only paddock-dash.json (release builds: GitHub)
  *   host               where the LAN server listens ('0.0.0.0'; tests: '127.0.0.1'); listenPort: tests only (0 = any free port)
  */
-export function createDash({ dataDir, keys, evo = null, parseKey = null, live, switches, paddock, publicDir, fontsDir, apkDir = publicDir, host = '0.0.0.0', listenPort = null, log = console.log, now = () => Date.now() }) {
+export function createDash({ dataDir, keys, evo = null, parseKey = null, live, switches, paddock, publicDir, fontsDir, apkDir = publicDir, apkUrl = null, host = '0.0.0.0', listenPort = null, log = console.log, now = () => Date.now() }) {
   const file = path.join(dataDir, 'dash.json');
   const loaded = loadJson(file, {});
   const canSave = loaded.canSave;
@@ -212,13 +213,13 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
     }
     return addDevice(cleanText(info.name, 40) || `${h.name.slice(0, 36)} app`, info.screen, true);
   }
-  /** The Android app served next to the dash page, as built by android/build.mjs: {size, version, code} or null. */
+  /** The Android app, as built by android/build.mjs: {size, version, code, url} or null. Served next to the dash page
+   *  when the APK is there; a release zip leaves the APK out, so then only paddock-dash.json is there and url is apkUrl. */
   function appInfo() {
-    try {
-      const st = fs.statSync(path.join(apkDir, APK_FILE));
-      const meta = loadJson(path.join(apkDir, 'paddock-dash.json'), {}).value || {};
-      return { size: st.size, version: typeof meta.versionName === 'string' ? meta.versionName : null, code: Number.isInteger(meta.versionCode) ? meta.versionCode : null };
-    } catch { return null; }
+    const meta = loadJson(path.join(apkDir, 'paddock-dash.json'), null).value;
+    const ver = { version: typeof meta?.versionName === 'string' ? meta.versionName : null, code: Number.isInteger(meta?.versionCode) ? meta.versionCode : null };
+    try { return { size: fs.statSync(path.join(apkDir, APK_FILE)).size, ...ver, url: `/${APK_FILE}` }; } catch { /* not beside the page */ }
+    return meta && apkUrl ? { size: Number.isInteger(meta.size) ? meta.size : null, ...ver, url: apkUrl } : null;
   }
   function auth(token) {
     if (typeof token !== 'string' || token.length < 20 || token.length > 100) return null;
