@@ -38,7 +38,7 @@ export function localD1(file) {
 // The website's files (site/), the way Cloudflare serves them: /board is board.html, /board.html redirects to /board,
 // an unknown address gets 404.html. The rules of site/_headers for every page are sent too, so its CSP is tested.
 const SITE = path.join(HERE, 'site');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain', '.xml': 'application/xml' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.txt': 'text/plain', '.xml': 'application/xml' };
 const siteHeaders = () => Object.fromEntries(fs.readFileSync(path.join(SITE, '_headers'), 'utf8').split(/\r?\n(?=\S)/)[0].split(/\r?\n/).slice(1).filter(Boolean).map((l) => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]));
 function siteFile(url) {
   const p = decodeURIComponent(url.pathname);

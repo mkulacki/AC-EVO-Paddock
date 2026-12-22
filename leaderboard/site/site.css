@@ -47,6 +47,14 @@ nav a:hover, nav a[aria-current] { border-color: var(--cyan); }
 .features { display: grid; grid-template-columns: 1fr 1fr; gap: 34px 64px; margin-top: 28px; }
 .features h3 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
 .features p { color: var(--muted); max-width: 32em; }
+.features { padding-top: 14px; }
+.show { display: grid; grid-template-columns: 1fr 1.7fr; gap: 24px 48px; align-items: center; margin: 48px 0; }
+.show h3 { font-size: 26px; font-weight: 600; line-height: 1.25; margin-bottom: 10px; }
+.show p, .even p:not(.acts) { color: var(--muted); max-width: 34em; }
+.show img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+.split.even { grid-template-columns: 1fr 1fr; }
+.even p { margin-top: 14px; }
+.even .acts { margin: 24px 0 0; }
 .get { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 24px 40px; }
 .card { background: var(--panel); border-radius: 14px; padding: 28px; }
 .card h3 { font-size: 30px; margin: 6px 0 4px; }
@@ -134,7 +142,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 6px 26px; }
 footer p { margin-right: auto; }
 
 @media (max-width: 860px) {
-  .hero, .split { grid-template-columns: 1fr; }
+  .hero, .split, .split.even, .show { grid-template-columns: 1fr; }
+  .show { margin: 34px 0; gap: 16px; }
   .hero { padding-bottom: 48px; }
   .features, .duel { grid-template-columns: 1fr; }
   .band { padding: 48px 0; }
