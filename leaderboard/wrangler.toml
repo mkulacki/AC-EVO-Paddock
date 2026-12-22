@@ -16,6 +16,10 @@ not_found_handling = "404-page"
 pattern = "curbandapex.com"
 custom_domain = true
 
+[[routes]]
+pattern = "www.curbandapex.com"
+custom_domain = true
+
 [[d1_databases]]
 binding = "DB"
 database_name = "acevo-paddock-leaderboard"
