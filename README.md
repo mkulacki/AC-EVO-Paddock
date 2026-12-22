@@ -283,9 +283,9 @@ Compare your laps with every other Curb & Apex driver, per track, layout and car
 - Four subpages: **Boards** (pick the track, then the car; *Show me* scrolls to your row), **Popular** (the 20 car and track boards with the most drivers, your place and gap to P1 on each, and *Beat it!*, which starts a practice session there in the game), **My best laps** (your place and gap to P1 on every board) and **Settings** (Steam sign-in, sharing, *Send now*, the HUD target, the server).
 - **Compare** on any board lap opens your best lap there against that driver's lap as the reference; switch *Your lap* to any of your laps. Look at a **driver's profile**, and **report** a lap that looks wrong.
 - **Your data:** *Remove* takes one of your laps off the board; *Delete my online data* removes your laps, telemetry and sign-in from the server. Your laps in Curb & Apex stay.
-- Each row shows its **evidence** (Legacy, Format checked, Telemetry consistent or Reviewed), once the updated leaderboard server is live. A Steam sign-in proves who sent a lap, not how it was driven.
+- Each row shows its **evidence** (Legacy, Format checked, Telemetry consistent or Reviewed). A Steam sign-in proves who sent a lap, not how it was driven.
 - Curb & Apex checks your places when it starts, after each lap it sends and every 2 hours. Home shows the **Leaderboard changes**, and you get a notice when someone goes past you.
-- The server is a Cloudflare Worker with a D1 database (`leaderboard/`); it checks every lap it is sent. The same Worker holds the website (`leaderboard/site/`), not published yet.
+- The server is a Cloudflare Worker with a D1 database (`leaderboard/`); it checks every lap it is sent. The same Worker holds the website, https://curbandapex.com (`leaderboard/site/`).
 
 ## Brake spotter (audio)
 

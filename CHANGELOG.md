@@ -2,7 +2,7 @@
 
 All notable changes to Curb & Apex (AC EVO Paddock until 0.13). Newest first.
 
-## Unreleased
+## 0.14.0-beta.1
 
 ### New name: Curb & Apex
 - **AC EVO Paddock is now Curb & Apex.** Only the name changed: your laps, settings, setups, sign-in and paired tablets stay as they are. The program is now `Curb and Apex.exe`. To update, put the new files next to your existing `data\` folder and delete the old `AC EVO Paddock.exe`.

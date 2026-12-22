@@ -21,8 +21,6 @@ and `src/telcodec.js`: after changing those run `npm run site:shared` (a test ch
 `/v1/...`. `npm run board` shows it locally. Live since 2026-12-22 on https://curbandapex.com
 (`[[routes]]` in `wrangler.toml`) and on the workers.dev address. Keep `workers_dev = true`: installed apps use that address.
 
-The front page says the error map and the track guide come with the next version: remove both notes when it is released.
-
 **Laps that were never finished.** Until 0.13 the app saved a session restarted in the last 10 % of a lap as a finished lap. The new Worker
 refuses them, but the ones already stored stay until a moderator hides them. All 339 laps on the live server were checked 2026-12-22; twelve are hidden (in the moderation trail): ids 72, 97, 98, 105, 128, 136, 137, 143, 144, 153, 178, 187.
 
