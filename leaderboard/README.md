@@ -8,11 +8,24 @@ All commands run from the repo root. Wrangler is pinned in `package.json`; the f
 | What | Command |
 |---|---|
 | Run it locally (http://127.0.0.1:8787, data in `leaderboard/.local/`) | `npm run board` |
-| Publish a new `worker.js` | `npm run board:deploy` |
+| Publish `worker.js` **and the website** (`site/`), always together | `npm run board:deploy` |
 | Create the tables (new database; `schema.sql` only uses `IF NOT EXISTS`) | `npm run board:schema` |
 | Query the live database | `npm run wrangler -- d1 execute acevo-paddock-leaderboard --remote --command "SELECT COUNT(*) FROM laps"` |
 | Live logs | `npm run wrangler -- tail` |
 | Take it offline | `npm run wrangler -- delete` |
+
+## Website (curbandapex.com)
+
+`site/` is the public website: plain HTML, one CSS file and `site.js`, no build step. The same Worker serves it: files first, then
+`/v1/...`. `npm run board` shows it locally. Not published yet. To publish it:
+
+1. Add `curbandapex.com` to the Cloudflare account that holds the Worker, and wait until it is active.
+2. Back up the database and run migration 0006 (below).
+3. Uncomment the `[[routes]]` block in `wrangler.toml` and run `npm run board:deploy`. Keep `workers_dev = true`: installed apps use that address.
+
+It describes the error map and the track guide, so publish it after the release that has them.
+
+## Server
 
 Steam sign-in needs no secret (OpenID and the public profile). The one secret is `ADMINS`: the SteamIDs (comma separated) that may see
 reports and hide laps: `npm run wrangler -- secret put ADMINS`. It is not in this repo.

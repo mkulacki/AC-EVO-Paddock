@@ -413,6 +413,21 @@ async function driver(url, env) {
   return json({ ok: true, driver: id, name: p.name, boards, wins, podiums });
 }
 
+/** Website: everyone on a board, by how many drivers they beat (all boards together). wins: first places that beat someone. */
+let driversCache = null; // {at, body}: reads every lap, so kept and dropped like combosCache
+async function drivers(env, now) {
+  if (driversCache && now - driversCache.at < COMBOS_MS) return json(driversCache.body);
+  const { results } = await env.DB.prepare(`WITH best AS (
+      SELECT player_id, track_key, layout_key, car_key, MIN(lap_ms) AS ms FROM laps WHERE hidden = 0 GROUP BY player_id, track_key, layout_key, car_key
+    ), ranked AS (
+      SELECT player_id, RANK() OVER (PARTITION BY track_key, layout_key, car_key ORDER BY ms) AS rank, COUNT(*) OVER (PARTITION BY track_key, layout_key, car_key) AS of FROM best
+    )
+    SELECT r.player_id AS driver, p.name, COUNT(*) AS boards, SUM(r.rank = 1 AND r.of > 1) AS wins, SUM(r.of - r.rank) AS beaten
+    FROM ranked r JOIN players p ON p.steam_id = r.player_id GROUP BY r.player_id ORDER BY beaten DESC, wins DESC, boards DESC, p.name LIMIT 500`).all();
+  driversCache = { at: now, body: { ok: true, drivers: results } };
+  return json(driversCache.body);
+}
+
 async function telemetry(url, env) {
   const id = Number(url.searchParams.get('lap'));
   if (!Number.isInteger(id) || id <= 0) return bad('bad lap id');
@@ -442,7 +457,7 @@ export function isoWeek(t) {
   const n = Math.round((start - w1) / (7 * 86_400_000)) + 1;
   return { week: `${y}-W${String(n).padStart(2, '0')}`, start, end: start + 7 * 86_400_000, n };
 }
-export const ROTATION = 8; // the rotation picks among the most driven boards of the last 30 days
+const ROTATION = 8; // the rotation picks among the most driven boards of the last 30 days
 async function challenge(url, env, now) {
   const db = env.DB, asked = url.searchParams.get('week');
   const w = isoWeek(now);
@@ -806,10 +821,12 @@ export default {
       return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type, authorization' } });
     }
     try {
+      // the website (site/): its files are answered before the Worker runs, so this is an address that does not exist
+      if (!p.startsWith('/v1/') && env.ASSETS && (req.method === 'GET' || req.method === 'HEAD')) return await env.ASSETS.fetch(req);
       if (p === '/v1/health') return json({ ok: true, version: 3, configured: { rateSalt: !!env.RATE_SALT } });
       await healKeys(env.DB, now).catch((e) => console.error(`keys not filled: ${e.message}`));
       if (req.method === 'POST') {
-        combosCache = null; // a lap sent, hidden or deleted can change the list of boards
+        combosCache = driversCache = null; // a lap sent, hidden or deleted can change the list of boards
         if (p === '/v1/laps') return await submit(req, env, now);
         if (p === '/v1/report') return await report(req, env, now);
         if (p === '/v1/laps/delete') return await deleteOwnLap(req, env, now);
@@ -831,6 +848,7 @@ export default {
       if (p === '/v1/recent') return await recent(url, env);
       if (p === '/v1/versions') return await versions(url, env);
       if (p === '/v1/driver') return await driver(url, env);
+      if (p === '/v1/drivers') return await drivers(env, now);
       if (p === '/v1/telemetry') return await telemetry(url, env);
       if (p === '/v1/setup') return await lapSetup(url, env);
       if (p === '/v1/challenge') return await challenge(url, env, now);

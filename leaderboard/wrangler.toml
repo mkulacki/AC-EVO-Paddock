@@ -3,7 +3,18 @@
 name = "acevo-paddock-leaderboard"
 main = "worker.js"
 compatibility_date = "2026-11-01"
-workers_dev = true
+workers_dev = true # installed apps use the workers.dev address: never switch it off
+
+# The website (curbandapex.com). Its files are served first; the Worker answers /v1/... and unknown addresses.
+[assets]
+directory = "./site"
+binding = "ASSETS"
+not_found_handling = "404-page"
+
+# Needs the domain as an active zone in the same Cloudflare account; uncomment to put the site on it.
+# [[routes]]
+# pattern = "curbandapex.com"
+# custom_domain = true
 
 [[d1_databases]]
 binding = "DB"

@@ -285,7 +285,7 @@ Compare your laps with every other Curb & Apex driver, per track, layout and car
 - **Your data:** *Remove* takes one of your laps off the board; *Delete my online data* removes your laps, telemetry and sign-in from the server. Your laps in Curb & Apex stay.
 - Each row shows its **evidence** (Legacy, Format checked, Telemetry consistent or Reviewed), once the updated leaderboard server is live. A Steam sign-in proves who sent a lap, not how it was driven.
 - Curb & Apex checks your places when it starts, after each lap it sends and every 2 hours. Home shows the **Leaderboard changes**, and you get a notice when someone goes past you.
-- The server is a Cloudflare Worker with a D1 database (`leaderboard/`); it checks every lap it is sent.
+- The server is a Cloudflare Worker with a D1 database (`leaderboard/`); it checks every lap it is sent. The same Worker holds the website (`leaderboard/site/`), not published yet.
 
 ## Brake spotter (audio)
 

@@ -35,10 +35,31 @@ export function localD1(file) {
   return { prepare: (sql) => stmt(sql, []), close: () => db.close() };
 }
 
+// The website's files (site/), the way Cloudflare serves them: /board is board.html, /board.html redirects to /board,
+// an unknown address gets 404.html. The rules of site/_headers for every page are sent too, so its CSP is tested.
+const SITE = path.join(HERE, 'site');
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.txt': 'text/plain', '.xml': 'application/xml' };
+const siteHeaders = () => Object.fromEntries(fs.readFileSync(path.join(SITE, '_headers'), 'utf8').split(/\r?\n(?=\S)/)[0].split(/\r?\n/).slice(1).filter(Boolean).map((l) => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]));
+function siteFile(url) {
+  const p = decodeURIComponent(url.pathname);
+  if (p.endsWith('.html')) return { redirect: `${p.slice(0, -5).replace(/index$/, '')}${url.search}` };
+  for (const f of [p, `${p}.html`, `${p}index.html`]) {
+    const file = path.join(SITE, f);
+    if (file.startsWith(SITE + path.sep) && !path.basename(file).startsWith('_') && fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return { file };
+  }
+  return null;
+}
+const ASSETS = { async fetch(req) {
+  let hit = null; try { hit = siteFile(new URL(req.url)); } catch { /* a badly encoded address: not found */ }
+  if (hit?.redirect) return new Response(null, { status: 307, headers: { location: hit.redirect } });
+  const file = hit?.file ?? path.join(SITE, '404.html');
+  return new Response(fs.readFileSync(file), { status: hit ? 200 : 404, headers: { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream', ...siteHeaders() } });
+} };
+
 /** Serves the Worker on 127.0.0.1:port; resolves to the http server. */
 export function serve({ port = 8787, file = path.join(HERE, '.local', 'board.db'), fetchImpl = null, admins = process.env.BOARD_ADMINS || '',
   rateSalt = process.env.BOARD_RATE_SALT ?? crypto.randomBytes(16).toString('hex') } = {}) {
-  const env = { DB: localD1(file), ADMINS: admins, RATE_SALT: rateSalt, ...(fetchImpl ? { FETCH: fetchImpl } : {}) };
+  const env = { ASSETS, DB: localD1(file), ADMINS: admins, RATE_SALT: rateSalt, ...(fetchImpl ? { FETCH: fetchImpl } : {}) };
   const server = http.createServer(async (req, res) => {
     const chunks = [];
     for await (const c of req) chunks.push(c);
@@ -54,5 +75,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const port = Number(process.env.BOARD_PORT) || 8787;
   const file = process.env.BOARD_DB || path.join(HERE, '.local', 'board.db');
   await serve({ port, file });
-  console.log(`Curb & Apex leaderboard (local) on http://127.0.0.1:${port}  database: ${file}`);
+  console.log(`Curb & Apex website and leaderboard (local) on http://127.0.0.1:${port}  database: ${file}`);
 }
