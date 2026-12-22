@@ -27,7 +27,7 @@ and `src/telcodec.js`: after changing those run `npm run site:shared` (a test ch
 It describes the error map and the track guide, so publish it after the release that has them.
 
 **Laps that were never finished.** Until 0.13 the app saved a session restarted in the last 10 % of a lap as a finished lap. The new Worker
-refuses them, but the ones already stored stay until a moderator hides them. Found 2026-12-22 among the laps shown on boards: ids 72, 98, 105, 128, 136, 187.
+refuses them, but the ones already stored stay until a moderator hides them. Hidden on the live server 2026-12-22 (in the moderation trail): ids 72, 98, 105, 128, 136, 187. Same fault, still shown or behind a better lap (all 339 laps checked): ids 97, 137, 143, 144, 153, 178.
 
 ## Server
 
