@@ -28,6 +28,7 @@
     "board": "node --no-warnings leaderboard/local.mjs",
     "wrangler": "cd leaderboard && npx --yes wrangler@4.160.1",
     "board:schema": "cd leaderboard && npx --yes wrangler@4.160.1 d1 execute acevo-paddock-leaderboard --remote --file schema.sql",
+    "site:shared": "node -e \"for (const f of ['public/boardparts.js', 'src/telcodec.js']) fs.copyFileSync(f, 'leaderboard/site/shared/' + path.basename(f))\"",
     "board:deploy": "cd leaderboard && npx --yes wrangler@4.160.1 deploy"
   },
   "license": "GPL-3.0-or-later",

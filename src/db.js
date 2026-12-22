@@ -253,6 +253,14 @@ export function setLapBoard(id, b) { db.prepare('UPDATE laps SET board = ? WHERE
 export const boardBests = () => db.prepare(`SELECT ${LAP_COLS} FROM laps l WHERE source = 'local' AND valid = 1 AND cond IS NOT NULL
   AND id = (SELECT id FROM laps m WHERE m.source = 'local' AND m.valid = 1 AND m.cond IS NOT NULL AND m.track = l.track AND m.layout = l.layout
     AND m.car = l.car AND json_extract(m.cond, '$.game') IS json_extract(l.cond, '$.game') ORDER BY m.lap_time_ms, m.id LIMIT 1)`).all();
+/** The laps the leaderboard wants: the bests above, and the same without traction control and per PRO class, which have boards of their own. */
+export function boardLaps() {
+  const own = "source = 'local' AND valid = 1 AND cond IS NOT NULL";
+  const known = "json_extract(aids, '$.partial') = 0 AND json_extract(aids, '$.lv') IS NOT NULL";
+  const sets = ['1', `${known} AND COALESCE(json_extract(aids, '$.lv.tc'), 0) = 0`, `${known} AND json_extract(aids, '$.cls') = 'pro'`, `${known} AND json_extract(aids, '$.cls') = 'pro-fixed'`];
+  return db.prepare(`SELECT ${LAP_COLS} FROM laps WHERE id IN (${sets.map((w) => `SELECT id FROM (SELECT id, ROW_NUMBER() OVER
+    (PARTITION BY track, layout, car, json_extract(cond, '$.game') ORDER BY lap_time_ms, id) AS rn FROM laps WHERE ${own} AND ${w}) WHERE rn = 1`).join(' UNION ')})`).all();
+}
 /** A stored lap that is the same lap (import duplicate check, OD-PL-3): same combo, lap time, recorded time and sample count. */
 export const findSameLap = (l) => db.prepare('SELECT id, driver, source, lap_time_ms, recorded_at FROM laps WHERE track = ? AND layout = ? AND car = ? AND lap_time_ms = ? AND recorded_at = ? AND samples = ? LIMIT 1')
   .get(l.track, l.layout, l.car, l.lapTimeMs, l.recordedAt, l.data.t.length) || null;

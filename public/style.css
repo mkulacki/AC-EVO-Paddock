@@ -976,12 +976,55 @@ table.wk-table { margin-top: 6px; }
 /* Leaderboards tab */
 table.lb td.mono, table.lb-mine td.mono { font-variant-numeric: tabular-nums; white-space: nowrap; }
 table.lb tr.lb-me td { background: var(--surface-2, rgba(127,127,127,.12)); }
-table.lb td.lb-best { color: var(--accent-text); font-weight: 600; }
+table.lb td.lb-best { font-weight: 600; }
 table.lb-mine { margin-top: 14px; font-size: 13px; }
 table.lb td.lb-act { white-space: nowrap; text-align: right; }
 table.lb td .lb-lose, .lb-analysis .lb-lose { color: var(--slower); }
 table.lb td .lb-gain, .lb-analysis .lb-gain { color: var(--good); }
 .lb-analysis { margin-top: 12px; font-size: 13px; display: grid; gap: 4px; }
+.lb-strip { display: flex; flex-wrap: wrap; border: 1px solid var(--border); border-radius: 10px; margin: 0 0 14px; overflow: hidden; }
+.lb-strip div { flex: 1 1 140px; padding: 9px 16px; box-shadow: -1px 0 var(--border); }
+.lb-strip div:first-child { flex-grow: 1.4; background: var(--surface-2); }
+.lb-strip small { display: block; color: var(--text-muted); font-size: 12px; }
+.lb-strip b { font: 700 24px/1.25 var(--font-display); font-variant-numeric: tabular-nums; }
+.lb-strip b.t-best, table.lb td.lb-best { color: var(--t-best); }
+.duel-row > td { padding: 0 !important; white-space: normal; }
+.duel { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px 30px; background: var(--surface-2); border-radius: 10px; padding: 16px 20px; margin: 4px 0 10px; }
+.duel h3 { margin: 0 0 6px; font-size: 16px; }
+.duel p { color: var(--text-muted); font-size: 13px; margin: 6px 0 2px; }
+.duel svg { display: block; width: 100%; }
+.duel text { fill: var(--text-primary); font: 600 14px var(--font); }
+.duel path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.duel .zero { stroke: var(--border-strong); }
+.duel .delta { stroke-width: 2.5; }
+.duel .spd { stroke-width: 1.8; }
+.duel path.a { stroke: var(--accent); }
+.duel path.b { stroke: var(--text-primary); }
+.duel b.a { color: var(--accent-text); }
+.duel b.b { color: var(--text-primary); }
+.duel .road { stroke: var(--surface-3); stroke-width: 9; }
+.duel .part { stroke-width: 4; }
+.duel path.good, .duel circle.good { stroke: var(--good); }
+.duel path.even { stroke: var(--text-muted); }
+.duel path.warn { stroke: var(--warning); }
+.duel path.bad { stroke: var(--critical); }
+.duel rect { opacity: .12; fill: var(--critical); }
+.duel rect.good { fill: var(--good); }
+.duel circle { fill: var(--surface-1); stroke: var(--critical); stroke-width: 2; }
+.duel b.bad { color: var(--critical); }
+.duel b.good { color: var(--good); }
+.duel ol { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13px; }
+.duel li { display: grid; grid-template-columns: 22px 66px 1fr; padding: 5px 0; border-top: 1px solid var(--border); }
+.duel-more { margin: 0 0 12px; text-align: right; }
+@media (max-width: 1000px) { .duel { grid-template-columns: 1fr; } }
+.rec-grid { max-height: 68vh; overflow: auto; margin-top: 14px; }
+.rec-grid table { width: auto; border-collapse: separate; border-spacing: 0; }
+.rec-grid th, .rec-grid td { white-space: nowrap; text-align: left; }
+.rec-grid small { display: block; color: var(--text-muted); font-size: 12px; }
+.rec-grid small.me { color: var(--accent-text); font-weight: 600; }
+.rec-grid thead th { position: sticky; top: 0; background: var(--surface-1); z-index: 1; }
+.rec-grid tr > :first-child { position: sticky; left: 0; background: var(--surface-1); }
+.rec-grid thead tr > :first-child { z-index: 2; }
 ul.lb-notes { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
 /* Leaderboards: track and car pickers (type to filter), "Show me", sortable My best laps */
 .lb-pick { gap: 10px 14px; flex-wrap: wrap; align-items: flex-end; }
@@ -1529,7 +1572,6 @@ kbd { border-radius: 5px; background: var(--ctl-bg); }
 .info-tip, .tip, .sp-tip, .cbx [role=listbox], .tmenu { border-radius: 12px; background: var(--surface-glass); backdrop-filter: blur(18px) saturate(150%); }
 
 /* ---- Leaderboards */
-table.lb td.lb-best { text-shadow: 0 0 12px rgba(0, 229, 255, .35); }
 table.lb tr.lb-me td { background: var(--sel-soft); }
 table.lb tr.lb-me td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 
@@ -1794,7 +1836,7 @@ html.side-collapsed .lsw.on { background: var(--accent-soft); }
 /* Leaderboards → Boards: "Recent changes on your boards" and "Recent laps" (all drivers) side by side */
 .lb-feeds { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
 .lb-feeds > div { min-width: 0; display: flex; }
-.lb-feeds .lb-feed { flex: 1; margin-bottom: 0; padding: 12px 16px; }
+.lb-feeds .lb-feed { flex: 1; min-width: 0; margin-bottom: 0; padding: 12px 16px; }
 .lb-feed-empty { margin: 6px 0 0; font-size: 13px; }
 ul.lb-recent li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px) { .lb-feeds { grid-template-columns: 1fr; } }

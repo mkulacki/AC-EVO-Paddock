@@ -57,6 +57,13 @@ export function classify(a) {
   return fixed ? 'pro-fixed' : 'pro';
 }
 
+/** What the leaderboard gets of a lap's aids: {cls, tc, abs, esc} (highest levels; null = no such aid), or null when they are not known for the whole lap. */
+export function boardAids(json) {
+  let a = null; try { a = json ? JSON.parse(json) : null; } catch { return null; }
+  if (!a?.lv || a.partial || CLASS_AIDS.some((k) => a.used?.[k] && !a.lv[k])) return null;
+  return { cls: a.cls === 'unknown' ? null : a.cls ?? null, tc: a.lv.tc ?? null, abs: a.lv.abs ?? null, esc: a.lv.esc ?? null };
+}
+
 export const CLASS_LABEL = { pro: 'PRO', 'pro-fixed': 'PRO (fixed aids)', assisted: 'Assisted', unknown: 'Unknown' };
 
 /** One tracker per app: fed with the HUD's commands and the recorder's laps. */

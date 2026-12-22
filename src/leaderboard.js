@@ -27,6 +27,8 @@ import * as carsDb from './cars.js';
 import { resample } from './analysis.js';
 import { STATUS } from './shm.js';
 import { PARSER_REV } from './channels.js';
+import { boardAids } from './aids.js';
+import { compareLaps } from '../public/boardparts.js';
 import { encodeTel, decodeTel, toBase64, fromBase64, TEL_STEP, telBytes } from './telcodec.js';
 import * as benchmarks from './benchmarks.js';
 import * as setups from './setups.js';
@@ -138,7 +140,7 @@ export function payload(lap, { tel = true, setup = false } = {}) {
   return {
     ref: `${lap.id}-${lap.recorded_at}`, track: lap.track, layout: lap.layout ?? '', car: lap.car, carClass: carClass(lap.car),
     valid: true, lapMs: lap.lap_time_ms, sectors, airC: c.airC ?? null, roadC: c.roadC ?? null, weather: c.weather ?? null,
-    grip: c.grip ?? null, game: c.game ?? null, app: c.app ?? null, drivenAt: lap.recorded_at, tel: tel ? lapTel(lap) : null,
+    grip: c.grip ?? null, game: c.game ?? null, app: c.app ?? null, drivenAt: lap.recorded_at, aids: boardAids(lap.aids), tel: tel ? lapTel(lap) : null,
     ...(setup ? { setup: lapSetup(lap) } : {}),
   };
 }
@@ -198,7 +200,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
   }
   /** Marks own laps the server no longer has (removed by the driver): never sent again by themselves. */
   const markRemoved = (match) => {
-    for (const row of db.boardBests()) {
+    for (const row of db.boardLaps()) {
       const b = row.board ? JSON.parse(row.board) : null;
       if (b?.ok && match(b)) db.setLapBoard(row.id, { at: Date.now(), ok: false, retry: false, removed: true, error: 'removed from the leaderboard by you' });
     }
@@ -235,11 +237,11 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
     state.syncing = true;
     let sent = 0, failed = 0;
     try {
-      for (const row of db.boardBests()) {
+      for (const row of db.boardLaps()) {
         const b = row.board ? JSON.parse(row.board) : null;
         // sent counts per server and per Steam account (a lap sent elsewhere, before signing in or by another
         // account goes again), and with its telemetry when that is shared (the server then only adds the telemetry)
-        const sentByMe = b?.ok && b.steamId === c.steam?.steamId && b.url === c.url && (b.tel || !c.tel);
+        const sentByMe = b?.ok && b.steamId === c.steam?.steamId && b.url === c.url && (b.tel || !c.tel) && (b.aids || !boardAids(row.aids) || Date.now() - b.at < 86_400_000); // aids: again until the server says it has them, once a day (an older server ignores them)
         if (b && (sentByMe || (!b.ok && !b.retry)) && !force) continue;
         if (b?.removed) continue; // removed from the server by the driver: not sent again by itself, not even by Send all again
         const lap = db.getLap(row.id);
@@ -249,7 +251,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
         if (r.status === 401) { signedOut(); failed++; break; } // the login ended: the lap waits for a new sign-in
         if (r.body?.ok) {
           db.setLapBoard(row.id, { at: Date.now(), ok: true, rank: r.body.rank, of: r.body.of, steamId: c.steam?.steamId ?? null, url: c.url,
-            tel: !!p.tel, telError: r.body.telError ?? null, remoteId: r.body.lapId ?? null, tier: r.body.tier ?? null });
+            tel: !!p.tel, aids: !!r.body.aids, telError: r.body.telError ?? null, remoteId: r.body.lapId ?? null, tier: r.body.tier ?? null });
           if (r.body.telError) console.log(`[board] telemetry of ${row.track}/${row.car} not taken: ${r.body.telError}`);
           console.log(`[board] sent ${row.track}/${row.car} ${(row.lap_time_ms / 1000).toFixed(3)}s: ${r.body.rank ?? '?'} of ${r.body.of ?? '?'}`);
           sent++;
@@ -406,7 +408,8 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
     if (!fetching.has(remoteId)) fetching.set(remoteId, downloadOnline(remoteId).finally(() => fetching.delete(remoteId)));
     return fetching.get(remoteId);
   }
-  async function downloadOnline(remoteId) {
+  /** A board lap as sent by the server, with its telemetry unpacked and checked: {b, d}. */
+  async function readOnline(remoteId) {
     const r = await call(`/v1/telemetry?lap=${remoteId}`);
     if (!r.body?.ok) throw new Error(r.body?.error || `HTTP ${r.status}`);
     const b = r.body;
@@ -417,11 +420,25 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
     try { raw = gz && gunzipLimited(gz, ONLINE_TEL_BYTES); } catch (e) { throw new Error(e.code === 413 ? 'the telemetry of this lap is too large' : 'the telemetry of this lap cannot be read'); }
     const d = raw && decodeTel(new Uint8Array(raw));
     if (!d || d.n > LIMITS.samples) throw new Error('the telemetry of this lap cannot be read');
+    return { b, d };
+  }
+  /** Two board laps against each other (public/boardparts.js); null when they cannot be compared. Nothing is stored. */
+  const read = new Map(); // the laps compared last, unpacked: a lap on a board never changes
+  async function duel(idA, idB) {
+    const get = async (id) => {
+      if (!read.has(id)) { read.set(id, (await readOnline(id)).d); if (read.size > 12) read.delete(read.keys().next().value); }
+      return read.get(id);
+    };
+    const m = compareLaps(...await Promise.all([get(idA), get(idB)]));
+    return m && { ...m, a: { spd: m.a.spd }, b: { spd: m.b.spd, x: m.b.x, z: m.b.z } };
+  }
+  async function downloadOnline(remoteId) {
+    const { b, d } = await readOnline(remoteId);
     const data = { t: d.t, d: d.d, spd: d.spd, thr: d.thr, brk: d.brk, str: d.str, gear: d.gear, rpm: d.rpm, x: d.x, z: d.z };
-    const id = db.insertLap({ sessionId: null, track: r.body.track, layout: r.body.layout, car: r.body.car, lapNumber: 0, lapTimeMs: r.body.lapMs, valid: true,
-      driver: r.body.name || 'Online', source: 'online', recordedAt: Date.now(), trackLength: (d.n - 1) * d.step, data });
-    db.setLapBoard(id, { online: remoteId, driver: r.body.driver ?? null, name: r.body.name ?? null });
-    console.log(`[board] downloaded ${r.body.name}'s lap ${(r.body.lapMs / 1000).toFixed(3)}s (${r.body.track}/${r.body.car}) -> #${id}`);
+    const id = db.insertLap({ sessionId: null, track: b.track, layout: b.layout, car: b.car, lapNumber: 0, lapTimeMs: b.lapMs, valid: true,
+      driver: b.name || 'Online', source: 'online', recordedAt: Date.now(), trackLength: (d.n - 1) * d.step, data });
+    db.setLapBoard(id, { online: remoteId, driver: b.driver ?? null, name: b.name ?? null });
+    console.log(`[board] downloaded ${b.name}'s lap ${(b.lapMs / 1000).toFixed(3)}s (${b.track}/${b.car}) -> #${id}`);
     return id;
   }
 
@@ -511,7 +528,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
     /** The board for a car (or a class), with the driver's own row marked. */
     async table(q) {
       const p = new URLSearchParams();
-      for (const k of ['track', 'layout', 'car', 'class', 'game', 'airMin', 'airMax', 'roadMin', 'roadMax']) if (q[k] != null && q[k] !== '') p.set(k, q[k]);
+      for (const k of ['track', 'layout', 'car', 'class', 'game', 'aids', 'airMin', 'airMax', 'roadMin', 'roadMax']) if (q[k] != null && q[k] !== '') p.set(k, q[k]);
       const me = cfg().steam?.steamId;
       if (me) p.set('me', me);
       return call(`/v1/board?${p}`);
@@ -536,6 +553,8 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
       if (r.oldServer && (action === 'hide' || action === 'show')) return call('/v1/admin/hide', { method: 'POST', body: JSON.stringify({ lapId, hidden: action === 'hide' }) }, { auth: true });
       return r;
     },
+    duel,
+    records: async () => newRoute(await call('/v1/records')),
     adminSuspend: async (driver, suspended, reason = null, hideLaps = false) => newRoute(await call('/v1/admin/suspend', { method: 'POST',
       body: JSON.stringify({ driver, suspended, reason: cleanText(reason), hideLaps }) }, { auth: true })),
     adminLap: async (id) => newRoute(await call(`/v1/admin/lap?id=${encodeURIComponent(id)}`, {}, { auth: true })),

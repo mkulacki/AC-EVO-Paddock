@@ -1,12 +1,14 @@
-// Leaderboards tab, in four subpages (#/leaderboard?tab=…):
+// Leaderboards tab, in five subpages (#/leaderboard?tab=…):
 // - Boards (default): pick a track, then a car or a car class there; the board with its sectors, "Show me", driver
 //   profiles, comparing with another driver's lap, reports, removing your own laps and (moderators) the moderation
 //   queue with its evidence and trail (PL10, docs/platform/LEADERBOARD_TRUST.md). #/leaderboard?combo=<key> opens a board.
 // - Popular (?tab=popular): the car and track boards with the most drivers, your place on each, and Beat it!.
+// - Records (?tab=records): the fastest lap of every car on every track.
 // - My best laps (?tab=mine): your best lap per track, car and game version, with its place and gap to P1.
 // - Settings (?tab=settings): Steam sign-in, what is shared and when, the in-game HUD target and the server address.
 import { $, esc, api, post, fmt, fmtGap, prettyName, info, beatIt } from './util.js';
 import { mountChallenge } from './challenge.js';
+import { duelHtml, bestSectors, recordsGrid, aidsText, AID_BOARDS } from './boardparts.js';
 
 // a board: a car on a track/layout, or a car class there ("cls" set)
 const comboKey = (c) => (c.cls ? `class:${c.track}|${c.layout ?? ''}|${c.cls}` : `${c.track}|${c.layout ?? ''}|${c.car}`);
@@ -49,7 +51,7 @@ const rankKey = (b) => `${comboKey(b)}|${b.cond?.game ?? ''}`;
 const POPULAR_MAX = 20; // boards on the Popular subpage
 const popCache = new Map(); // comboKey -> {at, val: {rank} | 'error'}: your place on a Popular board, all game versions
 
-const SUBPAGES = [['boards', 'Boards', '#/leaderboard'], ['popular', 'Popular', '#/leaderboard?tab=popular'], ['mine', 'My best laps', '#/leaderboard?tab=mine'], ['settings', 'Settings', '#/leaderboard?tab=settings']];
+const SUBPAGES = [['boards', 'Boards', '#/leaderboard'], ['popular', 'Popular', '#/leaderboard?tab=popular'], ['records', 'Records', '#/leaderboard?tab=records'], ['mine', 'My best laps', '#/leaderboard?tab=mine'], ['settings', 'Settings', '#/leaderboard?tab=settings']];
 
 /**
  * A small accessible combobox: an input that filters a listbox as you type (ARIA 1.2 combobox pattern).
@@ -113,12 +115,13 @@ function combobox(input, items, onPick) {
 export async function viewLeaderboard(view, cleanup, params) {
   const tab = SUBPAGES.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'boards';
   const state = { status: null, combos: [], versions: [], rows: null, error: null, loading: false,
-    wanted: params.get('combo') || null, combo: null, game: '',
-    driver: params.get('driver') || null, reports: null, evidence: null, recent: null, msg: '', sort: { k: 'date', dir: -1 } };
+    wanted: params.get('combo') || null, combo: null, game: '', aids: '',
+    driver: params.get('driver') || null, reports: null, evidence: null, recent: null, msg: '', duel: null, sort: { k: 'date', dir: -1 } };
 
   const body = {
     boards: '<div class="lb-feeds"><div id="lbNotices"></div><div id="lbRecent"></div></div><div class="card ch-card" id="lbChallenge" hidden></div><div class="card" id="lbBoard"></div><div id="lbProfile"></div><div id="lbAdmin"></div>',
     popular: '<div class="card" id="lbPopular"></div><div id="lbProfile"></div>',
+    records: '<div class="card" id="lbRecords"></div>',
     mine: '<div id="lbNotices"></div><div class="card" id="lbRating" hidden></div><div class="card" id="lbMine"></div><div id="lbProfile"></div>',
     settings: '<div class="card" id="lbShare"></div><div id="lbProfile"></div>',
   }[tab];
@@ -165,7 +168,7 @@ export async function viewLeaderboard(view, cleanup, params) {
           : !laps.length ? '<p class="muted lb-feed-empty">No laps yet.</p>'
             : `<ul class="lb-notes lb-recent">${laps.map((x) => `
       <li><a href="#" data-driver="${esc(x.driver)}">${esc(x.name || '?')}</a>${x.driver === me ? ' <span class="muted">(you)</span>' : ''}
-        <span class="mono">${fmt(x.lapMs)}</span> · <a href="${boardLink(x)}">${esc(prettyName(x.car))} · ${esc(trackLabel(x))}</a> <span class="muted">${ago(x.receivedAt)}</span></li>`).join('')}</ul>`;
+        <span class="mono">${fmt(x.lapMs)}</span>${x.rank ? ` (P${x.rank})` : ''} · <a href="${boardLink(x)}">${esc(prettyName(x.car))} · ${esc(trackLabel(x))}</a> <span class="muted">${ago(x.receivedAt)}</span></li>`).join('')}</ul>`;
     box.innerHTML = `<div class="card lb-feed"><b>Recent laps</b> <span class="muted" style="font-size:12px">${info('New personal bests sent by any driver, newest first. Click a name for their profile, or the car and track for the board.')}</span>${inner}</div>`;
   }
 
@@ -184,7 +187,7 @@ export async function viewLeaderboard(view, cleanup, params) {
         <label class="row" style="gap:8px"><input type="checkbox" id="lbTel" ${s.tel ? 'checked' : ''} ${s.share ? '' : 'disabled'}> With light telemetry</label>
         <label class="row" style="gap:8px" title="The setup each shared lap was recognised as goes with it, so others can load it in their Setups library. The game's own setups show as Stock. Off unless you switch it on."><input type="checkbox" id="lbSetup" ${s.setup ? 'checked' : ''} ${s.share ? '' : 'disabled'}> With my setup</label>
         <span class="spacer"></span><button id="lbSync" ${s.share && s.signedIn ? '' : 'disabled'}>${s.syncing ? 'Sending…' : 'Send now'}</button></div>
-      <p class="muted" style="margin:8px 0 12px;font-size:13px">Sent: your Steam name, the track, layout and car, the lap and sector times, air and track temperature, the weather when the session was started from the Race tab, and the game and Curb & Apex versions; with light telemetry also speed, pedals, steering, gear, revs and the line every 2 m (about 10 KB), so others can compare with your lap. Only your fastest valid lap per track, car and game version.</p>
+      <p class="muted" style="margin:8px 0 12px;font-size:13px">Sent: your Steam name, the track, layout and car, the lap and sector times, air and track temperature, the driving aids (TC, ABS, stability control), the weather when the session was started from the Race tab, and the game and Curb & Apex versions; with light telemetry also speed, pedals, steering, gear, revs and the line every 2 m (about 10 KB), so others can compare with your lap. Only your fastest valid lap per track, car and game version, and the fastest with traction control or all aids off.</p>
       <div class="row" style="gap:8px;font-size:13px;flex-wrap:wrap"><label class="muted" for="lbTarget">In-game HUD target</label>
         <select id="lbTarget">${[['next', 'The driver just ahead of me'], ['p1', 'P1'], ['off', 'Off']].map(([v, l]) => `<option value="${v}" ${s.target === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <label class="muted" style="margin-left:12px" for="lbRef" title="The HUD's delta, brake cues and the spotter count to this driver's lap (F8 switches between it and your own references). Needs their light telemetry; it is downloaded once.">Drive against a board lap</label>
@@ -386,13 +389,8 @@ export async function viewLeaderboard(view, cleanup, params) {
   const current =() => state.combos.find((x) => comboKey(x) === state.combo) || state.combos[0];
 
   /** Your row against P1 and the driver just ahead, sector by sector; and the board's ideal lap. */
-  function analysis(rows, nSec) {
+  function analysis(rows) {
     const out = [];
-    if (nSec && rows.length > 1 && rows.every((r) => r.sectors.length === nSec)) {
-      const best = Array.from({ length: nSec }, (_, k) => Math.min(...rows.map((r) => r.sectors[k])));
-      const ideal = best.reduce((a, b) => a + b, 0);
-      out.push(`<div><span class="muted">Ideal lap of this board</span> (the best of each sector, whoever drove it): <b class="mono">${fmt(ideal)}</b> <span class="muted">· ${signed(ideal - rows[0].lapMs)} to P1</span></div>`);
-    }
     const i = rows.findIndex((r) => r.me);
     if (i > 0) {
       const me = rows[i];
@@ -408,6 +406,53 @@ export async function viewLeaderboard(view, cleanup, params) {
       if (i > 1) out.push(vs(rows[0], 'You vs P1'));
     }
     return out.length ? `<div class="lb-analysis">${out.join('')}</div>` : '';
+  }
+
+  /** The theoretical best lap of the board and the best sectors it is made of. */
+  function bestStrip(rows) {
+    const b = rows.length > 1 && bestSectors(rows);
+    if (!b) return '';
+    const d = rows[0].lapMs - b.ms;
+    return `<div class="lb-strip"><div><small>Theoretical best lap</small><b>${fmt(b.ms)}</b><small>${d ? `${secFmt(d)} s faster than P1` : 'P1 has every best sector'}</small></div>${b.best.map((x, k) => `
+      <div><small>Best sector ${k + 1}</small><b class="t-best">${secFmt(x.ms)}</b><small>${esc(x.name)}</small></div>`).join('')}</div>`;
+  }
+
+  // ------------------------------------------------------------ two laps against each other, under the row
+  /** Who is compared for a row: you against that driver; your own row, or without a lap of yours: against the driver ahead (P1: behind). */
+  function duelPair(r) {
+    const tel = (state.rows || []).filter((x) => x.tel), me = tel.find((x) => x.me);
+    if (me && r !== me) return [me, r];
+    const i = tel.indexOf(r), o = tel[i - 1] || tel[i + 1];
+    return i < 0 || !o ? null : [r, o];
+  }
+  async function openDuel(r) {
+    const pair = duelPair(r), d = state.duel = { id: r.lapId, html: '<span class="spinner"></span>' };
+    if (!pair) { state.duel = null; return; }
+    drawTable();
+    try {
+      const m = (await api(`/api/board/duel?a=${pair[0].lapId}&b=${pair[1].lapId}`)).duel, name = (x) => (x.me ? 'You' : x.name);
+      d.html = m ? duelHtml(m, name(pair[0]), name(pair[1])) : '<p class="muted">These two laps were recorded differently and cannot be compared.</p>';
+    } catch (e) { d.html = `<p class="muted">Could not load the laps: ${esc(e.message)}</p>`; }
+    if (state.duel === d) drawTable();
+  }
+  const duelRow = (r, cols) => (state.duel?.id !== r.lapId ? '' : `<tr class="duel-row"><td colspan="${cols}">${state.duel.html}
+    ${r.me ? '' : `<p class="duel-more"><button class="small ghost" data-compare="${r.lapId}" title="Download this lap and open it beside yours in Compare, with pedals, gears and lines">Open in Compare</button></p>`}</td></tr>`);
+
+  // ------------------------------------------------------------ Records
+  async function loadRecords() {
+    const box = $('#lbRecords');
+    box.innerHTML = '<span class="spinner"></span>';
+    let list;
+    try { list = (await api('/api/board/records')).records; } catch (e) { box.innerHTML = `<h2>Records</h2><p class="muted">Not available: ${esc(e.message)}</p>`; return; }
+    const me = state.status?.steam?.steamId, classes = [...new Set(list.map((r) => r.carClass).filter(Boolean))].sort(), tracks = [...new Set(list.map((r) => r.track))].sort();
+    box.innerHTML = `<div class="row lb-pick"><div class="lb-field"><label for="recTrack" class="muted">Track</label><select id="recTrack"><option value="">All tracks</option>${tracks.map((t) => `<option value="${esc(t)}">${esc(prettyName(t))}</option>`).join('')}</select></div>
+      <div class="lb-field"><label for="recCls" class="muted">Cars</label><select id="recCls"><option value="">All cars</option>${classes.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div></div><div id="recGrid"></div>`;
+    const draw = () => {
+      const t = $('#recTrack').value, c = $('#recCls').value, hit = list.filter((r) => (!t || r.track === t) && (!c || r.carClass === c));
+      $('#recGrid').innerHTML = hit.length ? recordsGrid(hit, (r) => `<a class="mono" href="${boardLink(r)}">${fmt(r.lapMs)}</a><small${r.driver === me ? ' class="me"' : ''}>${esc(r.name)}</small>`, prettyName) : '<p class="muted">No records match.</p>';
+    };
+    box.oninput = draw;
+    draw();
   }
 
   /** The board card: the pickers (kept while the table reloads, so focus stays where it is) and the table. */
@@ -442,7 +487,8 @@ export async function viewLeaderboard(view, cleanup, params) {
     pick.innerHTML = `${field('lbTrack', 'Track', tracks, trackKey(c))}${field('lbCar', 'Car', cars, comboKey(c))}
       <div class="lb-field lb-drive"><button class="go small" id="lbRace" title="${c.cls
         ? 'Open the Race tab with this track picked (a class board: your car stays as it is there)' : 'Open the Race tab with this track and car picked'}">Beat it!</button></div>
-      <div class="lb-field"><label for="lbGame" class="muted">Game version</label><select id="lbGame"></select></div>`;
+      <div class="lb-field"><label for="lbGame" class="muted">Game version</label><select id="lbGame"></select></div>
+      <div class="lb-field"><label for="lbAids" class="muted">Driving aids</label><select id="lbAids">${AID_BOARDS.map(([v, l]) => `<option value="${v}"${v === state.aids ? ' selected' : ''}>${l}</option>`).join('')}</select></div>`;
     drawGame();
     // Beat it!: the board's track (and car) in the Race tab; the game's names are looked up in its catalogue
     $('#lbRace').addEventListener('click', async (e) => {
@@ -469,6 +515,7 @@ export async function viewLeaderboard(view, cleanup, params) {
       loadBoard(true);
     });
     combobox($('#lbCar'), cars, (v) => { state.combo = v; state.game = ''; state.msg = ''; loadBoard(true); });
+    $('#lbAids').addEventListener('change', (e) => { state.aids = e.target.value; loadBoard(); });
     $('#lbGame').addEventListener('change', (e) => { state.game = e.target.value; loadBoard(); });
     if (focused && $(`#${focused}`)) $(`#${focused}`).focus();
   }
@@ -488,25 +535,28 @@ export async function viewLeaderboard(view, cleanup, params) {
     const s = state.status || {};
     const me = rows.some((r) => r.me);
     const actions = (r) => [
-      r.tel ? `<button class="small" data-compare="${r.lapId}" title="Download this lap and compare it with your best">Compare</button>` : '',
+      r.tel && duelPair(r) ? `<button class="small" data-duel="${r.lapId}" aria-expanded="${state.duel?.id === r.lapId}" title="Where the time goes, corner by corner">${state.duel?.id === r.lapId ? 'Close' : 'Compare'}</button>` : '',
       r.setup ? `<button class="small ghost" data-setup="${r.lapId}" title="Put the setup this lap was driven on into your Setups library (load it in the game's setup screen yourself)">Setup</button>` : '',
       s.signedIn && !r.me ? `<button class="small ghost" data-report="${r.lapId}" title="This lap looks impossible">Report</button>` : '',
       s.signedIn && r.me ? `<button class="small ghost" data-remove="${r.lapId}" title="Remove this lap of yours from the leaderboard">Remove</button>` : '',
       s.admin ? `<button class="small ghost" data-hide="${r.lapId}" title="Moderator: hide this lap from every board (written to the moderation trail)">Hide</button>` : '',
     ].join(' ');
+    const focused = document.activeElement?.dataset?.duel, weather = rows.some((r) => r.weather || r.grip), cols = 11 + (weather ? 1 : 0) + (c.cls ? 1 : 0) + nSec;
     box.innerHTML = `
       <div class="row" style="gap:10px;min-height:28px;margin:4px 0 6px"><div id="lbMsg" class="muted" role="status" style="font-size:13px">${esc(state.msg)}</div><span class="spacer"></span>
         ${me ? '<button class="small" id="lbShowMe" title="Scroll to your row on this board">Show me</button>' : ''}</div>
       ${state.loading && !state.rows ? '<span class="spinner"></span>' : !rows.length ? '<p class="muted">No laps match these filters.</p>' : `
-      <div style="overflow-x:auto"><table class="lb"><thead><tr><th>#</th><th>Driver</th>${c.cls ? '<th>Car</th>' : ''}<th>Time</th><th>Gap</th><th>Int.</th>${Array.from({ length: nSec }, (_, k) => `<th>S${k + 1}</th>`).join('')}<th>Air</th><th>Track</th><th>Weather</th><th>Game</th><th>Driven</th><th title="What the server checked for this lap">Evidence</th><th></th></tr></thead>
+      ${bestStrip(rows)}
+      <div style="overflow-x:auto"><table class="lb"><thead><tr><th>#</th><th>Driver</th>${c.cls ? '<th>Car</th>' : ''}<th>Time</th><th>To P1</th><th>To next</th>${Array.from({ length: nSec }, (_, k) => `<th>S${k + 1}</th>`).join('')}<th>Aids</th><th>Air / track</th>${weather ? '<th>Weather</th>' : ''}<th>Game</th><th>Driven</th><th title="What the server checked for this lap">Evidence</th><th></th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr class="${r.me ? 'lb-me' : ''}"${r.me ? ' tabindex="-1"' : ''}><td><span class="lb-pos${i < 3 ? ` p${i + 1}` : ''}">${i + 1}</span></td><td><a href="#" data-driver="${esc(r.driver)}">${esc(r.name)}</a>${r.me ? ' <span class="muted">(you)</span>' : ''}</td>
         ${c.cls ? `<td>${esc(prettyName(r.car))}</td>` : ''}
         <td class="mono"><b>${fmt(r.lapMs)}</b></td><td class="mono muted">${i ? fmtGap(r.lapMs - lead) : ''}</td><td class="mono muted">${i ? fmtGap(r.lapMs - rows[i - 1].lapMs) : ''}</td>
         ${Array.from({ length: nSec }, (_, k) => `<td class="mono ${r.sectors[k] === bestSec[k] ? 'lb-best' : ''}">${secFmt(r.sectors[k])}</td>`).join('')}
-        <td>${temp(r.airC)}</td><td>${temp(r.roadC)}</td><td>${esc([r.weather, r.grip].filter(Boolean).join(' · ') || '–')}</td>
-        <td class="muted">${esc(r.game ?? '?')}</td><td class="muted">${new Date(r.drivenAt).toLocaleDateString()}</td><td>${tierCell(r.tier)}</td><td class="lb-act">${actions(r)}</td></tr>`).join('')}</tbody></table></div>
-      ${analysis(rows, nSec)}
+        <td>${aidsText(r.aids)}</td><td>${temp(r.airC)} / ${temp(r.roadC)}</td>${weather ? `<td>${esc([r.weather, r.grip].filter(Boolean).join(' · ') || '–')}</td>` : ''}
+        <td class="muted" title="${esc(r.game ?? '')}">${esc((r.game ?? '?').split('+')[0])}</td><td class="muted">${new Date(r.drivenAt).toLocaleDateString()}</td><td>${tierCell(r.tier)}</td><td class="lb-act">${actions(r)}</td></tr>${duelRow(r, cols)}`).join('')}</tbody></table></div>
+      ${analysis(rows)}
       <p class="muted" style="font-size:12px;margin-top:8px">Evidence: what the server checked for each lap ${info('Evidence says what the server checked for each lap. A Steam sign-in proves who sent a lap, not that it was driven as sent: no check run on a PC or on the server can prove that.')}</p>`}`;
+    if (focused) $(`#lbTable [data-duel="${focused}"]`)?.focus();
     $('#lbShowMe')?.addEventListener('click', () => {
       const tr = $('#lbTable tr.lb-me');
       if (!tr) return;
@@ -522,6 +572,12 @@ export async function viewLeaderboard(view, cleanup, params) {
   async function onClick(e) {
     const d = e.target.closest('[data-driver]');
     if (d) { e.preventDefault(); if (d.dataset.driver) loadProfile(d.dataset.driver); return; }
+    const du = e.target.closest('[data-duel]');
+    if (du) {
+      const id = Number(du.dataset.duel);
+      if (state.duel?.id === id) { state.duel = null; drawTable(); } else openDuel(state.rows.find((r) => r.lapId === id));
+      return;
+    }
     const cmp = e.target.closest('[data-compare]');
     if (cmp) {
       cmp.disabled = true; say('Downloading the lap…');
@@ -632,9 +688,12 @@ export async function viewLeaderboard(view, cleanup, params) {
         state.versions = v; drawGame();
       }
       if (state.game !== '') q.set('game', state.game);
+      if (state.aids) q.set('aids', state.aids);
       const rows = (await api(`/api/board/table?${q}`)).rows || [];
       if (run !== boardRun) return;
-      state.rows = rows;
+      state.rows = rows; state.duel = null;
+      const mine = rows.find((r) => r.me && r.tel); // your row opens by itself: you against the driver ahead
+      if (mine) openDuel(mine);
     } catch {
       if (run !== boardRun) return;
       state.error = 'The leaderboard server is not reachable.';
@@ -716,6 +775,7 @@ export async function viewLeaderboard(view, cleanup, params) {
   if (tab === 'boards') { loadRecent(); mountChallenge($('#lbChallenge')); await loadCombos(); loadAdmin(); }
   if (tab === 'mine') loadRanks();
   if (tab === 'popular') loadPopular();
+  if (tab === 'records') loadRecords();
   if (state.driver) loadProfile(state.driver);
   const t = setInterval(() => { if (!state.status?.syncing) refreshStatus().then(() => { if (tab === 'mine') loadRanks(); }).catch(() => {}); }, 15000);
   cleanup.push(() => clearInterval(t), () => { rankRun++; boardRun++; });

@@ -1,5 +1,8 @@
 // curbandapex.com: fills the leaderboard parts of each page from the public API of the same server (leaderboard/worker.js).
 // Everything a driver or the game typed (names, cars, tracks) goes in through esc().
+import { compareLaps, duelHtml, bestSectors, recordsGrid, aidsText, AID_BOARDS } from './shared/boardparts.js';
+import { decodeTel, fromBase64 } from './shared/telcodec.js';
+
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const lapTime = (ms) => `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, '0')}`;
 export const daysLeft = (end, now = Date.now()) => { const d = Math.ceil((end - now) / 864e5); return d > 1 ? `${d} days left` : d === 1 ? 'Last day' : 'Ended'; };
@@ -31,12 +34,57 @@ export const boardsTable = (list) => (!list.length ? note('No leaderboard matche
     <td><a href="${esc(boardUrl(b))}">${where(b)}</a><small>${b.class ? `${esc(b.class)} class, ${b.cars} cars` : esc(b.car)}</small></td>
     <td class="num">${b.drivers}</td><td class="num lap">${lapTime(b.best)}</td></tr>`).join('')}</tbody></table></div>`);
 
-export const lapsTable = (rows, { cls = false } = {}) => (!rows.length ? note('No laps here yet. The first one takes first place.') : `<div class="scroll"><table>
-  <thead><tr><th class="pos">Place</th><th>Driver</th>${cls ? '<th>Car</th>' : ''}<th class="num opt">Sectors</th><th class="num opt">Track temp.</th><th class="opt">Game version</th><th class="opt">Date</th><th class="num">Gap</th><th class="num">Lap</th></tr></thead>
-  <tbody>${rows.map((r, i) => `<tr${i ? '' : ' class="first"'}><td class="pos">${i + 1}</td><td>${driverLink(r.driver, r.name)}</td>${cls ? `<td>${esc(r.car)}</td>` : ''}
-    <td class="num opt">${(r.sectors || []).map((s) => (s / 1000).toFixed(3)).join(' &nbsp; ')}</td><td class="num opt">${r.roadC == null ? '–' : `${Math.round(r.roadC)} °C`}</td>
-    <td class="opt">${esc((r.game || '–').split('+')[0])}</td><td class="opt">${new Date(r.drivenAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
-    <td class="num">${i ? `+${((r.lapMs - rows[0].lapMs) / 1000).toFixed(3)}` : '–'}</td><td class="num lap">${lapTime(r.lapMs)}</td></tr>`).join('')}</tbody></table></div>`);
+const gap = (ms) => `+${(ms / 1000).toFixed(3)}`;
+const secs = (ms) => (ms / 1000).toFixed(3);
+const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+/** A board: gaps to the first and to the driver ahead, sectors (the best of each marked), and Compare where telemetry was shared. */
+export const lapsTable = (rows, { cls = false } = {}) => {
+  if (!rows.length) return note('No laps here yet. The first one takes first place.');
+  const best = bestSectors(rows), n = Math.max(...rows.map((r) => r.sectors.length)), canCompare = rows.filter((r) => r.tel).length > 1;
+  return `<div class="scroll"><table class="laps">
+  <thead><tr><th class="pos">Place</th><th>Driver</th>${cls ? '<th class="opt">Car</th>' : ''}<th class="num">Lap</th><th class="num">To first</th><th class="num opt">To next</th>${Array.from({ length: n }, (_, k) => `<th class="num opt">S${k + 1}</th>`).join('')}<th class="opt">Aids</th><th class="num opt">Track</th><th class="opt">Game</th><th class="opt">Date</th>${canCompare ? '<th><span class="sr">Compare</span></th>' : ''}</tr></thead>
+  <tbody>${rows.map((r, i) => `<tr${i ? '' : ' class="first"'}><td class="pos">${i + 1}</td><td>${driverLink(r.driver, r.name)}</td>${cls ? `<td class="opt">${esc(r.car)}</td>` : ''}
+    <td class="num lap">${lapTime(r.lapMs)}</td><td class="num">${i ? gap(r.lapMs - rows[0].lapMs) : '–'}</td><td class="num opt muted">${i ? gap(r.lapMs - rows[i - 1].lapMs) : '–'}</td>
+    ${Array.from({ length: n }, (_, k) => `<td class="num opt${best && r.sectors[k] === best.best[k].ms ? ' best' : ''}">${r.sectors[k] == null ? '–' : secs(r.sectors[k])}</td>`).join('')}
+    <td class="opt muted">${aidsText(r.aids)}</td><td class="num opt muted">${r.roadC == null ? '–' : `${Math.round(r.roadC)} °C`}</td><td class="opt muted">${esc((r.game || '–').split('+')[0])}</td><td class="opt muted">${day(r.drivenAt)}</td>
+    ${canCompare ? `<td class="num">${r.tel ? `<button type="button" class="cmp" data-i="${i}" aria-expanded="false">Compare</button>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+};
+export const bestStrip = (rows) => {
+  const b = rows.length > 1 && bestSectors(rows);
+  if (!b) return '';
+  const d = rows[0].lapMs - b.ms;
+  return `<div class="best-strip"><div><small>Theoretical best lap</small><b>${lapTime(b.ms)}</b><small>${d ? `${secs(d)} s faster than first place` : 'First place has every best sector'}</small></div>${b.best.map((s, k) => `
+    <div><small>Best sector ${k + 1}</small><b>${secs(s.ms)}</b><small>${esc(s.name)}</small></div>`).join('')}</div>`;
+};
+export const recordsTable = (list) => (!list.length ? note('No records match.') : recordsGrid(list, (r) => `<a class="lap" href="${esc(boardUrl(r))}">${lapTime(r.lapMs)}</a><small>${esc(r.name)}</small>`));
+export const latestTable = (laps) => (!laps.length ? note('No laps yet.') : `<div class="scroll"><table>
+  <thead><tr><th>Driver</th><th>Track and car</th><th class="num">Place</th><th class="num">Lap</th><th class="num opt">Sent</th></tr></thead><tbody>${laps.map((r) => `<tr>
+    <td>${driverLink(r.driver, r.name)}</td><td><a href="${esc(boardUrl(r))}">${where(r)}</a><small>${esc(r.car)}</small></td><td class="num">${r.rank ?? '–'}</td>
+    <td class="num lap">${lapTime(r.lapMs)}</td><td class="num opt muted">${day(r.receivedAt)}</td></tr>`).join('')}</tbody></table></div>`);
+
+/** A lap's telemetry, unpacked (each one is read once per visit). */
+const tels = new Map();
+const telOf = (id) => {
+  if (!tels.has(id)) {
+    tels.set(id, api(`telemetry?lap=${id}`).then(async ({ tel }) => decodeTel(new Uint8Array(await new Response(new Blob([fromBase64(tel)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())))
+      .catch((e) => { tels.delete(id); throw e; }));
+  }
+  return tels.get(id);
+};
+/** Compare: opens under the row, against the first place (the first place: against the second). */
+async function toggleDuel(btn, rows) {
+  const tr = btn.closest('tr'), open = btn.getAttribute('aria-expanded') === 'true';
+  for (const x of document.querySelectorAll('.duel-row')) x.remove();
+  for (const x of document.querySelectorAll('.cmp')) { x.setAttribute('aria-expanded', 'false'); x.textContent = 'Compare'; x.closest('tr').classList.remove('open'); }
+  if (open) return;
+  btn.setAttribute('aria-expanded', 'true'); btn.textContent = 'Close'; tr.classList.add('open');
+  const a = rows[btn.dataset.i], b = rows.find((r) => r.tel && r !== a), row = document.createElement('tr'), td = row.insertCell();
+  row.className = 'duel-row'; td.colSpan = tr.cells.length; td.innerHTML = '<p class="note" role="status">Loading…</p>'; tr.after(row);
+  try {
+    const m = compareLaps(...await Promise.all([telOf(a.lapId), telOf(b.lapId)]));
+    td.innerHTML = m ? duelHtml(m, a.name, b.name) : note('These two laps were recorded differently and cannot be compared.');
+  } catch (e) { console.error(e); td.innerHTML = note('The telemetry of these laps could not be loaded.'); }
+}
 
 const pages = {
   home() {
@@ -74,11 +122,33 @@ const pages = {
     if (!b.track || (!b.car && !b.class)) { location.replace('/leaderboards'); return; }
     $('title').textContent = `${b.track} ${b.layout}`; $('sub').textContent = b.class ? `${b.class} class: any car of the class` : b.car;
     document.title = `${b.track} ${b.layout}, ${b.class || b.car} · Curb & Apex`;
-    const game = $('game'), load = () => fill($('list'), async () => lapsTable((await api(`board?${q({ ...b, game: game.value })}`)).rows, { cls: !!b.class }));
+    let rows = [];
+    const aids = $('aids'), game = $('game'), load = () => fill($('list'), async () => {
+      rows = (await api(`board?${q({ ...b, game: game.value, aids: aids.value })}`)).rows;
+      $('best').innerHTML = bestStrip(rows);
+      const cls = b.class || rows[0]?.carClass, car = b.car || p.get('from');
+      const kind = (on, href, text) => `<a href="${esc(href)}"${on ? ' aria-current="page"' : ''}>${esc(text)}</a>`;
+      if (cls) $('kinds').innerHTML = (car ? kind(!b.class, boardUrl({ ...b, class: null, car }), car) : '') + kind(!!b.class, `${boardUrl({ ...b, class: cls })}${car ? `&from=${encodeURIComponent(car)}` : ''}`, `All ${cls} cars`);
+      return lapsTable(rows, { cls: !!b.class });
+    });
+    $('list').onclick = (e) => { const x = e.target.closest('.cmp'); if (x) toggleDuel(x, rows); };
     api(`versions?${q(b)}`).then(({ versions }) => { game.innerHTML = `<option value="">All versions</option>${versions.filter((v) => v.game).map((v) => `<option value="${esc(v.game)}">${esc(v.game.split('+')[0])}</option>`).join('')}`; }).catch(() => { /* the filter keeps "All versions" */ });
-    game.oninput = load;
+    aids.innerHTML = AID_BOARDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+    game.oninput = aids.oninput = load;
     load();
   },
+  records() {
+    const list = $('list'), track = $('track'), cls = $('cls'), url = new URLSearchParams(location.search);
+    fill(list, async () => {
+      const { records } = await api('records'), options = (el, all, vals, v) => { el.innerHTML = `<option value="">${all}</option>${vals.map((n) => `<option>${esc(n)}</option>`).join('')}`; if (vals.includes(v)) el.value = v; };
+      options(track, 'All tracks', [...new Set(records.map((r) => r.track))].sort(), url.get('track'));
+      options(cls, 'All cars', [...new Set(records.map((r) => r.carClass).filter(Boolean))].sort(), url.get('class'));
+      const show = () => { history.replaceState(null, '', `?${q({ track: track.value, class: cls.value })}`); return recordsTable(records.filter((r) => (!track.value || r.track === track.value) && (!cls.value || r.carClass === cls.value))); };
+      for (const e of [track, cls]) e.oninput = () => { list.innerHTML = show(); };
+      return show();
+    });
+  },
+  latest() { fill($('list'), async () => latestTable((await api('recent?limit=50')).laps)); },
   drivers() {
     fill($('list'), async () => {
       const { drivers } = await api('drivers');

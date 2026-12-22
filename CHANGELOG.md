@@ -19,7 +19,14 @@ All notable changes to Curb & Apex (AC EVO Paddock until 0.13). Newest first.
 - **Drive with guide:** the HUD and the spotter count down to early braking marks until your first valid lap, then switch to your best lap. Your own brake points are not touched.
 - These are estimates. Checked on real laps, half of the braking points were more than 23 m off, so the first marks are 50 m early.
 
+### Leaderboards
+- **Compare two laps right on the board:** where the time goes over the lap, both speeds, and the three corners that cost the most on a small map. Your own row opens by itself, against the driver just ahead of you. *Open in Compare* still shows pedals, gears and lines.
+- **Theoretical best lap and best sectors** of every board, with who drove them. Gaps to P1 and to the next driver.
+- **Records:** the fastest lap of every car on every track, on its own tab.
+- **Boards by driving aids:** all laps, traction control off, PRO (all aids off), and PRO with only the aids a car cannot switch off. When sharing is on, the app now also sends each lap's TC, ABS and stability control levels, and your best lap for each of these boards. Laps from before show no aids until they are sent once more, which happens by itself.
+
 ### Fixed
+- **A session restarted near the end of a lap was saved as a finished lap,** with the time up to the restart. Such laps are no longer saved, ones already saved become invalid, and the leaderboard refuses them.
 - **Corners were in the wrong place on tracks where the game's data has no start line** (Laguna Seca, Suzuka, Mount Panorama, COTA, some Paul Ricard layouts and Nürburgring Touristenfahrten). The app now takes the start from your first timed lap there. Corner numbers on these tracks change, so corner names, drills, bookmarks and brake points you placed on the map there may need a check.
 
 ## 0.13.0-beta.1

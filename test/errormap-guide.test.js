@@ -61,7 +61,7 @@ test('the error map of a track + car: errors per corner, cut laps included, and 
   const l = db.listLaps()[0], combo = { track: l.track, layout: l.layout, car: l.car };
   const before = await em.view(combo), c = before.corners[1];
   assert.equal(before.laps, 4); assert.ok(before.corners.length >= 3); assert.ok(before.map.line.x.length > 50);
-  db.addIncident(combo, { kind: 'limits', d: (c.apexD * l.track_length) / before.L, x: 0, z: 0, kmh: 90 }, l.track_length);
+  db.addIncident(combo, { kind: 'limits', d: (((c.aD + c.bD) / 2) * l.track_length) / before.L, x: 0, z: 0, kmh: 90 }, l.track_length);
   const v = await em.view(combo);
   assert.equal(v.corners[1].errors, c.errors + 1); assert.equal(v.cut, 1);
   assert.equal(v.errors.length, v.corners.reduce((s, x) => s + x.errors, 0));

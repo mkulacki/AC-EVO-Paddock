@@ -381,7 +381,7 @@ If a value looks wrong, fix its offset in the `OFFSETS` table at the top of `src
 Everything stays on your PC. Curb & Apex contacts these services:
 
 - **GitHub**, once a day, to see whether a newer Curb & Apex is out: one request for the project's list of releases, with nothing about you in it. Switch it off in *Settings → Updates*.
-- **The leaderboard server** (Cloudflare), to show the boards. Only when you sign in with Steam and switch sending on does it get your Steam ID and name, your best laps with their conditions and, unless switched off, their light telemetry. The login token is kept in `data\settings.json` and only sent over https.
+- **The leaderboard server** (Cloudflare), to show the boards. Only when you sign in with Steam and switch sending on does it get your Steam ID and name, your best laps with their conditions and driving aids and, unless switched off, their light telemetry. The login token is kept in `data\settings.json` and only sent over https.
 - **Google Gemini**, only when you ask the AI coach or the AI setup engineer and have added your own API key: the compact per-corner summary of a lap, a summary of your history on one track and car (Coach page), or a setup's values with your description of the car and a summary of your laps on that track. Your key is stored in `data\settings.json`, which is never part of the repository or the release.
 
 ## Contributing

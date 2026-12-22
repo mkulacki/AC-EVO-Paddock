@@ -507,9 +507,9 @@ test('app (PL10): the payload is unchanged; the tier comes back; a removed lap o
     const app = lb.createLeaderboard({ background: false, recorder: null, appVersion: 'test', gameVersion: () => '0.10.0' });
     const id = newLap(99000);
     app.onLap({ id, valid: false }); // conditions only
-    // no new data goes online: the same fields as before PL10 (telemetry only when that is switched on)
+    // what goes online, field by field (telemetry only when that is switched on; aids since 2026-12-22)
     assert.deepEqual(Object.keys(lb.payload(db.getLap(id), { tel: false })).sort(),
-      ['airC', 'app', 'car', 'carClass', 'drivenAt', 'game', 'grip', 'lapMs', 'layout', 'ref', 'roadC', 'sectors', 'tel', 'track', 'valid', 'weather']);
+      ['aids', 'airC', 'app', 'car', 'carClass', 'drivenAt', 'game', 'grip', 'lapMs', 'layout', 'ref', 'roadC', 'sectors', 'tel', 'track', 'valid', 'weather']);
     await appSignIn(app, '76561198000000010');
     await app.sync();
     const sent = JSON.parse(db.getLapMeta(id).board);
@@ -556,4 +556,53 @@ test('app (PL10 review): against a server older than PL10, Hide/Show fall back t
   } finally {
     settings.update({ boardUrl: before.boardUrl, boardToken: before.boardToken, boardSteam: before.boardSteam });
   }
+});
+
+test('driving aids: a board for laps without TC and one per PRO class; laps sent before get theirs once; nonsense is left out', async () => {
+  const at = { track: 'aidtrack', layout: '', car: 'aidcar' }, off = { cls: 'pro', tc: 0, abs: 0, esc: null };
+  const rows = async (aids) => (await board({ ...at, ...(aids ? { aids } : {}) })).rows.map((r) => [r.name, r.lapMs]);
+  const send = (ref, lapMs, aids, who) => postLap(lap({ ...at, ref, lapMs, sectors: [lapMs], aids }), who);
+  await send('a1', 90000, { cls: 'assisted', tc: 3, abs: 4, esc: 0 });
+  await send('a2', 92000, off);
+  await send('b1', 91000, undefined, BOB);
+  await send('b2', 91500, { cls: 'pro', tc: 5, abs: 0, esc: 0 }, BOB); // PRO with TC on: not believed
+  const [alice, bob] = (await rows()).map(([n]) => n);
+  assert.deepEqual(await rows(), [[alice, 90000], [bob, 91000]]);
+  assert.deepEqual(await rows('pro'), [[alice, 92000]]);
+  assert.deepEqual(await rows('tcoff'), [[alice, 92000]]);
+  assert.deepEqual((await board({ ...at, aids: 'pro' })).rows[0].aids, { tc: 0, abs: 0, esc: null, cls: 'pro' });
+  await send('b1', 91000, { cls: 'pro-fixed', tc: 0, abs: 1, esc: 0 }, BOB); // the same lap again, now with its aids
+  assert.deepEqual(await rows('tcoff'), [[bob, 91000], [alice, 92000]]);
+  assert.deepEqual(await rows('pro-fixed'), [[bob, 91000]]);
+});
+
+test('a lap sent before its aids were goes again a day later, and then never again', async () => {
+  const before = settings.get();
+  settings.update({ boardUrl: URL0, boardShare: true, boardAuto: true, boardTel: false, boardToken: '', boardSteam: null });
+  try {
+    const app = lb.createLeaderboard({ background: false, recorder: null, appVersion: 'test', gameVersion: () => 'aids 1' });
+    const id = newLap(97000), info = () => JSON.parse(db.getLapMeta(id).board);
+    app.onLap({ id, valid: false });
+    await appSignIn(app, '76561198000000010');
+    await app.sync();
+    assert.deepEqual([info().ok, info().aids], [true, false]);
+    db.setLapAids(id, { v: 1, lv: { tc: 2, tcc: 0, abs: 1, esc: 0 }, used: {}, partial: false, cls: 'assisted' });
+    await app.sync();
+    assert.equal(info().aids, false, 'not within a day');
+    db.setLapBoard(id, { ...info(), at: Date.now() - 2 * 86_400_000 });
+    await app.sync();
+    assert.equal(info().aids, true);
+    db.setLapBoard(id, { ...info(), at: 1 });
+    await app.sync();
+    assert.equal(info().at, 1, 'not sent again');
+  } finally { settings.update(before); }
+});
+
+test('the app sends the best lap of each aids board, not only the fastest', () => {
+  const known = (tc, cls) => ({ v: 1, lv: { tc, tcc: 0, abs: 0, esc: 0 }, used: { tc: tc > 0, abs: false, esc: false }, partial: false, cls });
+  const ids = [[80000, known(4, 'assisted')], [81000, known(2, 'assisted')], [82000, known(0, 'pro')], [83000, known(0, 'pro')], [81500, { ...known(0, 'unknown'), partial: true }]].map(([ms, aids]) => {
+    const id = newLap(ms); db.raw.prepare("UPDATE laps SET car = 'aids car' WHERE id = ?").run(id);
+    db.setLapCond(id, { game: '0.10.0' }); db.setLapAids(id, aids); return id;
+  });
+  assert.deepEqual(db.boardLaps().filter((l) => l.car === 'aids car').map((l) => l.id), [ids[0], ids[2]]);
 });

@@ -51,6 +51,13 @@ test('drivers: by drivers beaten; a first place alone on a board is no win; hidd
     { driver: A, name: 'Alice', boards: 1, wins: 1, beaten: 1 }, { driver: B, name: 'Bob', boards: 2, wins: 0, beaten: 0 }]);
 });
 
+test('records: the fastest lap of each board with its driver; latest laps say the place each has now', async () => {
+  const { records } = await (await get('/v1/records')).json();
+  assert.deepEqual(records.map((r) => [r.car, r.lapMs, r.name]), [['golf', 99000, 'Alice'], ['solo', 90000, 'Bob']]);
+  const { laps } = await (await get('/v1/recent')).json();
+  assert.deepEqual(laps.map((l) => [l.car, l.lapMs, l.rank]), [['solo', 90000, 1], ['golf', 101000, 2], ['golf', 99000, 1], ['golf', 100000, 1]]);
+});
+
 test('names, cars and tracks are escaped; times and dates read right', () => {
   const bad = '<img src=x onerror=alert(1)>"\'&';
   const html = site.lapsTable([{ driver: A, name: bad, car: bad, lapMs: 65184, sectors: [20000], game: bad, drivenAt: 0, roadC: null }, { driver: bad, name: bad, car: bad, lapMs: 65684, sectors: [], game: null, drivenAt: 0, roadC: 30.4 }], { cls: true })

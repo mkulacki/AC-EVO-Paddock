@@ -28,7 +28,7 @@ recorded and reversible.
 | Switch (Leaderboards tab) | Default | What it sends |
 | --- | --- | --- |
 | Steam sign-in | signed out | Nothing by itself; it lets laps be sent under the Steam name |
-| Share my best laps (`boardShare`) | **off** | The fastest valid lap per track, layout, car and game version: name, times, sectors, temperatures, weather/grip (Race tab only), game and Curb & Apex versions |
+| Share my best laps (`boardShare`) | **off** | The fastest valid lap per track, layout, car and game version: name, times, sectors, temperatures, driving aids (and the fastest lap with TC or all aids off), weather/grip (Race tab only), game and Curb & Apex versions |
 | With light telemetry (`boardTel`) | on, but only when sharing is on | Speed, pedals, steering, gear, revs and line every 2 m (about 10 KB) |
 | Setups | never | No setup data goes to the leaderboard |
 

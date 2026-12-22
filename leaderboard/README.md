@@ -16,14 +16,18 @@ All commands run from the repo root. Wrangler is pinned in `package.json`; the f
 
 ## Website (curbandapex.com)
 
-`site/` is the public website: plain HTML, one CSS file and `site.js`, no build step. The same Worker serves it: files first, then
+`site/` is the public website: plain HTML, one CSS file and `site.js`, no build step. `site/shared/` holds copies of `public/boardparts.js`
+and `src/telcodec.js`: after changing those run `npm run site:shared` (a test checks it). The same Worker serves it: files first, then
 `/v1/...`. `npm run board` shows it locally. Not published yet. To publish it:
 
 1. Add `curbandapex.com` to the Cloudflare account that holds the Worker, and wait until it is active.
-2. Back up the database and run migration 0006 (below).
+2. Back up the database and run migration 0007 (below).
 3. Uncomment the `[[routes]]` block in `wrangler.toml` and run `npm run board:deploy`. Keep `workers_dev = true`: installed apps use that address.
 
 It describes the error map and the track guide, so publish it after the release that has them.
+
+**Laps that were never finished.** Until 0.13 the app saved a session restarted in the last 10 % of a lap as a finished lap. The new Worker
+refuses them, but the ones already stored stay until a moderator hides them. Found 2026-12-22 among the laps shown on boards: ids 72, 98, 105, 128, 136, 187.
 
 ## Server
 
@@ -40,7 +44,8 @@ The local runner applies them by itself.
 | 0003_integrity | canonical keys, evidence tiers (existing laps: legacy), anomaly flags, moderation trail, suspensions, rate limits. Applied live 2026-12-05. Run **once** (its ALTER TABLE lines fail a second time on D1), before deploying the worker.js that needs it |
 | 0004_backfill_keys | fills keys and the legacy tier of laps an older worker stored after 0003; updates only, safe to run any number of times. Applied live 2026-12-05 |
 | 0005_challenges_setups | weekly challenges and setups shared with laps (two new tables, nothing existing changes). Applied live 2026-12-05 |
-| 0006_car_key_index | each lap's own class vote (sent_class, filled from car_class for the laps already stored) and an index on car_key. Run **once**, **before** deploying the worker.js that writes sent_class (2026-12-16 audit fixes). Not applied live yet |
+| 0006_car_key_index | each lap's own class vote (sent_class, filled from car_class for the laps already stored) and an index on car_key. Run **once**, **before** deploying the worker.js that writes sent_class (2026-12-16 audit fixes). Applied live 2026-12-16 |
+| 0007_aids | driving aids per lap, for the TC off and PRO boards. Run **once**, **before** deploying the worker.js that writes them. Not applied live yet |
 
 PL10 deploy (done 2026-12-05, with 0005 applied before the deploy; kept for a new database): 1. back up (`npm run wrangler -- d1 export acevo-paddock-leaderboard --remote --output backup.sql`),
 2. `migrations/0003_integrity.sql` once, 3. `npm run wrangler -- secret put RATE_SALT` (**required**: without it sign-in is refused),

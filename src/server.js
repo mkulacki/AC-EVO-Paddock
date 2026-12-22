@@ -1417,6 +1417,11 @@ async function route(req, res) {
     try { const { lapId } = await readJson(req); return send(res, 200, await board.importSetup(Number(lapId))); }
     catch (e) { if (e.needsTrack) return send(res, 409, { error: e.message, needsTrack: true }); return send(res, 502, { error: e.message }); }
   }
+  if (p === '/api/board/duel') { // two board laps, corner by corner (public/boardparts.js draws it)
+    const [a, b] = ['a', 'b'].map((k) => Number(url.searchParams.get(k)));
+    if (!(Number.isInteger(a) && a > 0 && Number.isInteger(b) && b > 0)) return send(res, 400, { error: 'bad lap id' });
+    try { return send(res, 200, { duel: await board.duel(a, b) }); } catch (e) { return send(res, 502, { error: e.message }); }
+  }
   if (p === '/api/board/compare' && m === 'POST') {
     // another driver's lap: downloaded once, then opened next to your own best on that track (same car if you have it)
     try {
@@ -1442,6 +1447,7 @@ async function route(req, res) {
   if (p === '/api/board/delete-account' && m === 'POST') { const r = await board.deleteAccount(); return send(res, r.body?.ok ? 200 : (r.status || 502), { ...(r.body ?? { ok: false }), status: board.status() }); }
   if (p === '/api/board/sync' && m === 'POST') { const r = await board.sync({ force: !!(await readJson(req)).force, manual: true }); return send(res, 200, { ...r, status: board.status() }); }
   if (p === '/api/board/recent') { const r = await board.recent(); return send(res, r.body?.ok ? 200 : r.body?.oldServer ? 200 : 502, r.body ?? { ok: false }); }
+  if (p === '/api/board/records') { const r = await board.records(); return send(res, r.body?.ok ? 200 : 502, r.body ?? { ok: false }); }
   if (p === '/api/board/combos') { const r = await board.call('/v1/combos'); return send(res, r.body?.ok ? 200 : 502, r.body ?? { ok: false }); }
   if (p === '/api/board/versions') { const r = await board.call(`/v1/versions?${url.searchParams}`); return send(res, r.body?.ok ? 200 : 502, r.body ?? { ok: false }); }
   if (p === '/api/board/table') { const r = await board.table(Object.fromEntries(url.searchParams)); return send(res, r.body?.ok ? 200 : 502, r.body ?? { ok: false }); }
