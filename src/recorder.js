@@ -148,14 +148,14 @@ export class Recorder extends EventEmitter {
       this.emit('discarded', { reason: !lap.full ? 'out lap' : lap.pit ? 'pit' : 'incomplete' });
       return;
     }
+    if (db.blocked) { lap.done = 'discarded'; return; } // recording off: a newer Curb & Apex's database (D-PL5-19)
+    if (this.state.paused) { lap.done = 'discarded'; this.emit('discarded', { reason: 'paused' }); return; } // sidebar switch
     if (neverFinished(b, L, lapTimeMs)) { // a restart near the end of the lap: the timer reset, but the line was not crossed
       lap.done = 'discarded';
       this.cutShort(lap, f);
       this.emit('discarded', { reason: 'restart' });
       return;
     }
-    if (db.blocked) { lap.done = 'discarded'; return; } // recording off: a newer Curb & Apex's database (D-PL5-19)
-    if (this.state.paused) { lap.done = 'discarded'; this.emit('discarded', { reason: 'paused' }); return; } // sidebar switch
     lap.done = 'saved';
     if (!this.session.id) this.session.id = db.createSession(this.session);
     const meta = {
