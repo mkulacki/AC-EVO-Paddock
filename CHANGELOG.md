@@ -20,6 +20,7 @@ All notable changes to Curb & Apex (AC EVO Paddock until 0.13). Newest first.
 - These are estimates. Checked on real laps, half of the braking points were more than 23 m off, so the first marks are 50 m early.
 
 ### Leaderboards
+- **Only the newest AC EVO version:** the boards, Popular, Records and the in-game target now show laps from the newest version (0.10 now, with all its patches), because older laps were driven on another tyre model. "All game versions" brings the older laps back.
 - **Compare two laps right on the board:** where the time goes over the lap, both speeds, and the three corners that cost the most on a small map. Your own row opens by itself, against the driver just ahead of you. *Open in Compare* still shows pedals, gears and lines.
 - **Theoretical best lap and best sectors** of every board, with who drove them. Gaps to P1 and to the next driver.
 - **Records:** the fastest lap of every car on every track, on its own tab.

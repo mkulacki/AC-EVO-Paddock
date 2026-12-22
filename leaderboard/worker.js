@@ -2,7 +2,7 @@
 // The same file runs locally under Node (local.mjs), which hands it a D1-shaped wrapper around node:sqlite.
 //
 //   POST /v1/laps                  submit a lap (JSON, see checkLap); needs "Authorization: Bearer <token>"
-//   GET  /v1/board?track&layout&(car|class)[&game][&airMin&airMax][&roadMin&roadMax][&limit][&me]
+//   GET  /v1/board?track&layout&(car|class)[&game=<version>|latest][&airMin&airMax][&roadMin&roadMax][&limit][&me]
 //                                  each driver's best lap on a track/layout and car (or car class), within the filters
 //   GET  /v1/combos                the boards that have laps: per car, and per class
 //   GET  /v1/versions?track&layout&(car|class)   the game versions with laps there
@@ -320,11 +320,28 @@ async function submit(req, env, now) {
   return json({ ok: true, stored, lapId: row?.id ?? null, rank: rank || null, of: rows.length, telError, aids: !!c.aids, tier: after?.tier ?? null });
 }
 
+const NEW_VERSION_DRIVERS = 3; // drivers on a version before the boards move to it: one crafted lap must not empty them
+/** The newest AC EVO version on the boards, without its patch number ("0.10": 0.10.0, 0.10.1, ... drive alike); null = none. */
+let latestCache = null; // {at, v}: reads every lap, so kept and dropped like combosCache
+async function latestGame(db, now = Date.now()) {
+  if (latestCache && now - latestCache.at < COMBOS_MS) return latestCache.v;
+  const { results } = await db.prepare('SELECT DISTINCT game, player_id FROM laps WHERE hidden = 0 AND game IS NOT NULL').all();
+  const by = new Map();
+  for (const r of results) { const v = /^\d+\.\d+(?=\.)/.exec(r.game)?.[0]; if (v) by.set(v, (by.get(v) ?? new Set()).add(r.player_id)); }
+  const num2 = (v) => { const [a, b] = v.split('.').map(Number); return a * 1e6 + b; };
+  const all = [...by.keys()].sort((a, b) => num2(b) - num2(a));
+  latestCache = { at: now, v: all.find((v) => by.get(v).size >= NEW_VERSION_DRIVERS) ?? all[0] ?? null };
+  return latestCache.v;
+}
+/** SQL that keeps only the laps of the newest version (?game=latest), or nothing. The version is digits and a dot. */
+const onlyLatest = (v) => (v ? ` AND game LIKE '${v}.%'` : '');
+
 /** Each driver's best lap on a car board (car) or a class board (cls), within the filters (canonical keys). */
 async function bestPerDriver(db, f, limit) {
   const where = ['hidden = 0', `track_key = ${KEY}`, `layout_key = ${KEY}`], args = [f.track, f.layout ?? ''];
   if (f.cls) { where.push('car_class = ?'); args.push(f.cls); } else { where.push(`car_key = ${KEY}`); args.push(f.car); }
-  if (f.game) { where.push('game = ?'); args.push(f.game); }
+  if (f.game === 'latest') where.push(`1 = 1${onlyLatest(await latestGame(db))}`);
+  else if (f.game) { where.push('game = ?'); args.push(f.game); }
   if (f.aids === 'tcoff') where.push('tc_off = 1'); else if (f.aids) { where.push('aid_class = ?'); args.push(f.aids); }
   for (const [col, lo, hi] of [['air_c', f.airMin, f.airMax], ['road_c', f.roadMin, f.roadMax]]) {
     if (lo != null) { where.push(`${col} >= ?`); args.push(lo); }
@@ -361,16 +378,17 @@ async function board(url, env) {
 }
 
 /** The latest laps received from any driver, newest first (the app sends only new personal bests), each with the place
- *  it has on its car board now. Ordered by id, so it reads only its rows and their boards (no scan); cached a minute, so opening the Leaderboards page costs little. */
+ *  it has on its car board now (a lap of the newest version: among the laps of that version). Ordered by id, so it reads only its rows and their boards (no scan); cached a minute, so opening the Leaderboards page costs little. */
 async function recent(url, env) {
   const limit = Math.max(1, Math.min(50, num(url.searchParams.get('limit')) ?? 20));
+  const v = await latestGame(env.DB), older = (g) => !!v && !String(g ?? '').startsWith(`${v}.`);
   const { results } = await env.DB.prepare(`SELECT l.id, l.player_id, COALESCE(p.name, l.player_name) AS name, l.track, l.layout, l.car, l.car_class,
       l.lap_ms, l.sectors, l.game, l.driven_at, l.received_at, l.has_tel,
-      (SELECT COUNT(DISTINCT b.player_id) FROM laps b WHERE b.hidden = 0 AND b.lap_ms < l.lap_ms AND b.track_key = l.track_key AND b.layout_key = l.layout_key AND b.car_key = l.car_key AND b.player_id <> l.player_id) + 1 AS rank
+      (SELECT COUNT(DISTINCT b.player_id) FROM laps b WHERE b.hidden = 0 AND b.lap_ms < l.lap_ms AND b.track_key = l.track_key AND b.layout_key = l.layout_key AND b.car_key = l.car_key AND b.player_id <> l.player_id${v ? ` AND (b.game LIKE '${v}.%' OR l.game IS NULL OR l.game NOT LIKE '${v}.%')` : ''}) + 1 AS rank
     FROM laps l LEFT JOIN players p ON p.steam_id = l.player_id WHERE l.hidden = 0 ORDER BY l.id DESC LIMIT ?`).bind(limit).all();
   return json({ ok: true, laps: results.map((r) => ({
     lapId: r.id, driver: r.player_id, name: r.name, track: r.track, layout: r.layout, car: r.car, carClass: r.car_class ?? null,
-    lapMs: r.lap_ms, sectors: JSON.parse(r.sectors), rank: r.rank, game: r.game, drivenAt: r.driven_at, receivedAt: r.received_at, tel: !!r.has_tel,
+    lapMs: r.lap_ms, sectors: JSON.parse(r.sectors), rank: r.rank, game: r.game, older: older(r.game), drivenAt: r.driven_at, receivedAt: r.received_at, tel: !!r.has_tel,
   })) }, 200, { 'cache-control': 'public, max-age=60' });
 }
 
@@ -378,38 +396,40 @@ async function recent(url, env) {
 // Both queries read every lap, so the answer is kept a minute per worker instance and dropped on any write here
 // (the Cache API does nothing on workers.dev). shortcut: other instances can show a new board up to 60 s late.
 const COMBOS_MS = 60_000;
-let combosCache = null; // {at, body}
-async function combos(env, now) {
-  if (combosCache && now - combosCache.at < COMBOS_MS) return json(combosCache.body);
-  const body = await combosQuery(env);
-  combosCache = { at: now, body };
-  return json(body);
+let combosCache = {}; // {all|latest: {at, body}}
+async function combos(url, env, now) {
+  const k = url.searchParams.get('game') === 'latest' ? 'latest' : 'all';
+  if (!combosCache[k] || now - combosCache[k].at >= COMBOS_MS) combosCache[k] = { at: now, body: await combosQuery(env, k === 'latest') };
+  return json(combosCache[k].body);
 }
-async function combosQuery(env) {
+async function combosQuery(env, newest) {
+  const latest = await latestGame(env.DB), only = newest ? onlyLatest(latest) : '';
   const { results } = await env.DB.prepare(`SELECT MIN(track) AS track, MIN(layout) AS layout, MIN(car) AS car, MAX(car_class) AS car_class,
       COUNT(DISTINCT player_id) AS drivers, MIN(lap_ms) AS best, MAX(received_at) AS latest
-    FROM laps WHERE hidden = 0 GROUP BY track_key, layout_key, car_key ORDER BY track_key, layout_key, car_key`).all();
+    FROM laps WHERE hidden = 0${only} GROUP BY track_key, layout_key, car_key ORDER BY track_key, layout_key, car_key`).all();
   const cls = await env.DB.prepare(`SELECT MIN(track) AS track, MIN(layout) AS layout, car_class, COUNT(DISTINCT player_id) AS drivers, COUNT(DISTINCT car_key) AS cars, MIN(lap_ms) AS best
-    FROM laps WHERE hidden = 0 AND car_class IS NOT NULL GROUP BY track_key, layout_key, car_class ORDER BY track_key, layout_key, car_class`).all();
-  return { ok: true, combos: results, classes: cls.results };
+    FROM laps WHERE hidden = 0 AND car_class IS NOT NULL${only} GROUP BY track_key, layout_key, car_class ORDER BY track_key, layout_key, car_class`).all();
+  return { ok: true, latest, combos: results, classes: cls.results };
 }
 
 /** The fastest lap of every car board and who drove it. (SQLite: with one MIN(), the other columns are of that row.) */
-let recordsCache = null; // {at, body}: reads every lap, so kept and dropped like combosCache
-async function records(env, now) {
-  if (recordsCache && now - recordsCache.at < COMBOS_MS) return json(recordsCache.body);
+let recordsCache = {}; // {all|latest: {at, body}}: reads every lap, so kept and dropped like combosCache
+async function records(url, env, now) {
+  const k = url.searchParams.get('game') === 'latest' ? 'latest' : 'all';
+  if (recordsCache[k] && now - recordsCache[k].at < COMBOS_MS) return json(recordsCache[k].body);
+  const latest = await latestGame(env.DB);
   const { results } = await env.DB.prepare(`SELECT l.track, l.layout, l.car, l.car_class AS carClass, l.lap_ms AS lapMs, l.driven_at AS drivenAt, l.player_id AS driver, COALESCE(p.name, l.player_name) AS name, l.track_key AS trackKey, l.layout_key AS layoutKey, l.car_key AS carKey
-    FROM (SELECT *, MIN(lap_ms) FROM laps WHERE hidden = 0 GROUP BY track_key, layout_key, car_key) l LEFT JOIN players p ON p.steam_id = l.player_id
+    FROM (SELECT *, MIN(lap_ms) FROM laps WHERE hidden = 0${k === 'latest' ? onlyLatest(latest) : ''} GROUP BY track_key, layout_key, car_key) l LEFT JOIN players p ON p.steam_id = l.player_id
     ORDER BY l.track_key, l.layout_key, l.car_key`).all();
-  recordsCache = { at: now, body: { ok: true, records: results } };
-  return json(recordsCache.body);
+  recordsCache[k] = { at: now, body: { ok: true, latest, records: results } };
+  return json(recordsCache[k].body);
 }
 
 async function versions(url, env) {
   const q = url.searchParams, cls = q.get('class') ? canonicalClass(q.get('class')) : null;
   const { results } = await env.DB.prepare(`SELECT game, COUNT(*) AS laps FROM laps WHERE hidden = 0 AND track_key = ${KEY} AND layout_key = ${KEY} AND ${cls ? 'car_class = ?' : `car_key = ${KEY}`}
     GROUP BY game ORDER BY game DESC`).bind(q.get('track') ?? '', q.get('layout') ?? '', (cls || q.get('car')) ?? '').all();
-  return json({ ok: true, versions: results });
+  return json({ ok: true, latest: await latestGame(env.DB), versions: results });
 }
 
 /** A driver's car boards: their best, place, the driver just ahead and the leader (all game versions). */
@@ -856,7 +876,7 @@ export default {
       if (p === '/v1/health') return json({ ok: true, version: 3, configured: { rateSalt: !!env.RATE_SALT } });
       await healKeys(env.DB, now).catch((e) => console.error(`keys not filled: ${e.message}`));
       if (req.method === 'POST') {
-        combosCache = driversCache = recordsCache = null; // a lap sent, hidden or deleted can change the list of boards
+        combosCache = {}; recordsCache = {}; driversCache = latestCache = null; // a lap sent, hidden or deleted can change the list of boards
         if (p === '/v1/laps') return await submit(req, env, now);
         if (p === '/v1/report') return await report(req, env, now);
         if (p === '/v1/laps/delete') return await deleteOwnLap(req, env, now);
@@ -874,12 +894,12 @@ export default {
       if (p === '/v1/auth/steam/callback') return await authCallback(url, env, now, req);
       if (p === '/v1/me') { const w = await authed(req, env, now); return w ? json({ ok: true, ...w, admin: isAdmin(env, w.steamId), suspended: await suspended(env, w.steamId) }) : bad('not signed in', 401); }
       if (p === '/v1/board') return await board(url, env);
-      if (p === '/v1/combos') return await combos(env, now);
+      if (p === '/v1/combos') return await combos(url, env, now);
       if (p === '/v1/recent') return await recent(url, env);
       if (p === '/v1/versions') return await versions(url, env);
       if (p === '/v1/driver') return await driver(url, env);
       if (p === '/v1/drivers') return await drivers(env, now);
-      if (p === '/v1/records') return await records(env, now);
+      if (p === '/v1/records') return await records(url, env, now);
       if (p === '/v1/telemetry') return await telemetry(url, env);
       if (p === '/v1/setup') return await lapSetup(url, env);
       if (p === '/v1/challenge') return await challenge(url, env, now);

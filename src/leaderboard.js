@@ -31,6 +31,7 @@ import { boardAids } from './aids.js';
 import { compareLaps } from '../public/boardparts.js';
 import { encodeTel, decodeTel, toBase64, fromBase64, TEL_STEP, telBytes } from './telcodec.js';
 import * as benchmarks from './benchmarks.js';
+import * as eras from './eras.js';
 import * as setups from './setups.js';
 import * as trackdata from './trackdata.js';
 import { gunzipLimited, LIMITS } from './lapfile.js';
@@ -321,8 +322,8 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
     p = (async () => {
     tgt.loading = true;
     try {
-      const own = db.lapsForCombo(s.track, s.layout, s.car, true).filter((l) => l.valid).map((l) => l.lap_time_ms);
-      const q = new URLSearchParams({ track: s.track, layout: s.layout ?? '', car: s.car, limit: '500' });
+      const own = eras.pick(db.lapsForCombo(s.track, s.layout, s.car, true).filter((l) => l.valid)).laps.map((l) => l.lap_time_ms);
+      const q = new URLSearchParams({ track: s.track, layout: s.layout ?? '', car: s.car, limit: '500', game: 'latest' }); // the newest game version, as the boards show
       if (cfg().steam) q.set('me', cfg().steam.steamId);
       const r = await call(`/v1/board?${q}`);
       tgt = { key, at: Date.now(), rows: r.body?.ok ? r.body.rows : null, loading: false, myBest: own.length ? Math.min(...own) : null };
@@ -554,7 +555,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
       return r;
     },
     duel,
-    records: async () => newRoute(await call('/v1/records')),
+    records: async (q) => newRoute(await call(`/v1/records?${q}`)),
     adminSuspend: async (driver, suspended, reason = null, hideLaps = false) => newRoute(await call('/v1/admin/suspend', { method: 'POST',
       body: JSON.stringify({ driver, suspended, reason: cleanText(reason), hideLaps }) }, { auth: true })),
     adminLap: async (id) => newRoute(await call(`/v1/admin/lap?id=${encodeURIComponent(id)}`, {}, { auth: true })),

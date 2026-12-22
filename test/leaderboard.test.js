@@ -362,19 +362,19 @@ test('reports: signed in, not your own lap; admins see them and can hide the lap
 test('app: beaten notices, the HUD target, and downloading another driver lap', async () => {
   settings.update({ boardUrl: URL0, boardShare: true, boardAuto: true, boardTel: true, boardTarget: 'next' });
   const seen = [];
-  const app = lb.createLeaderboard({ background: false, recorder: null, gameVersion: () => '0.9', appVersion: 'test', notify: (n) => seen.push(n) });
+  const app = lb.createLeaderboard({ background: false, recorder: null, gameVersion: () => '0.9.1', appVersion: 'test', notify: (n) => seen.push(n) });
   await appSignIn(app, '76561198000000003'); // Carol
   const sessionId = db.createSession({ track: 'imola', layout: '', car: 'kart', sessionType: 1, driver: 'Me', startedAt: 1 });
   const id = db.insertLap({ sessionId, track: 'imola', layout: '', car: 'kart', lapNumber: 2, lapTimeMs: 100000, valid: true, driver: 'Me', recordedAt: Date.now(), trackLength: 1000,
     data: { ...lapData(100000), thr: Array(1001).fill(1) } });
-  db.setLapCond(id, { airC: 20, roadC: 30, game: '0.9', app: 'test' });
+  db.setLapCond(id, { airC: 20, roadC: 30, game: '0.9.1', app: 'test' });
   await app.sync();
   assert.equal(JSON.parse(db.getLapMeta(id).board).tel, true);
   await app.checkRanks(); // P1 of 1: remembered, nothing to say
   assert.equal(seen.length, 0);
   // Alice goes 0.5 s faster, Bob is slower
-  await postAs(ALICE, { ref: 'im1', track: 'imola', layout: '', car: 'kart', valid: true, lapMs: 99500, sectors: [33000, 33000, 33500], drivenAt: NOW });
-  await postAs(BOB, { ref: 'im1', track: 'imola', layout: '', car: 'kart', valid: true, lapMs: 101000, sectors: [33000, 34000, 34000], drivenAt: NOW });
+  await postAs(ALICE, { ref: 'im1', track: 'imola', layout: '', car: 'kart', game: '0.9.1', valid: true, lapMs: 99500, sectors: [33000, 33000, 33500], drivenAt: NOW });
+  await postAs(BOB, { ref: 'im1', track: 'imola', layout: '', car: 'kart', game: '0.9.1', valid: true, lapMs: 101000, sectors: [33000, 34000, 34000], drivenAt: NOW });
   await app.checkRanks();
   assert.equal(seen.length, 1);
   assert.equal(seen[0].title, 'Leaderboard: P1 → P2');

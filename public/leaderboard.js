@@ -20,7 +20,7 @@ const temp = (v) => (v == null ? '–' : `${Math.round(v)}°`);
 const secFmt = (ms) => (ms == null ? '–' : (ms / 1000).toFixed(3));
 const signed = (ms) => (ms == null ? '–' : `${ms > 0 ? '+' : ms < 0 ? '−' : '±'}${(Math.abs(ms) / 1000).toFixed(3)}`);
 const ago = (t) => { if (!t) return ''; const s = (Date.now() - t) / 1000; return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleDateString(); };
-const boardLink = (c) => `#/leaderboard?combo=${encodeURIComponent(comboKey(c))}`;
+const boardLink = (c, all = false) => `#/leaderboard?combo=${encodeURIComponent(comboKey(c))}${all ? '&game=all' : ''}`; // all: every game version, else the newest
 // Evidence tiers (leaderboard/worker.js TIERS): each label says only what was checked, never that a lap is genuine
 const TIER = {
   legacy: ['Legacy', 'Stored before evidence labels: the checks of that time were not recorded for this lap'],
@@ -115,7 +115,7 @@ function combobox(input, items, onPick) {
 export async function viewLeaderboard(view, cleanup, params) {
   const tab = SUBPAGES.some(([k]) => k === params.get('tab')) ? params.get('tab') : 'boards';
   const state = { status: null, combos: [], versions: [], rows: null, error: null, loading: false,
-    wanted: params.get('combo') || null, combo: null, game: '', aids: '',
+    wanted: params.get('combo') || null, combo: null, game: params.get('game') === 'all' ? '' : 'latest', latest: null, aids: '',
     driver: params.get('driver') || null, reports: null, evidence: null, recent: null, msg: '', duel: null, sort: { k: 'date', dir: -1 } };
 
   const body = {
@@ -146,7 +146,7 @@ export async function viewLeaderboard(view, cleanup, params) {
     const empty = tab !== 'boards' ? '' : `<div class="card lb-feed"><b>Recent changes on your boards</b><p class="muted lb-feed-empty">${state.status?.signedIn
       ? 'Nothing new on your boards.' : 'Sign in with Steam (Leaderboards → Settings) to follow your places here.'}</p></div>`;
     box.innerHTML = n.length ? `<div class="card lb-feed"><b>Recent changes on your boards</b><ul class="lb-notes">${n.slice(0, 5).map((x) => `
-      <li><a href="${boardLink(x)}">${esc(x.title.replace('Leaderboard: ', ''))}</a> ${esc(x.text)} <span class="muted">${ago(x.at)}</span></li>`).join('')}</ul></div>` : empty;
+      <li><a href="${boardLink(x, true)}">${esc(x.title.replace('Leaderboard: ', ''))}</a> ${esc(x.text)} <span class="muted">${ago(x.at)}</span></li>`).join('')}</ul></div>` : empty;
   }
 
   // ------------------------------------------------------------ the latest laps of all drivers (Boards)
@@ -168,7 +168,7 @@ export async function viewLeaderboard(view, cleanup, params) {
           : !laps.length ? '<p class="muted lb-feed-empty">No laps yet.</p>'
             : `<ul class="lb-notes lb-recent">${laps.map((x) => `
       <li><a href="#" data-driver="${esc(x.driver)}">${esc(x.name || '?')}</a>${x.driver === me ? ' <span class="muted">(you)</span>' : ''}
-        <span class="mono">${fmt(x.lapMs)}</span>${x.rank ? ` (P${x.rank})` : ''} · <a href="${boardLink(x)}">${esc(prettyName(x.car))} · ${esc(trackLabel(x))}</a> <span class="muted">${ago(x.receivedAt)}</span></li>`).join('')}</ul>`;
+        <span class="mono">${fmt(x.lapMs)}</span>${x.rank ? ` (P${x.rank})` : ''} · <a href="${boardLink(x, x.older)}">${esc(prettyName(x.car))} · ${esc(trackLabel(x))}</a> <span class="muted">${ago(x.receivedAt)}</span></li>`).join('')}</ul>`;
     box.innerHTML = `<div class="card lb-feed"><b>Recent laps</b> <span class="muted" style="font-size:12px">${info('New personal bests sent by any driver, newest first. Click a name for their profile, or the car and track for the board.')}</span>${inner}</div>`;
   }
 
@@ -315,7 +315,7 @@ export async function viewLeaderboard(view, cleanup, params) {
     box.innerHTML = `<h2>My best laps</h2>
       <p class="muted" style="font-size:13px;margin-top:0">Your fastest valid lap per track, car and game version, with its place and gap to P1 on that board. Sharing and sign-in are under <a href="#/leaderboard?tab=settings">Settings</a>.</p>
       <div style="overflow-x:auto"><table class="lb-mine" id="lbMineTable"><thead><tr>${head('track')}<th>Time</th>${head('rank')}<th>Gap to P1</th><th>Air / track</th>${head('date')}<th>Leaderboard</th></tr></thead><tbody>${list.map(({ b, r }) => `
-        <tr data-board="${esc(comboKey(b))}"><td><a href="${boardLink(b)}">${esc(comboLabel(b))}</a>${b.carClass ? ` <span class="muted">· ${esc(b.carClass)}</span>` : ''}${b.cond?.game ? ` <span class="muted">· AC EVO ${esc(b.cond.game)}</span>` : ''}</td>
+        <tr data-board="${esc(comboKey(b))}"><td><a href="${boardLink(b, !!state.latest && !newest(b))}">${esc(comboLabel(b))}</a>${b.carClass ? ` <span class="muted">· ${esc(b.carClass)}</span>` : ''}${b.cond?.game ? ` <span class="muted">· AC EVO ${esc(b.cond.game)}</span>` : ''}</td>
         <td class="mono">${fmt(b.lapMs)}</td>
         <td class="lb-rank"${loading(b) ? ' aria-busy="true"' : ''}>${r.rank ? place(r.rank, r.of) : '–'}</td>
         <td class="mono lb-gap"${gapTip(b)}>${r.gap == null ? '–' : r.gap === 0 && r.rank === 1 ? 'P1' : fmtGap(r.gap)}</td>
@@ -330,12 +330,14 @@ export async function viewLeaderboard(view, cleanup, params) {
   }
 
   // ------------------------------------------------------------ Popular: the boards with the most drivers
-  /** Your fastest lap sent to a board (any game version), or null. */
-  const myBest = (c) => (state.status?.bests || []).filter((b) => comboKey(b) === comboKey(c))
+  /** Your fastest lap for a board, driven in the newest game version, or null. */
+  const newest = (b) => String(b.cond?.game ?? '').startsWith(`${state.latest}.`);
+  const myBest = (c) => (state.status?.bests || []).filter((b) => comboKey(b) === comboKey(c) && (!state.latest || newest(b)))
     .reduce((m, b) => (m && m.lapMs <= b.lapMs ? m : b), null);
   async function loadPopular() {
     try {
-      const r = await api('/api/board/combos');
+      const r = await api('/api/board/combos?game=latest');
+      state.latest = r.latest ?? null;
       // car boards only (a class board has no one car to start); ties: the board with the newest lap first
       state.popular = [...(r.combos || [])].sort((a, b) => b.drivers - a.drivers || (b.latest ?? 0) - (a.latest ?? 0)).slice(0, POPULAR_MAX);
       state.error = null;
@@ -350,7 +352,7 @@ export async function viewLeaderboard(view, cleanup, params) {
     const one = async (c) => {
       let val;
       try {
-        const rows = (await api(`/api/board/table?${new URLSearchParams({ track: c.track, layout: c.layout ?? '', car: c.car })}`)).rows || [];
+        const rows = (await api(`/api/board/table?${new URLSearchParams({ track: c.track, layout: c.layout ?? '', car: c.car, game: 'latest' })}`)).rows || [];
         const i = rows.findIndex((x) => x.me);
         val = { rank: i >= 0 ? i + 1 : null, below: i < 0 && rows.length >= 100 && !!state.status?.signedIn }; // the server sends the first 100 drivers
       } catch { val = 'error'; failed = true; }
@@ -374,7 +376,7 @@ export async function viewLeaderboard(view, cleanup, params) {
         : `<span class="muted" title="${esc(state.status?.signedIn ? 'Your lap is not on this board (yet)' : 'Sign in with Steam (Settings) to see your place')}">–</span>`;
     };
     box.innerHTML = `<h2>Popular</h2>
-      <p class="muted" style="font-size:13px;margin-top:0">The ${state.popular.length} cars and tracks with the most drivers on the leaderboard (all game versions), with your place on each. <b>Beat it!</b> starts a practice session there in AC EVO now (90 minutes, clear weather, optimum grip).</p>
+      <p class="muted" style="font-size:13px;margin-top:0">The ${state.popular.length} cars and tracks with the most drivers on the leaderboard${state.latest ? ` in AC EVO ${esc(state.latest)}` : ''}, with your place on each. <b>Beat it!</b> starts a practice session there in AC EVO now (90 minutes, clear weather, optimum grip).</p>
       <div style="overflow-x:auto"><table class="lb-mine" id="lbPopTable"><thead><tr><th>#</th><th>Board</th><th>Drivers</th><th>P1</th><th>Your best</th><th>Your place</th><th>Gap to P1</th><th></th></tr></thead><tbody>${state.popular.map((c, i) => {
         const mine = myBest(c);
         return `<tr data-board="${esc(comboKey(c))}"><td>${i + 1}</td><td><a href="${boardLink(c)}">${esc(comboLabel(c))}</a>${c.car_class ? ` <span class="muted">· ${esc(c.car_class)}</span>` : ''}</td>
@@ -443,10 +445,10 @@ export async function viewLeaderboard(view, cleanup, params) {
     const box = $('#lbRecords');
     box.innerHTML = '<span class="spinner"></span>';
     let list;
-    try { list = (await api('/api/board/records')).records; } catch (e) { box.innerHTML = `<h2>Records</h2><p class="muted">Not available: ${esc(e.message)}</p>`; return; }
+    try { list = (await api('/api/board/records?game=latest')).records; } catch (e) { box.innerHTML = `<h2>Records</h2><p class="muted">Not available: ${esc(e.message)}</p>`; return; }
     const me = state.status?.steam?.steamId, classes = [...new Set(list.map((r) => r.carClass).filter(Boolean))].sort(), tracks = [...new Set(list.map((r) => r.track))].sort();
     box.innerHTML = `<div class="row lb-pick"><div class="lb-field"><label for="recTrack" class="muted">Track</label><select id="recTrack"><option value="">All tracks</option>${tracks.map((t) => `<option value="${esc(t)}">${esc(prettyName(t))}</option>`).join('')}</select></div>
-      <div class="lb-field"><label for="recCls" class="muted">Cars</label><select id="recCls"><option value="">All cars</option>${classes.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div></div><div id="recGrid"></div>`;
+      <div class="lb-field"><label for="recCls" class="muted">Cars</label><select id="recCls"><option value="">All cars</option>${classes.map((c) => `<option>${esc(c)}</option>`).join('')}</select></div></div><p class="muted" style="font-size:13px">Laps in the newest game version.</p><div id="recGrid"></div>`;
     const draw = () => {
       const t = $('#recTrack').value, c = $('#recCls').value, hit = list.filter((r) => (!t || r.track === t) && (!c || r.carClass === c));
       $('#recGrid').innerHTML = hit.length ? recordsGrid(hit, (r) => `<a class="mono" href="${boardLink(r)}">${fmt(r.lapMs)}</a><small${r.driver === me ? ' class="me"' : ''}>${esc(r.name)}</small>`, prettyName) : '<p class="muted">No records match.</p>';
@@ -509,12 +511,12 @@ export async function viewLeaderboard(view, cleanup, params) {
       const same = on.find((x) => (x.cls ? `class:${x.cls}` : x.car) === (c.cls ? `class:${c.cls}` : c.car));
       const mine = on.find((x) => !x.cls && (state.status?.bests || []).some((b) => comboKey(b) === comboKey(x)));
       state.combo = comboKey(same || mine || on[0]);
-      state.game = ''; state.msg = '';
+      state.game = 'latest'; state.msg = '';
       drawPicker();
       $('#lbCar')?.focus();
       loadBoard(true);
     });
-    combobox($('#lbCar'), cars, (v) => { state.combo = v; state.game = ''; state.msg = ''; loadBoard(true); });
+    combobox($('#lbCar'), cars, (v) => { state.combo = v; state.game = 'latest'; state.msg = ''; loadBoard(true); });
     $('#lbAids').addEventListener('change', (e) => { state.aids = e.target.value; loadBoard(); });
     $('#lbGame').addEventListener('change', (e) => { state.game = e.target.value; loadBoard(); });
     if (focused && $(`#${focused}`)) $(`#${focused}`).focus();
@@ -522,7 +524,7 @@ export async function viewLeaderboard(view, cleanup, params) {
 
   function drawGame() {
     const sel = $('#lbGame');
-    if (sel) sel.innerHTML = `<option value="">All game versions</option>${state.versions.map((v) => `<option value="${esc(v.game ?? '')}" ${v.game === state.game ? 'selected' : ''}>AC EVO ${esc(v.game ?? '?')}</option>`).join('')}`;
+    if (sel) sel.innerHTML = `<option value="latest"${state.game === 'latest' ? ' selected' : ''}>${state.latest ? `AC EVO ${esc(state.latest)} (newest)` : 'Newest version'}</option><option value=""${state.game === '' ? ' selected' : ''}>All game versions</option>${state.versions.map((v) => `<option value="${esc(v.game ?? '')}" ${v.game === state.game ? 'selected' : ''}>AC EVO ${esc(v.game ?? '?')}</option>`).join('')}`;
   }
 
   function drawTable() {
@@ -545,18 +547,19 @@ export async function viewLeaderboard(view, cleanup, params) {
     box.innerHTML = `
       <div class="row" style="gap:10px;min-height:28px;margin:4px 0 6px"><div id="lbMsg" class="muted" role="status" style="font-size:13px">${esc(state.msg)}</div><span class="spacer"></span>
         ${me ? '<button class="small" id="lbShowMe" title="Scroll to your row on this board">Show me</button>' : ''}</div>
-      ${state.loading && !state.rows ? '<span class="spinner"></span>' : !rows.length ? '<p class="muted">No laps match these filters.</p>' : `
+      ${state.loading && !state.rows ? '<span class="spinner"></span>' : !rows.length ? `<p class="muted">${state.game === 'latest' && !state.aids ? 'No laps in the newest game version yet. <button class="small" id="lbAllVersions">Show all versions</button>' : 'No laps match these filters.'}</p>` : `
       ${bestStrip(rows)}
       <div style="overflow-x:auto"><table class="lb"><thead><tr><th>#</th><th>Driver</th>${c.cls ? '<th>Car</th>' : ''}<th>Time</th><th>To P1</th><th>To next</th>${Array.from({ length: nSec }, (_, k) => `<th>S${k + 1}</th>`).join('')}<th>Aids</th><th>Air / track</th>${weather ? '<th>Weather</th>' : ''}<th>Game</th><th>Driven</th><th title="What the server checked for this lap">Evidence</th><th></th></tr></thead>
       <tbody>${rows.map((r, i) => `<tr class="${r.me ? 'lb-me' : ''}"${r.me ? ' tabindex="-1"' : ''}><td><span class="lb-pos${i < 3 ? ` p${i + 1}` : ''}">${i + 1}</span></td><td><a href="#" data-driver="${esc(r.driver)}">${esc(r.name)}</a>${r.me ? ' <span class="muted">(you)</span>' : ''}</td>
         ${c.cls ? `<td>${esc(prettyName(r.car))}</td>` : ''}
         <td class="mono"><b>${fmt(r.lapMs)}</b></td><td class="mono muted">${i ? fmtGap(r.lapMs - lead) : ''}</td><td class="mono muted">${i ? fmtGap(r.lapMs - rows[i - 1].lapMs) : ''}</td>
         ${Array.from({ length: nSec }, (_, k) => `<td class="mono ${r.sectors[k] === bestSec[k] ? 'lb-best' : ''}">${secFmt(r.sectors[k])}</td>`).join('')}
-        <td>${aidsText(r.aids)}</td><td>${temp(r.airC)} / ${temp(r.roadC)}</td>${weather ? `<td>${esc([r.weather, r.grip].filter(Boolean).join(' · ') || '–')}</td>` : ''}
+        <td style="white-space:nowrap">${aidsText(r.aids)}</td><td>${temp(r.airC)} / ${temp(r.roadC)}</td>${weather ? `<td>${esc([r.weather, r.grip].filter(Boolean).join(' · ') || '–')}</td>` : ''}
         <td class="muted" title="${esc(r.game ?? '')}">${esc((r.game ?? '?').split('+')[0])}</td><td class="muted">${new Date(r.drivenAt).toLocaleDateString()}</td><td>${tierCell(r.tier)}</td><td class="lb-act">${actions(r)}</td></tr>${duelRow(r, cols)}`).join('')}</tbody></table></div>
       ${analysis(rows)}
       <p class="muted" style="font-size:12px;margin-top:8px">Evidence: what the server checked for each lap ${info('Evidence says what the server checked for each lap. A Steam sign-in proves who sent a lap, not that it was driven as sent: no check run on a PC or on the server can prove that.')}</p>`}`;
     if (focused) $(`#lbTable [data-duel="${focused}"]`)?.focus();
+    $('#lbAllVersions')?.addEventListener('click', () => { state.game = ''; drawGame(); loadBoard(); });
     $('#lbShowMe')?.addEventListener('click', () => {
       const tr = $('#lbTable tr.lb-me');
       if (!tr) return;
@@ -683,9 +686,9 @@ export async function viewLeaderboard(view, cleanup, params) {
     boardCard();
     try {
       if (withVersions) {
-        const v = (await api(`/api/board/versions?${q}`)).versions || [];
+        const v = await api(`/api/board/versions?${q}`);
         if (run !== boardRun) return;
-        state.versions = v; drawGame();
+        state.versions = v.versions || []; state.latest = v.latest ?? null; drawGame();
       }
       if (state.game !== '') q.set('game', state.game);
       if (state.aids) q.set('aids', state.aids);
@@ -714,7 +717,7 @@ export async function viewLeaderboard(view, cleanup, params) {
           <a href="https://steamcommunity.com/profiles/${esc(p.driver)}" target="_blank" rel="noopener">Steam profile</a><button class="ghost" id="lbProfClose" style="margin-left:10px">Close</button></div>
         <p class="muted">${p.boards.length} board${p.boards.length === 1 ? '' : 's'} · ${p.wins} P1 · ${p.podiums} podium${p.podiums === 1 ? '' : 's'}</p>
         <table class="lb-mine"><thead><tr><th>Board</th><th>Time</th><th>Place</th><th>Just ahead</th></tr></thead><tbody>${p.boards.map((b) => `
-          <tr><td><a href="${boardLink(b)}">${esc(comboLabel(b))}</a>${b.carClass ? ` <span class="muted">· ${esc(b.carClass)}</span>` : ''}</td>
+          <tr><td><a href="${boardLink(b, true)}">${esc(comboLabel(b))}</a>${b.carClass ? ` <span class="muted">· ${esc(b.carClass)}</span>` : ''}</td>
           <td class="mono">${fmt(b.lapMs)}</td><td>${place(b.rank, b.of)}</td>
           <td>${b.ahead ? `${esc(b.ahead.name)} <span class="mono muted">${signed(b.ahead.lapMs - b.lapMs)}</span>` : '<span class="muted">–</span>'}</td></tr>`).join('')}</tbody></table></div>`;
       $('#lbProfClose').addEventListener('click', () => { box.innerHTML = ''; state.driver = null; });

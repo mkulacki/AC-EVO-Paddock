@@ -1067,7 +1067,7 @@ function fakeBoard() {
     }
     const of = () => laps.filter((l) => same(l, { track: q.get('track'), layout: q.get('layout') }) && (q.get('class') ? l.carClass === q.get('class') : l.car === q.get('car')));
     if (p === '/v1/versions') return json(res, 200, { ok: true, versions: [...new Set(of().map((l) => l.game))].map((game) => ({ game, laps: 1 })) });
-    if (p === '/v1/board') return json(res, 200, { ok: true, rows: of().filter((l) => !q.get('game') || l.game === q.get('game')).sort((a, b) => a.lapMs - b.lapMs).map((l) => ({ ...l, me: l.driver === q.get('me') })) });
+    if (p === '/v1/board') return json(res, 200, { ok: true, rows: of().filter((l) => !q.get('game') || q.get('game') === 'latest' || l.game === q.get('game')).sort((a, b) => a.lapMs - b.lapMs).map((l) => ({ ...l, me: l.driver === q.get('me') })) });
     return json(res, 404, { ok: false, error: 'not here' });
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, url: `http://127.0.0.1:${server.address().port}`, laps })));
@@ -1103,7 +1103,7 @@ test('leaderboards: Boards, My best laps and Settings subpages; track then car; 
     assert.equal(await js("document.querySelector('.tabs [aria-current=page]').textContent"), 'Boards');
     for (const id of ['lbCar', 'lbGame']) assert.ok(await js(`!!document.querySelector('#${id}')`), `#${id} on Boards`);
     for (const id of ['lbOn', 'lbAuto', 'lbTel', 'lbSync', 'lbTarget', 'lbUrl', 'lbForget', 'lbCombo', 'lbAirMin', 'lbAirMax', 'lbRoadMin', 'lbRoadMax']) assert.equal(await js(`!!document.querySelector('#${id}')`), false, `no #${id} on Boards`);
-    assert.deepEqual(await js("[...document.querySelectorAll('#lbTable table.lb thead th')].map((t) => t.textContent).filter((t) => t === 'Air' || t === 'Track')"), ['Air', 'Track'], 'temperature columns kept');
+    assert.deepEqual(await js("[...document.querySelectorAll('#lbTable table.lb thead th')].map((t) => t.textContent).filter((t) => t === 'Air / track')"), ['Air / track'], 'temperatures kept');
 
     // the track first, by typing: the car list then has only the cars with laps there
     const pick = async (id, text) => {

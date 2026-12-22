@@ -58,6 +58,30 @@ test('records: the fastest lap of each board with its driver; latest laps say th
   assert.deepEqual(laps.map((l) => [l.car, l.lapMs, l.rank]), [['solo', 90000, 1], ['golf', 101000, 2], ['golf', 99000, 1], ['golf', 100000, 1]]);
 });
 
+test('newest game version: the boards, lists and records keep to it on request; one driver cannot start a version', async () => {
+  const db = new DatabaseSync(file), ids = [A, B, '76561198000000004'];
+  const ins = db.prepare(`INSERT INTO laps (player_id, player_name, ref, track, layout, car, track_key, layout_key, car_key, lap_ms, sectors, game, driven_at, received_at, hidden)
+    VALUES (?, 'x', ?, 'Imola', 'GP', ?, 'imola', 'gp', ?, ?, '[1]', ?, 1, 1, 0)`);
+  let n = 100;
+  const put = (id, car, ms, game) => ins.run(id, String(n++), car, car, ms, game);
+  put(A, 'cup', 80000, '0.9.1+release.6'); put(A, 'old', 81000, '0.9.1+release.6');
+  ids.forEach((id, i) => put(id, 'cup', 90000 + i, `0.10.${i}+release.${i}`)); // patches of one version count together
+  put(C, 'cup', 10000, '99.0.0+x');
+  db.close();
+  await fetch(base + '/v1/logout', { method: 'POST' }); // any write drops the lists kept in memory
+  const j = async (p) => (await get(p)).json(), at = 'track=Imola&layout=GP&car=cup';
+  assert.deepEqual((await j(`/v1/board?${at}&game=latest`)).rows.map((r) => r.lapMs), [90000, 90001, 90002]);
+  assert.deepEqual((await j(`/v1/board?${at}`)).rows.map((r) => r.lapMs), [10000, 80000, 90001, 90002], 'without it: every version, as installed apps ask');
+  assert.equal((await j(`/v1/board?${at}&game=0.9.1%2Brelease.6`)).rows.length, 1);
+  assert.equal((await j(`/v1/versions?${at}`)).latest, '0.10');
+  const c = await j('/v1/combos?game=latest');
+  assert.deepEqual([c.latest, c.combos.map((x) => [x.car, x.drivers, x.best])], ['0.10', [['cup', 3, 90000]]]);
+  assert.equal((await j('/v1/combos')).combos.length, 4);
+  assert.deepEqual((await j('/v1/records?game=latest')).records.map((r) => [r.car, r.lapMs]), [['cup', 90000]]);
+  const rec = (await j('/v1/recent')).laps.filter((l) => l.car === 'cup').map((l) => [l.lapMs, l.rank, l.older]);
+  assert.deepEqual(rec, [[10000, 1, true], [90002, 3, false], [90001, 2, false], [90000, 1, false], [80000, 2, true]], 'a lap of the newest version is placed among its own');
+});
+
 test('names, cars and tracks are escaped; times and dates read right', () => {
   const bad = '<img src=x onerror=alert(1)>"\'&';
   const html = site.lapsTable([{ driver: A, name: bad, car: bad, lapMs: 65184, sectors: [20000], game: bad, drivenAt: 0, roadC: null }, { driver: bad, name: bad, car: bad, lapMs: 65684, sectors: [], game: null, drivenAt: 0, roadC: 30.4 }], { cls: true })
