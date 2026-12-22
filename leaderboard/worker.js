@@ -35,7 +35,7 @@
 //   POST /v1/logout                ends that token
 //
 // The repo is public and the app holds no secret, so every lap is checked here.
-import { telHeader, decodeTel, telBytes, fromBase64 } from '../src/telcodec.js';
+import { telHeader, decodeTel, telBytes, fromBase64, stopsShort, STOPS_SHORT } from '../src/telcodec.js';
 
 const MAX_PER_HOUR = 60; // submitted laps per driver per hour
 const MAX_REPORTS_PER_DAY = 30;
@@ -159,6 +159,10 @@ export async function checkTel(b64, lapMs) {
   if (Math.abs(h.lapMs - lapMs) > 5) return 'telemetry is of another lap';
   const d = decodeTel(raw);
   if (!d || Math.abs(d.t[d.n - 1] - lapMs) > 1500 || d.spd.some((v) => v < -1 || v > 500)) return 'telemetry does not match the lap';
+  // the app repeats the last sample up to the line: where that starts is where the recording stopped
+  let k = d.n - 1;
+  while (k > 0 && d.spd[k - 1] === d.spd[k] && Math.abs(d.x[k - 1] - d.x[k]) < 0.02 && Math.abs(d.z[k - 1] - d.z[k]) < 0.02) k--;
+  if (k > 0 && stopsShort({ d: k * h.step, t: d.t[k], kmh: d.spd[k] }, (d.n - 1) * h.step, lapMs)) return STOPS_SHORT;
   return null;
 }
 
@@ -264,6 +268,7 @@ async function submit(req, env, now) {
   if (c.error) return bad(c.error);
   // telemetry that does not pass is left out; the lap time still counts
   const telError = c.tel ? await checkTel(c.tel, c.lap.lapMs) : null;
+  if (telError === STOPS_SHORT) return bad(STOPS_SHORT); // never finished, so its time is not a lap time either
   const db = env.DB;
   const l = { ...c.lap, playerId: who.steamId, playerName: who.name };
   const recent = await db.prepare('SELECT COUNT(*) AS n FROM laps WHERE player_id = ? AND received_at > ?').bind(l.playerId, now - HOUR).first();

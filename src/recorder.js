@@ -5,6 +5,7 @@ import { STATUS } from './shm.js';
 import { perf } from './perf.js';
 import { checkLap } from './gcalc.js';
 import { lapError } from './errormap.js';
+import { stopsShort } from './telcodec.js';
 
 const CH = ['t', 'd', 'spd', 'thr', 'brk', 'str', 'gear', 'rpm', 'x', 'z', 'glat', 'glon',
   // track-limit data from EVO: tyres beyond limits, lap still valid, kerb vibration, tyre contact points (FL, FR, RL, RR)
@@ -17,6 +18,20 @@ const CAR_MS = 100;
 const WCH = ['i', 'm', 'o', 'c', 'p', 'b', 'nP', 'nC', 'nB', 's', 'a', 'r', 'l'];
 const newCar = () => ({ k: [], rh0: [], rh1: [], w: [0, 1, 2, 3].map(() => Object.fromEntries(WCH.map((c) => [c, []]))) });
 const r = (v, p) => (Number.isFinite(v) ? Math.round(v * p) / p : 0);
+
+/** Whether lap data (raw channels) ends before the line with no time left to reach it (telcodec.js stopsShort). */
+const neverFinished = (b, L, lapMs) => { const n = b.d.length - 1; return n >= 0 && stopsShort({ d: b.d[n], t: b.t[n], kmh: b.spd[n] }, L, lapMs); };
+
+/** Laps saved by 0.13 or older that were never finished become invalid. The game gave them no time ('estimate'). */
+export function dropUnfinished() {
+  let n = 0;
+  for (const { id } of db.estimatedLaps()) {
+    const l = db.getLap(id);
+    if (l && neverFinished(l.data, l.track_length, l.lap_time_ms)) { db.setLapValid(id, false); n++; }
+  }
+  if (n) console.log(`[recorder] ${n} lap(s) that never reached the finish line marked invalid`);
+  return n;
+}
 
 export class Recorder extends EventEmitter {
   // getSetup(): the setup the car is on right now (src/setupmatch.js), stored with each lap; null = not known
@@ -131,6 +146,12 @@ export class Recorder extends EventEmitter {
     if (!lap.full || lap.pit || b.t.length < 50 || coverage < 0.9 || !(lapTimeMs > 0)) {
       lap.done = 'discarded';
       this.emit('discarded', { reason: !lap.full ? 'out lap' : lap.pit ? 'pit' : 'incomplete' });
+      return;
+    }
+    if (neverFinished(b, L, lapTimeMs)) { // a restart near the end of the lap: the timer reset, but the line was not crossed
+      lap.done = 'discarded';
+      this.cutShort(lap, f);
+      this.emit('discarded', { reason: 'restart' });
       return;
     }
     if (db.blocked) { lap.done = 'discarded'; return; } // recording off: a newer Curb & Apex's database (D-PL5-19)

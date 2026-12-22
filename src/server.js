@@ -6,7 +6,7 @@ import * as db from './db.js';
 import * as svc from './service.js';
 import * as settings from './settings.js';
 import * as ai from './ai.js';
-import { Recorder } from './recorder.js';
+import { Recorder, dropUnfinished } from './recorder.js';
 import * as trackdata from './trackdata.js';
 import { LiveHud } from './live.js';
 import { GameBridge, ACE, ACE_AUTO } from './gamebridge.js';
@@ -95,6 +95,7 @@ if (mockIdx >= 0) {
 
 // every lap is stored with the setup the car was on (fingerprint taken in the pits, src/setupmatch.js)
 const recorder = new Recorder(() => settings.get().driverName, () => setupTracker.current());
+if (!db.blocked) { try { dropUnfinished(); } catch (e) { console.log(`[recorder] unfinished laps not checked: ${e.message}`); } }
 const setupTracker = createSetupTracker({ recorder, launchConditions: game.launchConditions });
 const hud = new LiveHud(recorder);
 // (the leaderboard target is connected below, once the leaderboard exists)

@@ -72,6 +72,13 @@ export function decodeTel(bytes) {
   return out;
 }
 
+/** Why a lap whose recording ends well before the finish line, with no time left to get there, is refused. */
+export const STOPS_SHORT = 'the recording stops before the finish line';
+/** Whether a lap is one that was never finished: its last sample (at d metres, t ms, kmh) is over 60 m before the line
+ *  at L, and the lap time leaves less than half the time that stretch takes. A session restarted in the last 10 % of a
+ *  lap looked like a crossing to the recorder until 0.13. A finished lap with a gap in its recording keeps its time. */
+export const stopsShort = ({ d, t, kmh }, L, lapMs) => L - d > 60 && lapMs - t < 0.5 * ((L - d) / (Math.max(kmh, 10) / 3.6)) * 1000;
+
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 /** Base64 without Buffer / btoa, the same in Node and in the Worker. */
 export function toBase64(bytes) {

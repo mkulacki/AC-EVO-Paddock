@@ -242,6 +242,9 @@ export const getSnapshot = (hash) => { const r = db.prepare('SELECT data FROM se
 const setupInfo = (su) => ({ rel: su.rel ?? null, id: su.id ?? null, match: su.match, snap: su.snap ?? null, probe: su.probe ?? null, stock: su.stock ?? null });
 export function setLapAids(id, aids) { db.prepare('UPDATE laps SET aids = ? WHERE id = ?').run(aids ? JSON.stringify(aids) : null, id); }
 export function setLapCond(id, c) { db.prepare('UPDATE laps SET cond = ? WHERE id = ?').run(c ? JSON.stringify(c) : null, id); }
+/** Valid own laps whose time is the app's own timer, because the game gave none (laps.cond timing). */
+export const estimatedLaps = () => db.prepare("SELECT id FROM laps WHERE source = 'local' AND valid = 1 AND json_extract(cond, '$.timing.src') = 'estimate'").all();
+export function setLapValid(id, valid) { db.prepare('UPDATE laps SET valid = ? WHERE id = ?').run(valid ? 1 : 0, id); }
 /** TL1: the conditions of the newest own laps (laps.cond: game version, timing and G checks), newest first. */
 export const recentConds = (limit = 200) => db.prepare("SELECT cond FROM laps WHERE source = 'local' AND cond IS NOT NULL ORDER BY recorded_at DESC LIMIT ?").all(limit)
   .map((r) => { try { return JSON.parse(r.cond); } catch { return null; } }).filter(Boolean);
