@@ -99,7 +99,7 @@ const PROV = {
   unverified: ['Unconfirmed', 'Read from the game\'s shared memory, but not checked against the game yet. Check it in Setups → Setup recognition.'],
   mismatch: ['Wrong reading', 'You found that these readings do not match the game. Treat them as wrong.'],
   missing: ['Not available', 'The game did not provide this reading in this session.'],
-  calculated: ['Calculated', 'Worked out by Paddock from readings checked against the game.'],
+  calculated: ['Calculated', 'Worked out by Curb & Apex from readings checked against the game.'],
   ai: ['AI', 'Written by an AI model (Gemini) from the data shown. It can be wrong.'],
 };
 /** A small badge: prov('unverified'), prov('calculated', 'From your valid laps.') */
@@ -116,7 +116,7 @@ export function mixHtml(c, what = 'these laps') {
 }
 /** The line under an AI answer: AI badge, confidence and what it rests on. c = {level, basis} or null. */
 export function aiConfidence(c) {
-  if (!c) return `<div class="ai-conf">${prov('ai')}<span class="conf conf-none" title="The answer does not rate its own confidence: it was saved before Paddock asked for a rating, or the model left it out. Judge it by the data it quotes.">Confidence not rated</span></div>`;
+  if (!c) return `<div class="ai-conf">${prov('ai')}<span class="conf conf-none" title="The answer does not rate its own confidence: it was saved before Curb & Apex asked for a rating, or the model left it out. Judge it by the data it quotes.">Confidence not rated</span></div>`;
   return `<div class="ai-conf">${prov('ai')}<span class="conf conf-${esc(c.level)}">Confidence: ${esc(c.level)}</span>${c.basis ? `<span class="hint">${esc(c.basis)}</span>` : ''}</div>`;
 }
 

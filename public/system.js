@@ -8,7 +8,7 @@ const plural = (n, w) => `${esc(String(n ?? '?'))} ${w}${n === 1 ? '' : 's'}`;
 const REASON = { 'before-restore': 'made before a restore', scheduled: 'scheduled' };
 
 /**
- * PL11 demo: start Paddock again with or without the demo (desktop app), then reload once the server answers with the
+ * PL11 demo: start Curb & Apex again with or without the demo (desktop app), then reload once the server answers with the
  * other mode. Outside the desktop app the server says how to start it instead.
  */
 export async function switchDemo(on, btn) {
@@ -25,7 +25,7 @@ export async function switchDemo(on, btn) {
 
 export const systemHtml = () => `
   <div class="card" id="sysDemo"><h2>Demo</h2>
-    <p class="muted">Look around Paddock without the game: a mock car drives a fictional circuit, with two earlier sessions and their reports already there.
+    <p class="muted">Look around Curb & Apex without the game: a mock car drives a fictional circuit, with two earlier sessions and their reports already there.
       The demo keeps its own laps and settings in <code>data\\demo</code>: nothing of it reaches your laps, stats, backups or the leaderboard, and it never starts the game or changes its files.</p>
     <div class="row"><button id="demoGo">Try the demo</button><span class="muted" id="demoState"></span></div></div>
   <div class="card" id="sysUpdates"><h2>Updates</h2><div class="sys-body"><span class="spinner"></span></div></div>
@@ -35,7 +35,7 @@ export const systemHtml = () => `
     <div class="row"><a href="/api/export/laps.csv" download><button>Laps (CSV)</button></a><a href="/api/export/sessions.csv" download><button>Sessions (CSV)</button></a></div></div>
   <div class="card" id="sysDiag"><div class="row"><h2 style="margin:0">Diagnostics</h2><span class="spacer"></span>
       <button class="small" id="diagCopy">Copy for a bug report</button><button class="small ghost" id="diagShow">Show</button></div>
-    <p class="muted">Version, data folder, game files, HUD and loader state, which readings are checked, and the end of the log. Your Gemini key, server passwords, driver name and Windows user folder are taken out. Paste it into a <a href="https://github.com/mkulacki/AC-EVO-Paddock/issues" target="_blank">GitHub issue</a>.</p>
+    <p class="muted">Version, data folder, game files, HUD and loader state, which readings are checked, and the end of the log. Your Gemini key, server passwords, driver name and Windows user folder are taken out. Paste it into a <a href="https://github.com/mkulacki/curb-and-apex/issues" target="_blank">GitHub issue</a>.</p>
     <span id="diagState" class="muted"></span><pre class="raw" id="diagText" hidden></pre></div>`;
 
 export function bindSystem(onRestart) {
@@ -67,7 +67,7 @@ async function updatesCard() {
       <div class="row"><label class="row"><input type="checkbox" id="updOn" ${u.enabled ? 'checked' : ''}> Check once a day</label><span class="spacer"></span>
         ${u.checkedAt ? `<span class="muted" style="font-size:12px">checked ${esc(when(u.checkedAt))}</span>` : ''}
         <button class="small" id="updNow" ${busy ? 'disabled' : ''}>${busy ? 'Checking…' : 'Check now'}</button></div>
-      <p class="hint" style="margin:6px 0 0">Paddock asks GitHub for its list of releases: one request, nothing about you is sent. It never downloads or installs anything by itself.</p>`;
+      <p class="hint" style="margin:6px 0 0">Curb & Apex asks GitHub for its list of releases: one request, nothing about you is sent. It never downloads or installs anything by itself.</p>`;
     $('#updOn').onchange = async (e) => { await post('/api/settings', { updateCheck: e.target.checked }); };
     $('#updNow').onclick = async () => {
       draw(u, true);
@@ -145,9 +145,9 @@ async function backupCard(onRestart) {
     const r = b.restored;
     box.innerHTML = `
       <p class="muted">A backup is one zip in <code>${esc(b.folder)}</code>, holding the parts you tick below. Restoring it brings back only those parts.
-        Track and car caches are left out (Paddock rebuilds them), and so are disabled mods. Copy backups somewhere safe, for example another drive.</p>
+        Track and car caches are left out (Curb & Apex rebuilds them), and so are disabled mods. Copy backups somewhere safe, for example another drive.</p>
       ${r ? `<p class="${r.ok ? 'neg' : 'error'}" style="margin:0 0 8px">${r.ok ? `Restored at the last start: ${esc(r.files.join(', '))}.` : `The last restore failed: ${esc(r.error)}. Your data from before is in the backup “made before a restore”.`}</p>` : ''}
-      ${b.pending ? `<p class="note-warn card plain" style="margin:0 0 8px">A restore is waiting for Paddock to restart. <button class="small" id="bkRestart">Restart now</button> <button class="small ghost" id="bkCancel">Cancel the restore</button></p>` : ''}
+      ${b.pending ? `<p class="note-warn card plain" style="margin:0 0 8px">A restore is waiting for Curb & Apex to restart. <button class="small" id="bkRestart">Restart now</button> <button class="small ghost" id="bkCancel">Cancel the restore</button></p>` : ''}
       <h3 style="margin:4px 0 6px">What to back up</h3>
       <div class="bk-parts">${(b.parts || []).map((p) => `<label class="bk-part${p.exists ? '' : ' off'}">
         <input type="checkbox" data-part="${esc(p.id)}" ${p.exists && chosen.has(p.id) ? 'checked' : ''} ${p.exists ? '' : 'disabled'}>
@@ -163,7 +163,7 @@ async function backupCard(onRestart) {
       ${b.backups.length ? `<div class="tablewrap"><table><thead><tr><th>Backup</th><th>Contents</th><th>Size</th><th></th></tr></thead><tbody>${b.backups.map((x) => `<tr>
         <td>${x.ok ? esc(when(x.createdAt)) : esc(x.name)}${x.reason && REASON[x.reason] ? ` <span class="muted">(${REASON[x.reason]})</span>` : ''}${x.includesSecrets ? ' <span class="badge" title="Contains your Gemini key and server passwords">with key</span>' : ''}
           ${x.verified ? (x.verified.ok ? ` <span class="badge" title="Opened and checked ${esc(when(x.verified.checkedAt))}: the laps database is intact and its counts match">verified</span>` : ` <span class="badge bad" title="${esc(x.verified.problems.join('; '))}">check failed</span>`) : ''}
-          ${x.ok ? `<div class="muted" style="font-size:12px">${esc(x.name)}${x.app ? `, Paddock ${esc(x.app)}` : ''}</div>` : `<div class="error" style="font-size:12px">${esc(x.error)}</div>`}</td>
+          ${x.ok ? `<div class="muted" style="font-size:12px">${esc(x.name)}${x.app ? `, Curb & Apex ${esc(x.app)}` : ''}</div>` : `<div class="error" style="font-size:12px">${esc(x.error)}</div>`}</td>
         <td>${x.counts ? `${plural(x.counts.laps, 'lap')}, ${plural(x.counts.sessions, 'session')}` : x.ok ? '<span class="muted">no laps</span>' : '–'}
           ${x.ok && x.parts && x.parts.length < (b.parts || []).length ? `<div class="muted" style="font-size:12px">${esc(x.parts.map(partLabel(b)).join(', '))}</div>` : ''}</td><td>${size(x.size)}</td>
         <td style="white-space:nowrap"><a href="/api/backup/file?name=${encodeURIComponent(x.name)}" download><button class="small ghost">Save as…</button></a>
@@ -206,7 +206,7 @@ async function backupCard(onRestart) {
       const what = (x.parts || []).map(partLabel(b)).join(', ') || 'laps, sessions and settings';
       if (!confirm(`Restore the backup of ${when(x.createdAt)}${x.counts ? ` (${plural(x.counts.laps, 'lap')})` : ''}?\n\nIt brings back: ${what}. These are replaced by the ones in the backup; anything else stays as it is. `
         + restoreSecretsNote(x.parts)
-        + 'Paddock first makes a backup of your current data (listed as "made before a restore", without your key, passwords or sign-in), then restarts.')) return;
+        + 'Curb & Apex first makes a backup of your current data (listed as "made before a restore", without your key, passwords or sign-in), then restarts.')) return;
       btn.disabled = true; say('Checking the backup and backing up your current data…');
       try { await post('/api/backup/restore', { name: x.name }); say('Restarting to restore…'); onRestart?.(btn); }
       catch (err) { say(err.message, 'error'); btn.disabled = false; }

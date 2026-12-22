@@ -12,20 +12,20 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 // a restore asked for in Settings is applied now, before the database is opened (src/backup.js)
 export const restoreResult = applyPendingRestore(DATA_DIR);
 
-/** The newest database layout this Paddock knows (user_version). */
+/** The newest database layout this Curb & Apex knows (user_version). */
 export const SCHEMA_VERSION = 5;
-// A database made by a newer Paddock (user_version above SCHEMA_VERSION) is never upgraded or written: this Paddock
+// A database made by a newer Curb & Apex (user_version above SCHEMA_VERSION) is never upgraded or written: this Curb & Apex
 // would not know what its new parts mean. It is closed again at once (nothing written: the version is read before any
-// other statement) and Paddock runs on an empty database in memory with recording off (D-PL5-19: no lap is recorded
+// other statement) and Curb & Apex runs on an empty database in memory with recording off (D-PL5-19: no lap is recorded
 // or worked on), while Home, Integration health and the sidebar status say why. Backups and restores are refused.
 let db = new DatabaseSync(path.join(DATA_DIR, 'telemetry.db'));
-/** null, or {version, supported, message} when telemetry.db was made by a newer Paddock and is left alone. */
+/** null, or {version, supported, message} when telemetry.db was made by a newer Curb & Apex and is left alone. */
 export const blocked = (() => {
   const v = db.prepare('PRAGMA user_version').get().user_version;
   if (v <= SCHEMA_VERSION) return null;
   db.close();
   db = new DatabaseSync(':memory:');
-  const message = `Recording is off: your laps database (data\\telemetry.db) was made by a newer Paddock (database version ${v}; this Paddock knows up to ${SCHEMA_VERSION}). It is left untouched. Install that newer Paddock to record and see your laps.`;
+  const message = `Recording is off: your laps database (data\\telemetry.db) was made by a newer Curb & Apex (database version ${v}; this Curb & Apex knows up to ${SCHEMA_VERSION}). It is left untouched. Install that newer Curb & Apex to record and see your laps.`;
   console.error(`[db] ${message}`);
   return { version: v, supported: SCHEMA_VERSION, message };
 })();
@@ -112,7 +112,7 @@ function hasUserRows() {
 
 const LAP_COLS = 'id, session_id, track, layout, car, lap_number, lap_time_ms, valid, driver, source, recorded_at, track_length, samples, setup_name, setup_info, aids, cond, board';
 
-/** A consistent copy of the whole database in a new file (backups): safe while Paddock keeps using it. */
+/** A consistent copy of the whole database in a new file (backups): safe while Curb & Apex keeps using it. */
 export function vacuumInto(file) {
   fs.rmSync(file, { force: true });
   db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
@@ -309,8 +309,8 @@ export const closePlan = (id) => db.prepare('UPDATE training_plans SET closed_at
 // kind lap (target = ms), consistency (target = score 0-100), streak (target = valid laps in a row in one session),
 // window (target = laps in one session within extra.windowMs of extra.refMs). due_at set = a challenge (a deadline).
 // met_* is stored the first time it is met, so later deleting laps does not take it back.
-// launches: sessions Paddock started in the game (Race tab, hotlap, planner), for the race weekend history.
-// meta: small values Paddock keeps for itself (e.g. when the achievements were last looked at).
+// launches: sessions Curb & Apex started in the game (Race tab, hotlap, planner), for the race weekend history.
+// meta: small values Curb & Apex keeps for itself (e.g. when the achievements were last looked at).
 db.exec(`CREATE TABLE IF NOT EXISTS goals (
   id INTEGER PRIMARY KEY, track TEXT, layout TEXT, car TEXT, kind TEXT, target REAL, extra TEXT, origin TEXT,
   created_at INTEGER, due_at INTEGER, met_at INTEGER, met_session INTEGER, met_lap INTEGER, met_value REAL
@@ -355,7 +355,7 @@ export const listLaunches = () => db.prepare('SELECT * FROM launches ORDER BY at
 // (the game's names, as in the laps), with the session it was noted in and a short note.
 // Local only: never sent to the leaderboard, the AI or anyone else, and not in lap files (src/lapfile.js); they are in
 // the database, so a Settings backup holds them. Sizes are bounded by src/notes.js.
-// Versioned: user_version 2. New tables only, nothing existing changes, so an older Paddock can still open the file
+// Versioned: user_version 2. New tables only, nothing existing changes, so an older Curb & Apex can still open the file
 // (it ignores tables it does not know). A copy of the database is made first, as for v1 (telemetry.backup-v1-<time>.db):
 // the recovery path if the upgrade ever has to be undone (one copy per start: a v0 file upgraded to v2 in one go
 // keeps the v0 copy). If that copy cannot be made (a full disk), the upgrade
@@ -420,7 +420,7 @@ export const listLaunches = () => db.prepare('SELECT * FROM launches ORDER BY at
   }
 }
 /**
- * Drill events whose goal is gone or is not a drill: Paddock 0.7.0 (no newer-database guard) can open a v3 file and
+ * Drill events whose goal is gone or is not a drill: Curb & Apex 0.7.0 (no newer-database guard) can open a v3 file and
  * delete a drill's goals row without its events, and goals ids are reused (no AUTOINCREMENT), so a new goal would
  * inherit them. Removed at every start (PL7 review fix 2). -> rows removed.
  */

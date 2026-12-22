@@ -68,7 +68,7 @@ export async function mountTimeline(el, sessionId, { onLap, comboHref } = {}) {
   const provs = Object.entries(t.provenance || {}).filter(([, s]) => s && s !== 'verified');
   el.innerHTML = `<div class="card tl-card">
     <div class="row"><h2 style="margin:0">Timeline</h2><span class="spacer"></span><span class="muted">${hm(t0)}–${hm(t1)} · ${t.laps.length} timed lap${t.laps.length === 1 ? '' : 's'}${t.gaps.length ? ` · ${t.gaps.length} untimed gap${t.gaps.length === 1 ? '' : 's'}` : ''}</span></div>
-    <p class="muted" style="margin:6px 0">Click a lap to open it in Telemetry. Drag across laps to compare them. Grey gaps are time between timed laps (pits, out laps, pauses): Paddock does not record what happened there.</p>
+    <p class="muted" style="margin:6px 0">Click a lap to open it in Telemetry. Drag across laps to compare them. Grey gaps are time between timed laps (pits, out laps, pauses): Curb & Apex does not record what happened there.</p>
     <div class="tl-scroll"><svg class="tl-svg" width="${W}" height="${y}" role="img" aria-label="Session timeline">${body}<rect class="tl-sel" id="tlSel" y="0" height="40" width="0" x="0"/></svg></div>
     ${provs.length ? `<p class="muted" style="font-size:12px;margin:6px 0 0">${provs.map(([g, s]) => `${prov(s)} ${esc(g)}`).join(' · ')}: read the trend, not the exact values.</p>` : ''}
     ${invalid.length ? `<p style="margin:8px 0 0;font-size:13px"><b>Invalid laps:</b> ${invalid.map((l) => `lap ${l.n}${l.offAt ? ` (${cName(l.offAt)})` : ''}`).join(', ')}</p>` : ''}

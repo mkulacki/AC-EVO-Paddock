@@ -1,12 +1,12 @@
 # Tablet dash
 
-A dashboard and button box on a tablet next to the rig, served by Paddock over the home network. It replaces a
+A dashboard and button box on a tablet next to the rig, served by Curb & Apex over the home network. It replaces a
 third-party dash app (SimDashboard). Decided with the user on 2026-12-09: no native app (a web page served by
-Paddock), PIN pairing (the tablet may be hard-mounted, so no QR code), one Android tablet for now, buttons that control
-AC EVO **and** Paddock, and several screens.
+Curb & Apex), PIN pairing (the tablet may be hard-mounted, so no QR code), one Android tablet for now, buttons that control
+AC EVO **and** Curb & Apex, and several screens.
 
 Code: `src/dash.js` (server, pairing, actions), `src/keys.js` (key presses), `src/evoinput.js` (AC EVO's keyboard
-bindings), `public/dash/` (the tablet page), `public/tabletdash.js` (the Paddock page, `#/tabletdash`),
+bindings), `public/dash/` (the tablet page), `public/tabletdash.js` (the Curb & Apex page, `#/tabletdash`),
 `android/` (the Android app, since 2026-12-15).
 Tests: `test/tabletdash.test.js`.
 
@@ -16,7 +16,7 @@ Tests: `test/tabletdash.test.js`.
 |---|---|---|
 | D0 | Check that AC EVO accepts SendInput key presses; this threat model | Tool built (Tablet dash → More → Check key presses); **in-game check by the user pending** |
 | D1 | LAN server (off by default), PIN pairing, device list, live stream, screen size, built-in 3-screen dash | Built |
-| D2 | Buttons: AC EVO actions (bound automatically), Paddock switches, hold/tap, screen switching (swipe, tabs, wheel button) | Built |
+| D2 | Buttons: AC EVO actions (bound automatically), Curb & Apex switches, hold/tap, screen switching (swipe, tabs, wheel button) | Built |
 | D3 | WYSIWYG editor per screen at the tablet's resolution, own images and fonts | Next |
 | D4 | Formulas, custom JS widgets in a sandbox, Gemini builds and edits dashboards | Later |
 | D5 | Android app (discovery, keep-awake, full screen, pairing handed over from the browser) | **App built 2026-12-15**; on a real tablet: pending |
@@ -24,9 +24,9 @@ Tests: `test/tabletdash.test.js`.
 
 ## How it works
 
-- **Two servers.** Paddock's own server stays on `127.0.0.1:8080`. The tablet dash is a second `http.Server` on
-  `0.0.0.0:<port>` (8090 by default), started only when switched on in Paddock. It serves `public/dash/*`, the Barlow
-  fonts and six routes (`/api/pair`, `/api/me`, `/api/screen`, `/api/action`, `/api/live`, `/api/tests`; since 2026-12-14 the Tests screen reads the checks waiting for the driver and answers them through `/api/action` `{paddock: 'test'}`: Works / Doesn't work / Skip on a known test id only). Nothing else of Paddock
+- **Two servers.** Curb & Apex's own server stays on `127.0.0.1:8080`. The tablet dash is a second `http.Server` on
+  `0.0.0.0:<port>` (8090 by default), started only when switched on in Curb & Apex. It serves `public/dash/*`, the Barlow
+  fonts and six routes (`/api/pair`, `/api/me`, `/api/screen`, `/api/action`, `/api/live`, `/api/tests`; since 2026-12-14 the Tests screen reads the checks waiting for the driver and answers them through `/api/action` `{paddock: 'test'}`: Works / Doesn't work / Skip on a known test id only). Nothing else of Curb & Apex
   is reachable through it: no laps, settings, setups or files from `data\`.
 - **Live data.** Server-sent events (`/api/live`): `f` frames at 30 Hz from the HUD snapshot and the latest telemetry
   frame, `sw` (Live switches changed), `cfg` (buttons changed), `screen` (a wheel button flips the screen). A tablet whose
@@ -34,20 +34,20 @@ Tests: `test/tabletdash.test.js`.
   WebSocket server built in, and button presses go as small POSTs over the same keep-alive connection.
 - **Kill switch.** While the PL9 kill switch is on, frames carry no delta, reference or predicted time. What the car's
   own dash shows (speed, gear, revs, fuel, tyres) stays.
-- **No live data.** The Drive screen says why, from Paddock's telemetry state: *In the menus*, *Paused*, *Replay*,
+- **No live data.** The Drive screen says why, from Curb & Apex's telemetry state: *In the menus*, *Paused*, *Replay*,
   *AC EVO is not running*, *Waiting for AC EVO*, *Telemetry stopped*.
 - **Button colours** (2026-12-14), by what a button does (`toneOf` in `src/dash.js`): pit limiter yellow with hazard
   stripes, ignition red, starter green, TC amber, ABS orange, brake bias cyan, maps (engine, ERS, diff, dampers)
-  purple, lights and wipers white, cameras and game UI steel, keys of your choice graphite. On the Paddock screen,
+  purple, lights and wipers white, cameras and game UI steel, keys of your choice graphite. On the Curb & Apex screen,
   switches are dark keys with a status light, one-shot actions have a lime strip.
 
 ## Pairing
 
-1. In Paddock, *Pair a device* shows a 6-digit PIN (`crypto.randomInt`), valid 2 minutes, 5 wrong tries, then closed.
+1. In Curb & Apex, *Pair a device* shows a 6-digit PIN (`crypto.randomInt`), valid 2 minutes, 5 wrong tries, then closed.
 2. The tablet opens `http://<pc>:8090`, enters the PIN on a number pad and names the device.
-3. Paddock answers with a random 32-byte device key in a cookie: `HttpOnly; SameSite=Strict; Max-Age=10 years`.
-   Paddock keeps only its SHA-256 in `data\dash.json` (compared with `timingSafeEqual`).
-4. Paddock lists devices (name, screen size, connected / last seen) with Rename and Remove. Remove closes the device's
+3. Curb & Apex answers with a random 32-byte device key in a cookie: `HttpOnly; SameSite=Strict; Max-Age=10 years`.
+   Curb & Apex keeps only its SHA-256 in `data\dash.json` (compared with `timingSafeEqual`).
+4. Curb & Apex lists devices (name, screen size, connected / last seen) with Rename and Remove. Remove closes the device's
    stream and releases its held keys at once. At most 8 devices.
 
 `data\dash.json` is not in backups (`src/backup.js` copies named files only), so a restore never brings back a device
@@ -57,7 +57,7 @@ key; a tablet just pairs again.
 
 Decided with the user: a **wrapper**, not a native rebuild (the dash page stays the one place the dash is made);
 pairing **handed over** from the paired browser (no second PIN); **built on this PC**; the download is offered **only
-right after the first pairing** in a browser on Android (not on a permanent menu, not in Paddock's page).
+right after the first pairing** in a browser on Android (not on a permanent menu, not in Curb & Apex's page).
 
 - **What it is.** `android/`: one activity with a WebView on `http://<pc>:<port>/`, no AndroidX, no Gradle, about
   25 KB. It adds what a browser cannot: immersive full screen, `FLAG_KEEP_SCREEN_ON`, finding the PC, reconnecting.
@@ -65,7 +65,7 @@ right after the first pairing** in a browser on Android (not on a permanent menu
   stay-awake tip, and never offers the app. Back on the dash shows the connection panel (found PCs, an address field,
   *Back to the dash*); back there twice closes the app.
 - **Finding the PC.** The app broadcasts `PADDOCK_DASH_DISCOVER 1` over UDP to port 8090 (and the last PC's port) on
-  255.255.255.255 and each network's broadcast address; Paddock answers `{"paddock":"dash","port":…,"name":<PC name>}`
+  255.255.255.255 and each network's broadcast address; Curb & Apex answers `{"paddock":"dash","port":…,"name":<PC name>}`
   from a UDP socket on the dash's port number, open only while the dash is on. One PC answering: the app goes there
   (first start, or the PC got a new address); several: the driver picks. While the dash is up, the app checks
   `/manifest.json` every 5 s; 3 misses in a row and it shows the panel and looks again.
@@ -79,7 +79,7 @@ right after the first pairing** in a browser on Android (not on a permanent menu
   S.browser_fallback_url=<dash>/#noapp;end`. No app: Chrome goes to `#noapp` and the card says to install it first.
   The app loads `http://<pc:port>/#handover=<code>`; the page removes the code from the address and, unless it is
   paired already, swaps it at `POST /api/claim` for a device key of its own (same cookie as PIN pairing). The app is a
-  device of its own (`app: true`, shown as *· app* in Paddock), named after the browser's device + " app".
+  device of its own (`app: true`, shown as *· app* in Curb & Apex), named after the browser's device + " app".
 - **Feedback** (2026-12-19). A pressed button turns solid white (light caps: lime) while the finger is on it and for
   350 ms after it acted, so a quick tap is seen. The page no longer vibrates (the user did not want it); the app 1.0.1
   still offers `window.PaddockApp.buzz(kind)`, which nothing calls now.
@@ -89,7 +89,7 @@ right after the first pairing** in a browser on Android (not on a permanent menu
   buttons act on release when the finger did not swipe or leave the button; the click that ends a swipe is swallowed.
 - **Building it.** `npm run android` (`android/build.mjs`): aapt2 → javac (Java 8 level, `core-lambda-stubs.jar`) → d8 →
   zipalign → apksigner, into `public/dash/paddock-dash.apk` + `paddock-dash.json` (version, size, SHA-256), both
-  committed, so every Paddock build knows the app without the Android SDK. The release zip leaves the APK out (overtake.gg
+  committed, so every Curb & Apex build knows the app without the Android SDK. The release zip leaves the APK out (overtake.gg
   gets no APK); it is uploaded to the GitHub release as `Paddock-dash.apk` instead (CLAUDE.md release checklist). Needs the JDK 17 and Android SDK in
   `E:\android-sdk` (`jdk-17`, `cmdline-tools\latest`, `platforms;android-34`, `build-tools;34.0.0`) or
   `ANDROID_HOME` / `JAVA_HOME`. Bump `android/version.json` (`versionCode` +1) for every changed APK.
@@ -115,7 +115,7 @@ the PC, and the Live switches.
 | A page asks for the app hand-over | `/api/handover` needs a device key and the dash's header; the code is 144 random bits, used once, 2 minutes, and dies with the device that made it. `/api/claim` needs the header too. The intent names the app's package, so no other app gets the code. |
 | Discovery used against others | UDP answers only private-network senders (10/8, 172.16/12, 192.168/16, 127/8, 169.254/16), at most 20 a second, with ~60 bytes (the dash's port and the PC's name): no reflector towards the internet. Open only while the dash is on. |
 | The app goes elsewhere | It loads nothing but `http://<the PC>/`: links to anywhere else are refused; no JavaScript bridge into the app; no file access; `allowBackup="false"`, so the device key never leaves the tablet in a backup. |
-| The listener left open by mistake | Off by default; the Paddock page says when it is on and which addresses it listens on; it stops when Paddock quits. |
+| The listener left open by mistake | Off by default; the Curb & Apex page says when it is on and which addresses it listens on; it stops when Curb & Apex quits. |
 
 ## AC EVO's keyboard bindings (worked out 2026-12-09)
 
@@ -141,7 +141,7 @@ the PC, and the Live switches.
   `input_devices.inputdeviceconfiguration`, same binding message with a button number in field 2.
 
 Every AC EVO action on a tablet button gets a key of its own, automatically (2026-12-19, the user's choice): every 15 s,
-while the dash is on and AC EVO is closed, Paddock adds a binding for an action (and slot) that has **no** keyboard key,
+while the dash is on and AC EVO is closed, Curb & Apex adds a binding for an action (and slot) that has **no** keyboard key,
 copying what the game writes for a binding made in its Controls screen (field 2 = 1, context -1), and **moves** an
 action whose key also does another action (same VK and modifiers, neither in the menus-only context 200) to a free
 key: its action key bytes stay, the VK changes, modifiers go. The other action keeps the old key, so the driver's

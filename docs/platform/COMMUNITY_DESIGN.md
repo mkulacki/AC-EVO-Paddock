@@ -56,7 +56,7 @@ peers, not only P1.
   best); shown in the app next to the board.
 - **Trust:** a fabricated fast lap moves the reference: bands use the median of the top 5 drivers, not P1, and
   ignore flagged-but-unreviewed laps.
-- **Privacy:** no new data. **Cost:** none on the server (computed in Paddock from `/v1/board`).
+- **Privacy:** no new data. **Cost:** none on the server (computed in Curb & Apex from `/v1/board`).
 - **Moderation:** none beyond the boards'.
 
 ## 4. Improvement competitions
@@ -115,7 +115,7 @@ A daily or weekly summary of new records and changes on chosen boards, posted to
 
 Current use is far inside the Workers free tier (100 000 requests a day) and the D1 free tier (5 GB, 5 M rows read
 a day). The features above add small tables and bounded queries. The expensive parts would be: improvement
-competitions with more than best laps (more laps stored: a change to what Paddock sends, so out of scope),
+competitions with more than best laps (more laps stored: a change to what Curb & Apex sends, so out of scope),
 reference-pack telemetry downloads at scale (cached), and season standings without caching. If use grows past the
 free tiers, the Workers paid plan (about USD 5 a month at the time of writing, check Cloudflare's current pricing)
 covers this design many times over. **Any paid plan needs the owner's approval.**
@@ -134,4 +134,4 @@ covers this design many times over. **Any paid plan needs the owner's approval.*
 ## Needs approval
 
 Each feature above: backend tables and routes, Cloudflare cost beyond the free tier, any new data sent from
-Paddock (reference-pack consent switch, profile fields), and the moderation policy. None is implemented.
+Curb & Apex (reference-pack consent switch, profile fields), and the moderation policy. None is implemented.

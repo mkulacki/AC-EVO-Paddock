@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0d10">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Paddock dash</title>
+<title>Curb & Apex dash</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/dash.css">
 </head>
 <body>
-<!-- pairing: the PIN Paddock shows under Tablet dash → Pair a device -->
+<!-- pairing: the PIN Curb & Apex shows under Tablet dash → Pair a device -->
 <section id="pair" hidden>
   <div class="pair-box">
-    <h1><span class="mark"></span>AC EVO Paddock</h1>
-    <p class="muted" id="pairHint">In Paddock on your PC, open <b>Tablet dash</b> and press <b>Pair a device</b>. Then enter the PIN it shows.</p>
+    <h1><span class="mark"></span>Curb & Apex</h1>
+    <p class="muted" id="pairHint">In Curb & Apex on your PC, open <b>Tablet dash</b> and press <b>Pair a device</b>. Then enter the PIN it shows.</p>
     <div class="pin" id="pin" aria-live="polite"><span></span><span></span><span></span><span></span><span></span><span></span></div>
     <p class="err" id="pairErr" role="alert"></p>
     <div class="pad" id="pad">
@@ -32,10 +32,10 @@
 <section id="app" hidden>
   <div class="pair-box app-box">
     <h1><span class="mark"></span>Paired. Get the app?</h1>
-    <p class="muted">The Paddock dash app shows this dash full screen with no browser bars, keeps the screen on, and finds your PC again by itself when its address changes.</p>
+    <p class="muted">The Curb & Apex dash app shows this dash full screen with no browser bars, keeps the screen on, and finds your PC again by itself when its address changes.</p>
     <ol class="steps">
       <li><a class="btn line" id="appGet" href="/paddock-dash.apk" download="Paddock-dash.apk">Download the app</a> <span class="muted" id="appSize"></span></li>
-      <li>Open the downloaded file and tap <b>Install</b>. If Android asks, allow this browser to install apps (<i>Install unknown apps</i>), then go back. The app comes with Paddock, not from the Play Store, so Android may warn about it.</li>
+      <li>Open the downloaded file and tap <b>Install</b>. If Android asks, allow this browser to install apps (<i>Install unknown apps</i>), then go back. The app comes with Curb & Apex, not from the Play Store, so Android may warn about it.</li>
       <li>Come back here and tap <b>Open in app</b>. The app pairs itself: no new PIN.</li>
     </ol>
     <p class="err" id="appErr" role="alert"></p>
@@ -86,7 +86,7 @@
       <div class="stale" id="stale" hidden>Waiting for AC EVO</div>
     </div>
     <div class="screen buttons" data-name="Buttons"><div class="grid" id="btnGrid"></div></div>
-    <div class="screen paddock" data-name="Paddock"><div class="grid" id="padGrid"></div><p class="foot muted" id="padFoot"></p></div>
+    <div class="screen paddock" data-name="Curb & Apex"><div class="grid" id="padGrid"></div><p class="foot muted" id="padFoot"></p></div>
   </div>
   <div class="toast" id="toast" role="status"></div>
 </section>

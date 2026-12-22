@@ -67,7 +67,7 @@ test('a synced folder is skipped unless the driver allows it', async () => {
   const env = { OneDrive: path.dirname(ACEVO_DATA) };
   assert.equal(auto.syncedFolder(backup.BACKUP_DIR, env), 'OneDrive');
   assert.equal(auto.syncedFolder('C:\\Users\\x\\Dropbox\\Paddock\\data', {}), 'Dropbox');
-  assert.equal(auto.syncedFolder('D:\\Games\\AC EVO Paddock\\data', {}), null);
+  assert.equal(auto.syncedFolder('D:\\Games\\Curb and Apex\\data', {}), null);
   const r = await auto.runOnce({ env, force: true });
   assert.equal(r.skipped, 'synced');
   assert.match(auto.notice().text, /OneDrive/);

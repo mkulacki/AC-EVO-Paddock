@@ -230,7 +230,7 @@ test('recovery: the command log is read past old content, across partial lines, 
   fs.mkdirSync(logDir, { recursive: true });
   const f1 = path.join(logDir, 'log-1.txt');
   const cmd = (id, at = t) => `[TrainerHUD-cmd] ${JSON.stringify({ id, at, cmd: 'ref', arg: 'cycle' })}\n`;
-  fs.writeFileSync(f1, cmd('old-1')); // there before Paddock started: skipped
+  fs.writeFileSync(f1, cmd('old-1')); // there before Curb & Apex started: skipped
   const got = [];
   const br = new GameBridge({ snapshot: () => ({}), onCommand: (c) => got.push(c.id), appDir: appDir('x'), logDir, now: () => t, log: quiet });
   br.tail();

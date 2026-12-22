@@ -1,6 +1,6 @@
 // Audio brake spotter, the playing side: the server sends a "spotter" event at the right moment
 // ("three", "two", "one", "brake", "lift") and this page plays it, as a voice clip or a beep.
-// Only one Paddock page plays (a Web Lock), so two open tabs don't talk over each other.
+// Only one Curb & Apex page plays (a Web Lock), so two open tabs don't talk over each other.
 // In the desktop app the main window keeps running in the tray and plays without a click; in a browser
 // the page needs one click first (browsers block sound until then).
 
@@ -53,7 +53,7 @@ export function play({ say, sound, volume }) {
   s.buffer = buf; s.connect(gain); s.start(at);
 }
 
-/** 'ready', 'blocked' (needs a click on the page), 'elsewhere' (another Paddock tab plays) or 'off' */
+/** 'ready', 'blocked' (needs a click on the page), 'elsewhere' (another Curb & Apex tab plays) or 'off' */
 export function spotterAudioState() {
   if (!player) return 'elsewhere';
   if (!ctx) return 'off';

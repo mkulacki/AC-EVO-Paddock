@@ -1,5 +1,5 @@
 // Wheel / button box / pad buttons, read straight from Windows (winmm joystick API), so they work while
-// the game has the focus, in VR, and when Paddock runs from source. Used to mark brake points.
+// the game has the focus, in VR, and when Curb & Apex runs from source. Used to mark brake points.
 // winmm sees up to 32 buttons per device and only gives a generic driver name, so a device is identified
 // by USB vendor/product id (+ which one, for two identical devices), and its product name comes from the
 // registry (what the Windows "Game controllers" panel shows).

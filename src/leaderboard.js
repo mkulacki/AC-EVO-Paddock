@@ -2,7 +2,7 @@
 // light telemetry, "you were beaten" notices, the HUD's target, driver profiles, reports.
 //
 // Every saved lap gets its own conditions (laps.cond): air and track temperature averaged over the lap, the weather
-// and grip when the session was started from the Race tab, and the game and Paddock versions. When sharing is on
+// and grip when the session was started from the Race tab, and the game and Curb & Apex versions. When sharing is on
 // (Leaderboards tab, off by default), the fastest valid lap per track / layout / car / game version is sent to the
 // server, with its light telemetry (src/telcodec.js) unless that is switched off; laps.board keeps how that went.
 // Only laps that carry their conditions are sent, so laps driven before this existed never are.
@@ -397,7 +397,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
   }
 
   // ------------------------------------------------------------ another driver's lap, to compare with
-  /** Downloads an online lap's telemetry into this Paddock (once) as a lap of source 'online'; its local id. */
+  /** Downloads an online lap's telemetry into this Curb & Apex (once) as a lap of source 'online'; its local id. */
   // one download per board lap at a time: quick repeated clicks used to store the same lap several times
   const fetching = new Map();
   function fetchOnline(remoteId) {
@@ -572,7 +572,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
     /** The browser came back from the sign-in: check our state, swap the code for a login token. */
     async finishLogin({ code, state: st }) {
       const t = pending.get(st);
-      if (!t || Date.now() - t > LOGIN_MS) return { ok: false, error: 'This sign-in was not started from this Paddock, or took too long. Start it again.' };
+      if (!t || Date.now() - t > LOGIN_MS) return { ok: false, error: 'This sign-in was not started from this Curb & Apex, or took too long. Start it again.' };
       pending.delete(st);
       const r = await call('/v1/auth/token', { method: 'POST', body: JSON.stringify({ code }) });
       if (!r.body?.ok || !/^[0-9a-f]{64}$/.test(r.body.token || '')) return { ok: false, error: r.body?.error || `HTTP ${r.status}` };

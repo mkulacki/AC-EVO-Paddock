@@ -1,5 +1,5 @@
 // Setup experiments (PL8): test two setups of one car on one track in alternating stints (A, B, B, A …), with a
-// hypothesis, the expected outcome, a change journal and handling feedback by corner phase. Paddock compares the
+// hypothesis, the expected outcome, a change journal and handling feedback by corner phase. Curb & Apex compares the
 // typical laps of each setup, leaves out laps that would make the comparison unfair (each with its reason) and says
 // "inconclusive" when the laps can't tell. It never loads a setup into the game: the driver does that in the game's
 // setup screen. Data: /api/experiments (src/experiments.js, rules in src/experimentstats.js).
@@ -15,7 +15,7 @@ const comboName = (c) => `${prettyName(c.track)} ${prettyName(c.layout)} · ${pr
 const comboOf = (key) => { const [track, layout, car] = String(key || '').split('|'); return track && car ? { track, layout: layout ?? '', car } : null; };
 const badge = (st) => `<span class="badge ${st === 'running' ? 'accent' : ''}" data-status="${esc(st)}">${esc(STATUS[st] || st)}</span>`;
 const verdictShort = (r) => (!r ? '' : r.kind === 'difference' ? `${r.faster} quicker by ${s3(r.deltaMs)}` : 'Inconclusive');
-const NEVER = 'Paddock never loads a setup into the game: before each stint, load that setup yourself in the game\'s setup screen.';
+const NEVER = 'Curb & Apex never loads a setup into the game: before each stint, load that setup yourself in the game\'s setup screen.';
 
 // ---------------------------------------------------------------- the list (and the form for a new one)
 export async function viewExperiments(view, params, cleanup) {
@@ -37,7 +37,7 @@ export async function viewExperiments(view, params, cleanup) {
       <button id="exGo"${data.combos?.length ? '' : ' disabled'}>New experiment</button></div>` : `<button id="exNewBtn">New experiment</button>`;
   view.innerHTML = `${head}
     <div class="card plain note-warn" style="margin-bottom:12px">Change one thing, then drive A and B in alternating stints (A, B, B, A balances learning and a track that gains grip).
-      Paddock compares the typical lap of each setup from every counted lap, never the best lap alone, and says which laps it left out and why. ${esc(NEVER)}</div>
+      Curb & Apex compares the typical lap of each setup from every counted lap, never the best lap alone, and says which laps it left out and why. ${esc(NEVER)}</div>
     <div class="card"><div class="row" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0">Experiments</h2><span class="spacer"></span>${pick}</div>
       <div id="exForm"></div>
       ${E.length ? `${group('Planned and running', active, 'exActive')}${group('Reviewed', reviewed, 'exReviewed')}
@@ -119,7 +119,7 @@ export async function viewExperiment(view, params, cleanup) {
   function wire(editable) {
     view.querySelectorAll('[data-start]').forEach((b) => b.onclick = () => act({ action: 'start', variant: b.dataset.start }, '#exEnd'));
     const end = $('#exEnd'); if (end) end.onclick = () => act({ action: 'end' }, '[data-start]');
-    view.querySelectorAll('[data-unstint]').forEach((b) => b.onclick = () => { if (confirm('Take this stint out of the experiment? Its laps stay in Paddock but no longer count here.')) act({ action: 'unstint', stintId: Number(b.dataset.unstint) }); });
+    view.querySelectorAll('[data-unstint]').forEach((b) => b.onclick = () => { if (confirm('Take this stint out of the experiment? Its laps stay in Curb & Apex but no longer count here.')) act({ action: 'unstint', stintId: Number(b.dataset.unstint) }); });
     const sa = $('#exSessAdd'); if (sa) sa.onclick = () => act({ action: 'session', variant: $('#exSessVar').value, sessionId: Number($('#exSess').value) }, '#exSessAdd');
     const fb = $('#exFbForm'); if (fb) fb.onsubmit = (ev) => { ev.preventDefault(); act({ action: 'feedback', variant: $('#exFbVar').value, phase: $('#exFbPhase').value, balance: $('#exFbBal').value, corner: $('#exFbCorner').value, note: $('#exFbNote').value }, '#exFbVar'); };
     const nf = $('#exNoteForm'); if (nf) nf.onsubmit = (ev) => { ev.preventDefault(); act({ action: 'note', text: $('#exNote').value }, '#exNote'); };
@@ -161,7 +161,7 @@ function page(d, opts, editable) {
   const changes = d.changes ? (d.changes.changed.length
     ? `<div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>Setting</th><th>A</th><th>B</th></tr></thead><tbody>${d.changes.changed.map((c) => `<tr><td>${esc(c.label)}${c.corner ? ` <span class="muted">${esc(c.corner)}</span>` : ''}</td><td>${num(c.a)} ${esc(c.unit)}</td><td><b>${num(c.b)}</b> ${esc(c.unit)}</td></tr>`).join('')}</tbody></table></div>
       <p class="muted s" style="margin:4px 0 0">${d.changes.changed.length} value${d.changes.changed.length === 1 ? '' : 's'} differ, ${d.changes.same} the same (as recorded when the experiment was set up).${d.changes.changed.length > 1 ? ' More than one change: the result can\'t say which of them made the difference.' : ''}</p>`
-    : '<p class="muted s">The recorded values of A and B are the same.</p>') : '<p class="muted s">What differs between A and B is not known (Standard, or a file Paddock can\'t read): write it in the journal.</p>';
+    : '<p class="muted s">The recorded values of A and B are the same.</p>') : '<p class="muted s">What differs between A and B is not known (Standard, or a file Curb & Apex can\'t read): write it in the journal.</p>';
   const setupsCard = `<div class="card"><h2>Setups</h2><div class="grid2" style="grid-template-columns:1fr 1fr">${vcard('A')}${vcard('B')}</div>${changes}</div>`;
 
   // the plan and the stints
@@ -217,7 +217,7 @@ function page(d, opts, editable) {
   const fbRow = (k) => Object.values(F[k]).map((c) => `<td>${Object.entries(c).filter(([, n]) => n).map(([b, n]) => `${n}× ${esc(b)}`).join(', ') || '–'}</td>`).join('');
   const fbEntries = d.entries.filter((e) => e.kind === 'feedback');
   const fbCard = `<div class="card" id="exFb"><h2>Handling feedback</h2>
-    <p class="muted s" style="margin:0 0 8px">What you felt, by corner phase. Your own judgement: Paddock does not measure balance.</p>
+    <p class="muted s" style="margin:0 0 8px">What you felt, by corner phase. Your own judgement: Curb & Apex does not measure balance.</p>
     <div class="tablewrap"><table id="exFbTable"><thead><tr><th></th><th>Entry</th><th>Mid-corner</th><th>Exit</th></tr></thead><tbody>
       <tr><td>A</td>${fbRow('A')}</tr><tr><td>B</td>${fbRow('B')}</tr></tbody></table></div>
     ${fbEntries.length ? `<ul class="s" style="margin:8px 0 0;padding-left:18px">${fbEntries.slice(-8).reverse().map((e) => `<li>${e.data.variant} · ${esc(e.data.phase)} · ${esc(e.data.balance)}${e.data.corner ? ` · ${esc(e.data.corner)}` : ''}${e.data.note ? `: ${esc(e.data.note)}` : ''} <span class="muted">${when(e.at)}</span></li>`).join('')}</ul>` : ''}
@@ -266,5 +266,5 @@ export async function experimentsCard(el, combo) {
   el.innerHTML = `<div class="card" id="shExperiments"><div class="row" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0">Setup experiments</h2><span class="spacer"></span>
       <a href="#/experiments?combo=${key}"><button class="ghost">All</button></a><a href="#/experiments?combo=${key}&new=1"><button>New experiment</button></a></div>
     ${list.length ? `<ul class="exp-list" style="margin-top:8px">${list.map((x) => `<li><a href="#/experiment?id=${x.id}">${esc(x.title)}</a> ${badge(x.status)} <span class="muted s">A: ${esc(x.variants.A)} · B: ${esc(x.variants.B)}${x.result ? ` · ${esc(verdictShort(x.result))}` : ''}</span></li>`).join('')}</ul>`
-    : '<p class="muted s" style="margin:8px 0 0">Test one change at a time: drive A and B in alternating stints and let Paddock compare the typical laps.</p>'}</div>`;
+    : '<p class="muted s" style="margin:8px 0 0">Test one change at a time: drive A and B in alternating stints and let Curb & Apex compare the typical laps.</p>'}</div>`;
 }

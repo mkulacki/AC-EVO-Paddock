@@ -9,7 +9,7 @@
 // - never into a folder a cloud client syncs (OneDrive, Dropbox, …) unless the driver ticks "back up there anyway"
 // - every scheduled backup is verified (src/backupverify.js); one that fails is deleted and the older ones are kept
 // - retention removes only older *scheduled* backups, and only after a new one verified; manual, imported and
-//   before-restore backups are never removed by Paddock
+//   before-restore backups are never removed by Curb & Apex
 import fs from 'node:fs';
 import path from 'node:path';
 import * as db from './db.js';

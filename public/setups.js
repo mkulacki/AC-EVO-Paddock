@@ -72,7 +72,7 @@ export async function viewSetups(view, params, cleanup) {
       }).catch(() => { /* no link */ });
     }
   }
-  // a recent session: its car and track, and the setup driven in it (when Paddock recognised one)
+  // a recent session: its car and track, and the setup driven in it (when Curb & Apex recognised one)
   function pickSession(x) {
     if (!x) return;
     st.car = x.carId; st.track = { id: x.trackId, layout: x.layout }; st.session = x.session; st.open = x.setup || null;
@@ -194,7 +194,7 @@ export async function viewSetups(view, params, cleanup) {
 }
 
 // ---------------------------------------------------------------- setup recognition check
-// Paddock recognises the setup of every lap from what the car reads in the pits (pressures, camber, brake bias,
+// Curb & Apex recognises the setup of every lap from what the car reads in the pits (pressures, camber, brake bias,
 // fuel from shared memory). Those readings are not confirmed against the game yet: this panel shows them next to
 // the closest saved setup, so the driver can confirm once that they line up.
 const PART_LABEL = (k) => k.replace('pressure_', 'Pressure ').replace('camber_', 'Camber ').replace('brake_bias', 'Brake bias').replace('fuel', 'Fuel');
@@ -239,12 +239,12 @@ export function aidsCheck(a) {
   const lastAids = last ? ['tc', 'abs', 'esc'].filter((k) => last.lv?.[k] != null).map((k) => `${k.toUpperCase()} ${last.lv[k]}${last.used?.[k] ? ' (acted)' : ''}`).join(' · ') : '';
   return `<div class="aids-chk" style="margin-top:10px">
     <h4 style="margin:0 0 4px">Driving aids</h4>
-    ${!L ? '<p class="muted" style="margin:0;font-size:12px">Nothing from the Paddock HUD yet. Drive with the HUD on (it reads the game\'s own car display).</p>' : `
+    ${!L ? '<p class="muted" style="margin:0;font-size:12px">Nothing from the Curb & Apex HUD yet. Drive with the HUD on (it reads the game\'s own car display).</p>' : `
     <table style="font-size:12px"><thead><tr><th></th><th>Level</th><th>Can be switched off</th><th>Acted this lap</th></tr></thead><tbody>
       ${Object.keys(AID_NAMES).map((k) => `<tr><td>${AID_NAMES[k]}</td><td>${level(k)}</td><td>${sw(k)}</td><td>${acted(k)}</td></tr>`).join('')}
     </tbody></table>`}
     <p style="margin:6px 0 0;font-size:12px">Assists: ${s ? `automatic gearbox ${onOff(s.gearbox)} · auto-clutch ${onOff(s.clutch)} · stability control ${s.stability == null ? '–' : `${n(s.stability)} %`} · ideal line ${onOff(s.idealLine)}`
-      : '<span class="muted">not seen yet. Open the game\'s main menu or Assists screen once while Paddock runs.</span>'}</p>
+      : '<span class="muted">not seen yet. Open the game\'s main menu or Assists screen once while Curb & Apex runs.</span>'}</p>
     ${last ? `<p style="margin:4px 0 0;font-size:12px">Last lap: ${CLASS_TEXT[last.cls] || ''}${last.partial ? ' <span class="muted">(the HUD did not see the whole lap)</span>' : ''}${lastAids ? ` <span class="muted">· ${esc(lastAids)}</span>` : ''}</p>` : ''}
   </div>`;
 }
@@ -257,7 +257,7 @@ function channelChecks(list, open, ctx) {
   return `<details class="chan-checks" style="margin-top:10px" ${(open ?? ask.some((g) => g.status !== 'verified')) ? 'open' : ''}>
     <summary><b>Checked against the game</b> <span class="muted" style="font-size:12px">${ask.filter((g) => g.status === 'verified').length} of ${ask.length} groups</span></summary>
     <p class="muted" style="font-size:12px;margin:6px 0">Compare each group with what the game shows (live values above while you drive or stand in the pits), then say whether they match.
-      A check counts for the game version it was made on${ctx ? ` (now: ${ctx.game ? `AC EVO ${esc(ctx.game)}` : 'game version not known'})` : ''}: after a game update, or when Paddock reads a group differently, check it again.</p>
+      A check counts for the game version it was made on${ctx ? ` (now: ${ctx.game ? `AC EVO ${esc(ctx.game)}` : 'game version not known'})` : ''}: after a game update, or when Curb & Apex reads a group differently, check it again.</p>
     ${ask.map((g) => `<div class="chan">
       <div class="chan-head">${prov(g.status)} <b>${esc(g.label)}</b></div>
       <div class="muted chan-hint">${esc(g.check || '')}</div>
@@ -285,7 +285,7 @@ function mountSetupCheck(el, cleanup) {
     const t = (x) => (x ? `${x.avg} °C` : '–');
     el.innerHTML = `<div class="card setup-check">
       <h3>Setup recognition</h3>
-      <p class="muted" style="font-size:12px;margin:0 0 8px">Every lap is stored with the setup it was driven on. Paddock recognises it while the car stands in the pit box.
+      <p class="muted" style="font-size:12px;margin:0 0 8px">Every lap is stored with the setup it was driven on. Curb & Apex recognises it while the car stands in the pit box.
         ${c.confirmed ? '<b class="neg">Confirmed in game.</b>' : 'To check it once: load a saved setup in the game, stay in the pit box and compare below.'}</p>
       ${!c.live ? `<p style="margin:0">${c.inSession ? 'Stand still in the pit box…' : 'Waiting for a session in AC EVO.'}</p>` : `
         <p style="margin:0 0 6px">Recognised: <b>${esc(res.name)}</b> <span class="muted">(${esc(res.match)}${res.alsoMatches?.length ? `, same as ${esc(res.alsoMatches.join(', '))}` : ''}; ${c.live.candidates} saved setup${c.live.candidates === 1 ? '' : 's'} for this car and track)</span></p>

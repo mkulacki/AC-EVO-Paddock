@@ -7,7 +7,7 @@ import path from 'node:path';
 import { isolate, seedRandom } from './helpers.js';
 
 const { ACEVO_DATA } = isolate('provenance');
-// a settings file from Paddock 0.5: one switch for the pit-box readings
+// a settings file from Curb & Apex 0.5: one switch for the pit-box readings
 fs.writeFileSync(path.join(ACEVO_DATA, 'settings.json'), JSON.stringify({ probeConfirmed: true, geminiApiKey: 'test-key', geminiModel: 'test-model' }));
 seedRandom(3);
 const channels = await import('../src/channels.js');

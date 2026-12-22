@@ -53,7 +53,7 @@ const signed = (v) => (v == null ? null : v >= 2 ** 63 ? -1 : v); // a 10-byte -
 /** The bindings in a keyboard file. -> {bindings: [{id, slot, ui, ctx, vk, mods, at, actionAt}], insertAt} ; throws when not recognised. */
 export function parseKeyboard(buf) {
   const top = fields(buf);
-  if (!top.length || top.some((x) => ![1, 2, 3].includes(x.f) || x.wt !== 2)) throw new Error('AC EVO\'s keyboard file is not in the format Paddock knows (a game update?)');
+  if (!top.length || top.some((x) => ![1, 2, 3].includes(x.f) || x.wt !== 2)) throw new Error('AC EVO\'s keyboard file is not in the format Curb & Apex knows (a game update?)');
   const bindings = [];
   let insertAt = null;
   for (const x of top) {
@@ -128,12 +128,12 @@ export function offeredActions(names, labels) {
 }
 
 // ---------------------------------------------------------------- free keys
-// Keys Paddock gives to a button, in this order: F13–F24 first (no physical key has them, so nothing else uses them),
+// Keys Curb & Apex gives to a button, in this order: F13–F24 first (no physical key has them, so nothing else uses them),
 // then function keys and letters no binding uses. Never the numpad: with Num Lock off its keys turn into Home, End,
 // PgUp…, which drivers often have bound. Never Esc, Enter, Space, Tab or the arrows (menus use them).
 const POOL = [...Array.from({ length: 12 }, (_, i) => 0x7c + i), ...Array.from({ length: 12 }, (_, i) => 0x70 + i),
   ...'JKLUIOBNMYHGTVCXZQ'.split('').map((c) => c.charCodeAt(0))];
-export const PADDOCK_KEYS = [0x77]; // F8: the in-game Paddock HUD cycles its reference with it
+export const PADDOCK_KEYS = [0x77]; // F8: the in-game Curb & Apex HUD cycles its reference with it
 
 /** The first key from the pool no binding uses, with or without modifiers; null when none is left. */
 export function freeKey(bindings, taken = []) {
@@ -151,7 +151,7 @@ export function sharing(bindings, b) {
 // ---------------------------------------------------------------- the module
 /**
  * aceDir: AC EVO's user folder; archive(): the game's content.kspkg (src/trackdata.js archive) or null;
- * dataDir: Paddock's data folder (backups); isRunning(): AC EVO is running (cached, cheap: the page's status);
+ * dataDir: Curb & Apex's data folder (backups); isRunning(): AC EVO is running (cached, cheap: the page's status);
  * isRunningNow(): a fresh answer (before writing the file)
  */
 export function createEvoInput({ aceDir, archive, dataDir, isRunning, isRunningNow = isRunning, log = console.log }) {
@@ -188,7 +188,7 @@ export function createEvoInput({ aceDir, archive, dataDir, isRunning, isRunningN
     return b ? { vk: b.vk, mods: b.mods, spec: specOf(b.vk, b.mods) } : null;
   }
 
-  /** What the Paddock page shows: the actions with the key each has (or null), and whether bindings can be written. */
+  /** What the Curb & Apex page shows: the actions with the key each has (or null), and whether bindings can be written. */
   function status() {
     const c = actions(), b = bindings();
     const running = isRunning();

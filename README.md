@@ -1,22 +1,23 @@
-# AC EVO Paddock
+# Curb & Apex
 
-[![Support AC EVO Paddock on Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/kulyk)
+[![Support Curb & Apex on Ko-fi](https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/kulyk)
 
 Local telemetry recorder, lap analysis, AI driving coach and setup engineer, setup editor, session launcher, mod manager and online leaderboards for **Assetto Corsa EVO**.
 Everything runs on your PC; only the leaderboards (when you switch sending on) and the AI features go online. The app is served at http://localhost:8080, or runs in its own window as a desktop app.
 
 > **Beta.** This is an early public version. Expect rough edges, and please report bugs in [Issues](../../issues).
+> Curb & Apex was called **AC EVO Paddock** until version 0.13.
 > It is an unofficial fan project and is not affiliated with or endorsed by Kunos Simulazioni or 505 Games.
 
 ## Download (Windows)
 
-1. Download `AC-EVO-Paddock-<version>-win64.zip` from the [latest release](../../releases).
-2. Unzip it anywhere (for example `D:\AC EVO Paddock`). It's portable: there's no installer and no Node.js needed.
-3. Run `AC EVO Paddock.exe`. The build isn't code-signed yet, so Windows SmartScreen may warn you: click *More info → Run anyway*.
+1. Download `Curb-and-Apex-<version>-win64.zip` from the [latest release](../../releases).
+2. Unzip it anywhere (for example `D:\Curb and Apex`). It's portable: there's no installer and no Node.js needed.
+3. Run `Curb and Apex.exe`. The build isn't code-signed yet, so Windows SmartScreen may warn you: click *More info → Run anyway*.
 4. Your laps and settings are stored in the `data\` folder next to the `.exe`. To update, quit the app from the tray icon, then replace everything except `data\`.
 5. For the in-game HUD, see [In-game HUD](#in-game-hud-paddock-hud) below. Install it from the tray menu.
 
-`Saved Games\ACE` in this README means AC EVO's own user folder. Paddock asks Windows where your Saved Games folder is, so it also works if you moved it or it has another name, for example `I:\Games\Parties enregistrées`. If Paddock still can't find it, enter it under *Settings → Game files folder* and restart Paddock.
+`Saved Games\ACE` in this README means AC EVO's own user folder. Curb & Apex asks Windows where your Saved Games folder is, so it also works if you moved it or it has another name, for example `I:\Games\Parties enregistrées`. If Curb & Apex still can't find it, enter it under *Settings → Game files folder* and restart Curb & Apex.
 
 ## Run from source
 
@@ -34,8 +35,8 @@ Try it without the game:
 
 ## Desktop app
 
-Paddock also runs as a standalone Windows app (Electron) with its own window and a tray icon.
-- `npm run dist` builds it and installs or updates `..\AC EVO Paddock\` (next to the project folder). The first install creates a desktop shortcut.
+Curb & Apex also runs as a standalone Windows app (Electron) with its own window and a tray icon.
+- `npm run dist` builds it and installs or updates `..\Curb and Apex\` (next to the project folder). The first install creates a desktop shortcut.
   The install's `data\` folder (laps, settings, caches, `logs\paddock.log`) is never touched by updates.
   Quit the app from the tray before updating. `npm run deploy -- "D:\Other\Folder"` installs elsewhere.
 - Closing the window keeps the app in the tray, so laps are still recorded. Right-click the tray icon to quit.
@@ -48,8 +49,8 @@ Paddock also runs as a standalone Windows app (Electron) with its own window and
 
 ## Finding your way
 
-- **Simple and Full:** Paddock starts in **Simple**: Home, Race, Sessions, Leaderboards, Setups and Settings, a Home with your last session, the one thing to fix and a big Drive button, and a session page with the main corner and how you did against your best (**More detail** shows the rest). The **Simple / Full** switch at the top of the sidebar brings back every page and button; Paddock remembers your choice.
-- **Home** (where Paddock opens): what needs attention, your totals, recent sessions, next practice targets, your best lap per day for the cars and tracks you drive most, and your records. Everything on it comes from your own laps.
+- **Simple and Full:** Curb & Apex starts in **Simple**: Home, Race, Sessions, Leaderboards, Setups and Settings, a Home with your last session, the one thing to fix and a big Drive button, and a session page with the main corner and how you did against your best (**More detail** shows the rest). The **Simple / Full** switch at the top of the sidebar brings back every page and button; Curb & Apex remembers your choice.
+- **Home** (where Curb & Apex opens): what needs attention, your totals, recent sessions, next practice targets, your best lap per day for the cars and tracks you drive most, and your records. Everything on it comes from your own laps.
 - **Sidebar:** Home, Race, Sessions, Development, Leaderboards, Tracks, Cars and Setups, then Game, Mods and Settings. The live status (recording, game state) is at the bottom. Collapse it to icons with the arrow at the bottom or **Ctrl+B**; narrow windows get the icons automatically.
 - **Search (Ctrl+K):** type to jump to a page, a Settings section, a track and layout, a recent session, a car's setups, or the progress, consistency or best-against-ideal view of a car and track you have driven. Start with a kind to narrow it down, for example `track brands` or `session monza`. It never starts the game.
 - **Shortcuts:** press **?** for the list. **Alt+1…9** open the pages shown in the sidebar, in order.
@@ -58,8 +59,8 @@ Paddock also runs as a standalone Windows app (Electron) with its own window and
 
 ## Race tab
 
-Set up a session, press Start, and the Paddock HUD sets it up and starts it inside the game, the way Content Manager does for AC1.
-This works with the game closed (Paddock starts it through Steam) or running. If a session is already running, Paddock asks first, then the HUD quits that session.
+Set up a session, press Start, and the Curb & Apex HUD sets it up and starts it inside the game, the way Content Manager does for AC1.
+This works with the game closed (Curb & Apex starts it through Steam) or running. If a session is already running, Curb & Apex asks first, then the HUD quits that session.
 The in-game HUD (see below) must be installed.
 
 - **Solo:** pick a car in the garage (filters, variants, liveries and the game's own spec sheet) and a track and layout. Then choose the session type: *Practice*, *Hotlap*, *Quick race* or *Race weekend*.
@@ -75,28 +76,28 @@ The in-game HUD (see below) must be installed.
 
 ## Setups tab
 
-The setups you save in AC EVO's own setup screen are the library. They are files in `Saved Games\ACE\Car Setups\<car>\<track>\*.carsetup`. Setups are loaded and saved in the game; Paddock reads and edits the files.
+The setups you save in AC EVO's own setup screen are the library. They are files in `Saved Games\ACE\Car Setups\<car>\<track>\*.carsetup`. Setups are loaded and saved in the game; Curb & Apex reads and edits the files.
 
 - **Track first:** choose a track and its setups come first, then the other tracks' setups.
-- **Values:** every value the game's setup screen offers for the car, with its range and the game's own help text (hover). Paddock reads the car's limits from the game files, so values stay inside what the game allows and on its step grid. A few settings the game shows as clicks (e.g. some anti-roll bars) can only be changed in the game.
-- **Edit:** change values and *Save as new setup…* (or *Save* over the setup). In the game, the new setup is in the setup screen's *Load* list for that car and track. Paddock writes the file the way the game does and changes only the edited numbers.
+- **Values:** every value the game's setup screen offers for the car, with its range and the game's own help text (hover). Curb & Apex reads the car's limits from the game files, so values stay inside what the game allows and on its step grid. A few settings the game shows as clicks (e.g. some anti-roll bars) can only be changed in the game.
+- **Edit:** change values and *Save as new setup…* (or *Save* over the setup). In the game, the new setup is in the setup screen's *Load* list for that car and track. Curb & Apex writes the file the way the game does and changes only the edited numbers.
 - **AI setup engineer (Gemini):** describe what the car does; the engineer looks at the setup, the car's limits and your laps with this car on this track (lap times, and where your best lap loses time against your ideal lap), and proposes a few changes with reasons and what to try on track. Tick the ones you want, put them in the values, review, and save as a new setup. Nothing is saved before that.
 - **Copy to track…:** the game lists only the current track's setups; a copy goes to the other track's folder as *"name [from track]"*.
 - **Rename, notes, delete:** renaming and deleting change the game's file too.
-- **Share:** *Share* exports the `.carsetup` file itself, named `<car> - <track> - <name>.carsetup`, which works even without Paddock (drop it into the matching `Car Setups` folder). *Import…* puts a shared file in the right folder; if the file name doesn't say the track, you pick it.
+- **Share:** *Share* exports the `.carsetup` file itself, named `<car> - <track> - <name>.carsetup`, which works even without Curb & Apex (drop it into the matching `Car Setups` folder). *Import…* puts a shared file in the right folder; if the file name doesn't say the track, you pick it.
 
-- **Setup experiments** (Setup history → *New experiment*): test setup A against setup B on one car and track with a stint plan (A B B A by default). The result compares typical laps (median), not best laps, lists every lap left out and why, and says "inconclusive" when the gap is inside the noise. Paddock never loads a setup into the game: load each one before its stint.
+- **Setup experiments** (Setup history → *New experiment*): test setup A against setup B on one car and track with a stint plan (A B B A by default). The result compares typical laps (median), not best laps, lists every lap left out and why, and says "inconclusive" when the gap is inside the noise. Curb & Apex never loads a setup into the game: load each one before its stint.
 
-**Typical use:** save a setup in the game's setup screen → open it in Paddock, change values or ask the AI engineer → *Save as new setup…* → in the game's setup screen, *Load* it and drive.
+**Typical use:** save a setup in the game's setup screen → open it in Curb & Apex, change values or ask the AI engineer → *Save as new setup…* → in the game's setup screen, *Load* it and drive.
 
 ### Limitations
 
-- **Loading and saving happen in the game only.** Paddock does not change the car's setup while you drive and cannot pick a setup before a Race tab launch: load it in the game's setup screen. A setup edited in Paddock while a session runs is in the game's *Load* list (the game reads the folder when it lists setups); Paddock never changes the setup the car runs right now.
+- **Loading and saving happen in the game only.** Curb & Apex does not change the car's setup while you drive and cannot pick a setup before a Race tab launch: load it in the game's setup screen. A setup edited in Curb & Apex while a session runs is in the game's *Load* list (the game reads the folder when it lists setups); Curb & Apex never changes the setup the car runs right now.
 - **The game lists only the current track's setups.** Use *Copy to track…* to use a setup on another track.
-- **Click settings:** some cars show a few settings as clicks (e.g. anti-roll bar 1–7) but store the real value (e.g. N/m) in the file. How clicks map to values is not in the setup files, so Paddock shows these as *change in game* and does not edit them.
+- **Click settings:** some cars show a few settings as clicks (e.g. anti-roll bar 1–7) but store the real value (e.g. N/m) in the file. How clicks map to values is not in the setup files, so Curb & Apex shows these as *change in game* and does not edit them.
 - **Tyre compounds** are shown as *Compound 1, 2, 3* in the game's order; the files do not store their names.
-- **Names of a few settings are inferred** from the file layout, the game's own setting names and their ranges (Kunos does not document the format). Unusual settings show as *Setting x.y*. Values the game works out by itself (e.g. static ride heights) are left as they were in the file; Paddock does not recalculate them.
-- **The game's format may change** with a game update; Paddock checks every write by reading the file back, and refuses to edit setups of a car whose limits it cannot find.
+- **Names of a few settings are inferred** from the file layout, the game's own setting names and their ranges (Kunos does not document the format). Unusual settings show as *Setting x.y*. Values the game works out by itself (e.g. static ride heights) are left as they were in the file; Curb & Apex does not recalculate them.
+- **The game's format may change** with a game update; Curb & Apex checks every write by reading the file back, and refuses to edit setups of a car whose limits it cannot find.
 - **The AI engineer's lap split is only as good as setup recognition.** It gets your laps split by the setup they were driven on, with the one it is working on marked, but setups are recognised from pit-box readings that are not checked in game until you confirm them (Setups → Setup recognition). It also sees the tyre, brake and suspension data of the latest session on that track (see Car & setup).
 - **AI advice is a suggestion.** Check the proposed changes before saving, and try them on track; the engineer explains each change so you can judge it. It rates its confidence (overall and per change) and says what the proposal rests on; it is told which readings are not checked in game and must not rely on them alone.
 
@@ -120,7 +121,7 @@ The setups you save in AC EVO's own setup screen are the library. They are files
 - **Track map:** coloured by where you gain or lose time.
 - **Corner table:** brake point, minimum speed, throttle-on point, exit speed, coasting, and line at turn-in/apex/exit against the reference. Click a corner to zoom the charts to it.
 - **AI coach (Google Gemini, free tier):** add an API key under *Settings*. It sends only a compact per-corner summary, never raw telemetry. To see exactly what is sent, click "what is sent to the AI?". Follow-up questions are supported, and answers are saved per lap and reference.
-- **Coach page** (Sessions → *Coach* on a track and car): a chat that knows your history there (session reports, driving style, setups, training plan), your training plan with its checks, and **AI braking points**: suggested per corner from your fastest and typical passes, checked by Paddock, and applied to your brake marks only when you tick them. Every answer rates its confidence; *What is sent to the AI?* shows the full context.
+- **Coach page** (Sessions → *Coach* on a track and car): a chat that knows your history there (session reports, driving style, setups, training plan), your training plan with its checks, and **AI braking points**: suggested per corner from your fastest and typical passes, checked by Curb & Apex, and applied to your brake marks only when you tick them. Every answer rates its confidence; *What is sent to the AI?* shows the full context.
 - **Racing line replay** (the *Racing line replay* tab on the compare page): a camera that follows the cars, with your line drawn against the reference line. It shows:
   - the real track edges from AC EVO's track data (for tracks not in the game data: the width you have used)
   - cars drawn to scale
@@ -149,21 +150,21 @@ The setups you save in AC EVO's own setup screen are the library. They are files
 - **How the field drives it** (Lap analysis): *Download the field* fetches up to 20 board laps with telemetry (one per driver, your game version); each corner then shows your typical pass against the field's spread and what faster drivers do differently. At least 5 drivers are needed; differences go with being faster, they do not prove what makes the time.
 - **Drive against a board lap** (Leaderboards → Settings, off by default): P1 or the driver just ahead becomes the HUD's reference (delta, brake cues, spotter); F8 switches back.
 - **Rating** (Leaderboards → My best laps): your average place per car class as a percentile (100 = P1 everywhere), over boards with 3+ drivers, with its daily history (`data\rating-history.json`). Only you see it.
-- **Weekly challenge and shared setups:** one car and track per week with its own board (Home shows it only when sharing is on or you are signed in), and setups sent with shared laps when *With my setup* is on (a **Setup** button on board rows imports one into your library; Paddock never loads it into the game). These need leaderboard server migration 0005, which is not live yet.
+- **Weekly challenge and shared setups:** one car and track per week with its own board (Home shows it only when sharing is on or you are signed in), and setups sent with shared laps when *With my setup* is on (a **Setup** button on board rows imports one into your library; Curb & Apex never loads it into the game). These need leaderboard server migration 0005, which is not live yet.
 - **Corner names** (Tracks → track → Corners): a name per corner, stored by its position on the lap, so a game update that renumbers corners keeps the names (a name that no longer matches is listed to fix). Brands Hatch Indy ships named.
 - **Session timeline** (session page → Timeline): laps in clock time with untimed gaps, lap times, setup changes, track temperature, tyre core and brake peaks per lap, notes, bookmarks, goals and experiment stints.
 
 ## Development (goals, challenges, achievements)
 
-- **Goals** per track and car, checked against every lap you drive after setting one: a lap time, a number of laps within a window of a time in one session, valid laps in a row in one session, or a session consistency score (the report's formula; checked when the session ends). Paddock tells you when one is met, on Home and with a desktop notification.
-- **Challenges** are goals with a deadline (3 to 30 days). Paddock suggests a few for your most driven cars and tracks of the last 30 days: a bit faster than your best (towards your ideal lap), laps close to your best, a longer clean run, a better consistency score. An active training plan's lap target is offered as a goal.
-- **Session planner:** a car and track you drove, a goal, and a Race tab preset (or hotlap / practice with clear weather and optimum grip); Paddock sets it up in AC EVO like the Race tab.
+- **Goals** per track and car, checked against every lap you drive after setting one: a lap time, a number of laps within a window of a time in one session, valid laps in a row in one session, or a session consistency score (the report's formula; checked when the session ends). Curb & Apex tells you when one is met, on Home and with a desktop notification.
+- **Challenges** are goals with a deadline (3 to 30 days). Curb & Apex suggests a few for your most driven cars and tracks of the last 30 days: a bit faster than your best (towards your ideal lap), laps close to your best, a longer clean run, a better consistency score. An active training plan's lap target is offered as a goal.
+- **Session planner:** a car and track you drove, a goal, and a Race tab preset (or hotlap / practice with clear weather and optimum grip); Curb & Apex sets it up in AC EVO like the Race tab.
 - **Achievements:** milestones worked out from your laps, sessions, goals and race weekends, each with the day you reached it. Locked ones show how far you are. Nothing is stored for them: they follow your data.
-- **Race weekends:** each race weekend started from Paddock, with the sessions driven in it (by time, car and track, since the game does not say which part of the weekend a session was) and their best laps.
+- **Race weekends:** each race weekend started from Curb & Apex, with the sessions driven in it (by time, car and track, since the game does not say which part of the weekend a session was) and their best laps.
 
 ## Session reports
 
-When you leave a session with at least 3 laps (one of them valid), Paddock writes a report and the desktop app shows a notification. Every session in the **Sessions** tab shows its summary; *Open session* shows the full report and that session's laps. Sessions can be listed by track and car or by date.
+When you leave a session with at least 3 laps (one of them valid), Curb & Apex writes a report and the desktop app shows a notification. Every session in the **Sessions** tab shows its summary; *Open session* shows the full report and that session's laps. Sessions can be listed by track and car or by date.
 
 - **Best lap and session average** (clean laps: valid and within 7 % of the session's best), and the change against your previous session and your all-time best.
 - **Three best and three weakest corners:** your typical time through each corner against your fastest pass ever, with what differs on the weak ones (braking earlier, less apex speed, later throttle, running wide…).
@@ -177,13 +178,13 @@ When you leave a session with at least 3 laps (one of them valid), Paddock write
 - **Training plan:** *Make these my training plan* keeps the targets; every later session with that car on that track is checked against them, shown in its report and on the Coach page.
 - **Save as HTML:** one self-contained file that opens in any browser, offline. Your name, Steam ID, notes and the AI debrief go in only if you tick them.
 
-If Paddock is closed or crashes during a session, the next start closes that session, writes its report and says so on Home. Every saved lap is kept.
+If Curb & Apex is closed or crashes during a session, the next start closes that session, writes its report and says so on Home. Every saved lap is kept.
 
-**How the setup is recognised:** AC EVO does not say which setup is loaded, so Paddock takes a fingerprint while the car stands in the pit box (tyre pressures, camber, brake bias, fuel) and matches it with your saved setups for that car and track. No match = **Standard**. These shared-memory values are not confirmed in game yet: check them once in **Setups → Setup recognition** with a saved setup loaded, standing in the pit box. Until then the report marks the setup *Unconfirmed*.
+**How the setup is recognised:** AC EVO does not say which setup is loaded, so Curb & Apex takes a fingerprint while the car stands in the pit box (tyre pressures, camber, brake bias, fuel) and matches it with your saved setups for that car and track. No match = **Standard**. These shared-memory values are not confirmed in game yet: check them once in **Setups → Setup recognition** with a saved setup loaded, standing in the pit box. Until then the report marks the setup *Unconfirmed*.
 
 ### Car & setup (session page)
 
-What the car did in the session, from tyre, brake and suspension data Paddock now records 10 times a second with every lap (laps driven before this have none):
+What the car did in the session, from tyre, brake and suspension data Curb & Apex now records 10 times a second with every lap (laps driven before this have none):
 
 - **Tyres:** inner, middle and outer tread temperature, core temperature and hot pressure per tyre, drawn as the four corners of the car. The spread across the tread hints at camber (outer edge hotter = more negative camber), the middle against the edges at pressure (middle hotter = over-inflated).
 - **Brakes:** peak temperature per wheel and every lock-up, with the corner where it happened.
@@ -194,11 +195,11 @@ What the car did in the session, from tyre, brake and suspension data Paddock no
 
 The tyre data comes from AC EVO's own tyre block; suspension travel and slip angles from the ACC-style physics block. None of it is confirmed in game yet: **Setups → Setup recognition → Tyres, brakes and suspension** shows the live values to compare with the game's tyre screen.
 
-**What the badges mean.** Every reading has a status: *Measured* (checked against the game), *Unconfirmed* (read from shared memory, not checked yet), *Wrong reading* (you found it doesn't match), *Not available* (the game left it empty), *Calculated* (worked out by Paddock from checked readings) and *AI* (written by Gemini, with its confidence). Under **Setups → Setup recognition → Checked against the game**, mark each group (pit-box readings, temperatures, tyres, brakes, suspension) as matching the game or not. Suggestions resting on readings that are not checked are listed apart, under *Unconfirmed hints*, and are never shown as facts. Slip angles (balance, wheelspin) can't be checked, because the game doesn't show them, so balance is always shown as unconfirmed.
+**What the badges mean.** Every reading has a status: *Measured* (checked against the game), *Unconfirmed* (read from shared memory, not checked yet), *Wrong reading* (you found it doesn't match), *Not available* (the game left it empty), *Calculated* (worked out by Curb & Apex from checked readings) and *AI* (written by Gemini, with its confidence). Under **Setups → Setup recognition → Checked against the game**, mark each group (pit-box readings, temperatures, tyres, brakes, suspension) as matching the game or not. Suggestions resting on readings that are not checked are listed apart, under *Unconfirmed hints*, and are never shown as facts. Slip angles (balance, wheelspin) can't be checked, because the game doesn't show them, so balance is always shown as unconfirmed.
 
 ## Tracks tab and track data
 
-Paddock reads AC EVO's own track data straight from the game's `content.kspkg`. It reads the archive in place, read-only, and never extracts or modifies it. The game folder is found through Steam, or you can set it in *Settings*. For every track and layout this gives:
+Curb & Apex reads AC EVO's own track data straight from the game's `content.kspkg`. It reads the archive in place, read-only, and never extracts or modifies it. The game folder is found through Steam, or you can set it in *Settings*. For every track and layout this gives:
 
 - **Map:** the game's own map drawing, shown on the *Tracks* tab.
 - **Track model:** the real left/right edges, the AI ideal line, the pit lane, the start/finish line and the sector lines. These come from the game's timing gates.
@@ -206,11 +207,11 @@ Paddock reads AC EVO's own track data straight from the game's `content.kspkg`. 
 
 Click a track to see a large map with the corner table (direction, angle, tightest radius) and your laps on that layout.
 
-The archive format is community-documented (see the ACECM project's FORMATS.md) and was verified on game 0.9.1. If a game update changes it, Paddock falls back to finding corners from your best lap and to the used-width band. Parsed models are cached in `data/trackcache`, and the car catalogue and thumbnails in `data/carcache`. The game's files are read when Paddock starts (the game does not need to run), so after a game update restart Paddock to see new cars and tracks.
+The archive format is community-documented (see the ACECM project's FORMATS.md) and was verified on game 0.9.1. If a game update changes it, Curb & Apex falls back to finding corners from your best lap and to the used-width band. Parsed models are cached in `data/trackcache`, and the car catalogue and thumbnails in `data/carcache`. The game's files are read when Curb & Apex starts (the game does not need to run), so after a game update restart Curb & Apex to see new cars and tracks.
 
 ## Game tab
 
-- **Status:** whether AC EVO is running and its version, and whether live telemetry is coming in. Also whether the ACE UI App Loader and the Paddock HUD are installed, and whether the HUD data feed is updating.
+- **Status:** whether AC EVO is running and its version, and whether live telemetry is coming in. Also whether the ACE UI App Loader and the Curb & Apex HUD are installed, and whether the HUD data feed is updating.
 - **Start AC EVO:** launches the game through Steam. The same **Start** button sits next to *AC EVO isn't running* at the top of the sidebar.
 - Shows the progress of a start from the Race tab or *Start hotlap*, with *Cancel*.
 - **Integration health** (also Ctrl+K): game connection, telemetry freshness, recording, HUD and loader, telemetry checks and online services, each with what to do. It sends nothing.
@@ -219,9 +220,9 @@ The archive format is community-documented (see the ACECM project's FORMATS.md) 
 
 A dashboard and button box on a tablet or phone on your home network, instead of a separate dash app. Off by default: switch it on under *Tablet dash* in the sidebar.
 
-- Paddock serves the dash page on its own port (8090); the main app stays reachable from this PC only. A device pairs with a 6-digit PIN shown in Paddock, and paired devices can be removed at any time.
-- Screens **Drive** (live data), **Buttons** and **Paddock**; swipe or use the wheel button to change screen.
-- A button is an AC EVO action, and Paddock makes sure each one has a key of its own, by itself: an action with no key, or with a key that also does something else, gets a free one (F13–F24 first) written into the game's keyboard file. The other action keeps the old key. This happens only while the game is closed, after a backup. A pressed button turns white. Keys are only sent while AC EVO is in front.
+- Curb & Apex serves the dash page on its own port (8090); the main app stays reachable from this PC only. A device pairs with a 6-digit PIN shown in Curb & Apex, and paired devices can be removed at any time.
+- Screens **Drive** (live data), **Buttons** and **Curb & Apex**; swipe or use the wheel button to change screen.
+- A button is an AC EVO action, and Curb & Apex makes sure each one has a key of its own, by itself: an action with no key, or with a key that also does something else, gets a free one (F13–F24 first) written into the game's keyboard file. The other action keeps the old key. This happens only while the game is closed, after a backup. A pressed button turns white. Keys are only sent while AC EVO is in front.
 - Not yet checked in game on every action: please report what works. Design and threat model: [docs/platform/TABLET_DASH.md](docs/platform/TABLET_DASH.md).
 
 ## Mods tab
@@ -229,12 +230,12 @@ A dashboard and button box on a tablet or phone on your home network, instead of
 Manages the mods in `Saved Games\ACE\mods` (plus the App Loader markers in `Saved Games\ACE\Video`).
 
 - **Install:** drop or pick a `.zip` or `.kspkg`. Zips laid out as `mods\…` or `uiresources\…`, zips of `.kspkg` packs and bare App Loader apps are detected automatically. If files already exist, you're asked before they are replaced. Installers (`.exe`) are not run; you're told to run them yourself.
-- **Disable / enable:** disabling moves a mod's files to Paddock's `data\mods-disabled\` and enabling puts them back. **Delete** removes them for good.
+- **Disable / enable:** disabling moves a mod's files to Curb & Apex's `data\mods-disabled\` and enabling puts them back. **Delete** removes them for good.
 - Mods installed by hand are grouped by name ("detected"). Rename a group, or merge it into another to fix a wrong grouping.
-- The ACE UI App Loader and the Paddock HUD are marked "Required by Paddock" and need an extra confirmation to disable or delete.
+- The ACE UI App Loader and the Curb & Apex HUD are marked "Required by Curb & Apex" and need an extra confirmation to disable or delete.
 - Nothing is changed while AC EVO is running: the game crashes when a file it uses disappears.
 
-## In-game HUD (Paddock HUD)
+## In-game HUD (Curb & Apex HUD)
 
 A panel inside AC EVO, fed by this app. It shows:
 
@@ -246,42 +247,42 @@ A panel inside AC EVO, fed by this app. It shows:
 - **Track limits:** VALID, INVALID, OUTLAP, PIT, or how many tyres are out.
 - **Lap saved notice,** with "NEW BEST" when you set a new all-time best.
 - **Leaderboard target:** the driver just ahead of you on the online board (or P1), the predicted gap to their time and your split after each sector.
-- **Leaderboard window:** a separate small window, dragged on its own, with P1–P3, the two drivers above you, you and the two below. Switch it off under *Settings → Paddock HUD → Separate window*.
+- **Leaderboard window:** a separate small window, dragged on its own, with P1–P3, the two drivers above you, you and the two below. Switch it off under *Settings → Curb & Apex HUD → Separate window*.
 - **Data quality:** old or frozen data is labelled ("DATA 1.4 s OLD", "TELEMETRY STALE", "DELTA N/A"), and nothing is counted down from it.
 - **Optional chips** (off by default): a post-lap summary and the spread of this session's lap times.
 
-**HUD and cues switch:** one switch hides the Paddock HUD and silences the spotter: the button at the bottom of the sidebar, **Alt+Q**, Ctrl+K, Settings or the tray menu (the desktop app can also give it a global shortcut). **HUD layouts** (Default, Minimal, Race or your own) can be switched automatically per session type with context profiles.
+**HUD and cues switch:** one switch hides the Curb & Apex HUD and silences the spotter: the button at the bottom of the sidebar, **Alt+Q**, Ctrl+K, Settings or the tray menu (the desktop app can also give it a global shortcut). **HUD layouts** (Default, Minimal, Race or your own) can be switched automatically per session type with context profiles.
 
 In the loader's settings you can change the reference key, the delta bar range (0.5/1/2 s), the next-corner line, the cues and where the brake countdown starts (100/200/300 m).
 The same app also runs on the game's menu, Solo and multiplayer screens, where it carries out the Race tab's starts.
 
-Install: nothing to do. Start Paddock, then the game.
-- EVO has no official app support, so the HUD runs in the community [ACE UI App Loader](https://github.com/dreasgrech/ACEUIAppLoader) (MIT). Paddock ships that loader (`mod/ACEUIAppLoader`) and installs both by itself whenever the game is closed: when Paddock starts, every 15 s while it runs, and right before Paddock starts the game. The HUD is switched on by default; to hide it, switch "Paddock HUD" off in the loader's app drawer (mouse to the right edge of the screen).
-- Paddock manages the loader: any `ACEUIAppLoader.kspkg` that isn't the bundled release (normal or alternate build) is replaced, and stray copies such as `ACEUIAppLoader (1).kspkg` are deleted. Each loader release is built for one game version, so if the game version (from the newest game log) differs from the one the bundled loader is for, Paddock leaves the loader alone and the *Game* and *Mods* tabs say what to update: Paddock when the game is newer, or AC EVO in Steam when Paddock is (the new loader goes in once the game has run on the new version and is closed).
+Install: nothing to do. Start Curb & Apex, then the game.
+- EVO has no official app support, so the HUD runs in the community [ACE UI App Loader](https://github.com/dreasgrech/ACEUIAppLoader) (MIT). Curb & Apex ships that loader (`mod/ACEUIAppLoader`) and installs both by itself whenever the game is closed: when Curb & Apex starts, every 15 s while it runs, and right before Curb & Apex starts the game. The HUD is switched on by default; to hide it, switch "Curb & Apex HUD" off in the loader's app drawer (mouse to the right edge of the screen).
+- Curb & Apex manages the loader: any `ACEUIAppLoader.kspkg` that isn't the bundled release (normal or alternate build) is replaced, and stray copies such as `ACEUIAppLoader (1).kspkg` are deleted. Each loader release is built for one game version, so if the game version (from the newest game log) differs from the one the bundled loader is for, Curb & Apex leaves the loader alone and the *Game* and *Mods* tabs say what to update: Curb & Apex when the game is newer, or AC EVO in Steam when Curb & Apex is (the new loader goes in once the game has run on the new version and is closed).
 - While the game is open, a pending install waits; the *Mods* tab shows it with a red dot. A HUD removed on purpose (tray menu *Remove*, or `npm run install-mod -- --remove`), or a loader disabled or deleted in the *Mods* tab, is not put back until you install it again (Mods tab button or tray menu).
-- Paddock must be running.
+- Curb & Apex must be running.
 
-How Paddock and the game talk: the game's UI can't make network calls; any `http://` request fails inside the engine. So Paddock writes data files in the HUD's folder, and the HUD reads them. Race tab starts travel in the same files.
-In the other direction, the HUD writes tagged lines to the game log (`Saved Games\ACE\Logs`), which Paddock follows:
+How Curb & Apex and the game talk: the game's UI can't make network calls; any `http://` request fails inside the engine. So Curb & Apex writes data files in the HUD's folder, and the HUD reads them. Race tab starts travel in the same files.
+In the other direction, the HUD writes tagged lines to the game log (`Saved Games\ACE\Logs`), which Curb & Apex follows:
 - `[TrainerHUD-cmd]` for button presses,
 - `[TrainerHUD-launch]` for launch progress,
 - `[TrainerHUD-cat]` for game data, reassembled into `data/game-catalogue.json`.
 
-**Important:** if the game ever fails to open one of those files (for example while Paddock is writing it), AC EVO crashes. So reading and writing are time-slotted: there are 8 files, `live0.json` … `live7.json`, and time is cut into 50 ms windows. In window *w* the HUD reads only file *w mod 8*, and only in the first 20 ms. In the same window Paddock writes only file *(w+4) mod 8*. The constants must match in `src/gamebridge.js` and `mod/trainerhud/trainerhud.js`. Never delete those files, or reinstall the HUD, while the game is running.
+**Important:** if the game ever fails to open one of those files (for example while Curb & Apex is writing it), AC EVO crashes. So reading and writing are time-slotted: there are 8 files, `live0.json` … `live7.json`, and time is cut into 50 ms windows. In window *w* the HUD reads only file *w mod 8*, and only in the first 20 ms. In the same window Curb & Apex writes only file *(w+4) mod 8*. The constants must match in `src/gamebridge.js` and `mod/trainerhud/trainerhud.js`. Never delete those files, or reinstall the HUD, while the game is running.
 
-If the panel says **"Paddock offline"**, start Paddock; meanwhile the panel shows the game's own delta. As an alternative to the in-game panel, use the **desktop overlay**: it's built into the desktop app (tray menu), or run `npm run overlay` next to `npm start`. It is a transparent, always-on-top window, and it only works when the game runs in borderless or windowed mode. Ctrl+Shift+H hides and shows it. You can also open `http://localhost:8080/hud.html` on a second screen.
+If the panel says **"Curb & Apex offline"**, start Curb & Apex; meanwhile the panel shows the game's own delta. As an alternative to the in-game panel, use the **desktop overlay**: it's built into the desktop app (tray menu), or run `npm run overlay` next to `npm start`. It is a transparent, always-on-top window, and it only works when the game runs in borderless or windowed mode. Ctrl+Shift+H hides and shows it. You can also open `http://localhost:8080/hud.html` on a second screen.
 
 ## Leaderboards (online)
 
-Compare your laps with every other Paddock driver, per track, layout and car, or per class (GT3, GT4, GT2).
+Compare your laps with every other Curb & Apex driver, per track, layout and car, or per class (GT3, GT4, GT2).
 
 - **Sending is off until you switch it on** on the Leaderboards page, and needs a **Steam sign-in** (your name on the board is your Steam name; your password goes to Steam only). Then only your best valid lap per track, layout and car is sent, after each lap or with *Send now*.
-- Each entry has the lap and sector times, air and track temperature, weather and grip (when started from the Race tab), the game and Paddock versions, and light telemetry (speed, pedals, steering, gear, line every 2 m) unless you switch that off.
+- Each entry has the lap and sector times, air and track temperature, weather and grip (when started from the Race tab), the game and Curb & Apex versions, and light telemetry (speed, pedals, steering, gear, line every 2 m) unless you switch that off.
 - Four subpages: **Boards** (pick the track, then the car; *Show me* scrolls to your row), **Popular** (the 20 car and track boards with the most drivers, your place and gap to P1 on each, and *Beat it!*, which starts a practice session there in the game), **My best laps** (your place and gap to P1 on every board) and **Settings** (Steam sign-in, sharing, *Send now*, the HUD target, the server).
 - **Compare** on any board lap opens your best lap there against that driver's lap as the reference; switch *Your lap* to any of your laps. Look at a **driver's profile**, and **report** a lap that looks wrong.
-- **Your data:** *Remove* takes one of your laps off the board; *Delete my online data* removes your laps, telemetry and sign-in from the server. Your laps in Paddock stay.
+- **Your data:** *Remove* takes one of your laps off the board; *Delete my online data* removes your laps, telemetry and sign-in from the server. Your laps in Curb & Apex stay.
 - Each row shows its **evidence** (Legacy, Format checked, Telemetry consistent or Reviewed), once the updated leaderboard server is live. A Steam sign-in proves who sent a lap, not how it was driven.
-- Paddock checks your places when it starts, after each lap it sends and every 2 hours. Home shows the **Leaderboard changes**, and you get a notice when someone goes past you.
+- Curb & Apex checks your places when it starts, after each lap it sends and every 2 hours. Home shows the **Leaderboard changes**, and you get a notice when someone goes past you.
 - The server is a Cloudflare Worker with a D1 database (`leaderboard/`); it checks every lap it is sent.
 
 ## Brake spotter (audio)
@@ -291,7 +292,7 @@ A voice or beeps count down to each braking point while you drive: "three, two, 
 - The braking points are the ones the HUD shows: those of its reference lap, which is your all-time best unless you switch the HUD to the ideal lap or session best. So you need at least one lap on that track and car.
 - The countdown is in seconds from your current speed, not in metres. On short straights the earlier numbers are skipped. It is silent in the pits, on out laps and under ~55 km/h.
 - Settings: sound (two calm team-radio voices, Orus and Algenib, or beeps), full countdown or only "brake", every point or big stops only (at least 40 km/h slower), volume, and timing (up to 500 ms earlier or later). The *Test* button plays a sample.
-- Sound plays from Paddock on your default Windows audio device, so it also works in VR. In the desktop app it keeps playing while the window is in the tray. When running from source in a browser, keep one Paddock tab open and click on it once, because browsers block sound until you do.
+- Sound plays from Curb & Apex on your default Windows audio device, so it also works in VR. In the desktop app it keeps playing while the window is in the tray. When running from source in a browser, keep one Curb & Apex tab open and click on it once, because browsers block sound until you do.
 - **Your own brake points:** set *Count down to* to *My brake points* and the spotter (and the HUD's "brake in N m") counts down only to points you chose, kept per track and car. Make them on each track's page under *Tracks → Brake points*:
   - **Mark with button:** set a wheel or button-box button (or a keyboard shortcut, desktop app only) in Settings, switch "Mark with button" on, and on a slow lap press it where you want to brake at full speed. Each press beeps; a press within 25 m of a point moves it.
   - **Record from my braking:** drive one full lap; every point where you start braking (brake over 10 %) becomes a brake point, replacing that car's points. A beep marks the start and the save.
@@ -301,13 +302,13 @@ A voice or beeps count down to each braking point while you drive: "three, two, 
 
 ## Backup, export, diagnostics and updates (Settings)
 
-- **Backup and restore:** *Back up now* writes one zip to `data\backups`: laps, sessions, reports, brake points, saved AI answers, Race tab presets and settings. Track and car caches (Paddock rebuilds them), logs and disabled mods are left out. Your Gemini key and saved server passwords are left out too, unless you tick *Include my Gemini key and server passwords*. *Save as…* copies a backup elsewhere, and *Add a backup file…* brings one in from another PC.
-  - *Restore* checks the backup, first makes a backup of your current data (listed as *made before a restore*; it never holds your key, passwords or sign-in), then restarts Paddock and swaps the files before the database is opened. Your current secrets always win: a restore never replaces your Gemini key, a saved server password or your leaderboard sign-in (backups never hold it); it only fills in a key or password you do not have, and saved servers missing from the backup are kept.
+- **Backup and restore:** *Back up now* writes one zip to `data\backups`: laps, sessions, reports, brake points, saved AI answers, Race tab presets and settings. Track and car caches (Curb & Apex rebuilds them), logs and disabled mods are left out. Your Gemini key and saved server passwords are left out too, unless you tick *Include my Gemini key and server passwords*. *Save as…* copies a backup elsewhere, and *Add a backup file…* brings one in from another PC.
+  - *Restore* checks the backup, first makes a backup of your current data (listed as *made before a restore*; it never holds your key, passwords or sign-in), then restarts Curb & Apex and swaps the files before the database is opened. Your current secrets always win: a restore never replaces your Gemini key, a saved server password or your leaderboard sign-in (backups never hold it); it only fills in a key or password you do not have, and saved servers missing from the backup are kept.
   - Backing up and restoring are refused while you are on track, because they would stall the lap recording.
   - **Scheduled backups** (off until you switch them on): daily or weekly, only while you are not driving, never with your key, passwords or sign-in. Each one is checked after it is made, and older scheduled ones are deleted once a newer one checks out. *Verify* checks any backup.
 - **Export:** laps and sessions as CSV files for a spreadsheet.
 - **Diagnostics:** *Copy for a bug report* gives the version, the data and game folders, HUD and loader state, which readings are checked, and the end of the log. Your Gemini key, server passwords, driver name and Windows user folder are taken out.
-- **Updates:** once a day Paddock asks GitHub whether a newer version is out, and shows *Update available* with a link (a dot on Settings). It never downloads or installs anything. Switch it off with *Check once a day*.
+- **Updates:** once a day Curb & Apex asks GitHub whether a newer version is out, and shows *Update available* with a link (a dot on Settings). It never downloads or installs anything. Switch it off with *Check once a day*.
 
 ## Data
 
@@ -322,7 +323,7 @@ Everything lives in `data\` (for the desktop app: next to the `.exe`; `ACEVO_DAT
 | `game-catalogue.json`, `game-applied.json` | what the HUD read in game: track lists per session type, AI cars, the last applied settings |
 | `mods.json`, `mods-disabled\`, `mod-uploads\` | Mods tab manifest, disabled mods' files, uploads in progress |
 | `backups\` | your backups (zip); `restore-pending\` exists only between asking for a restore and the restart |
-| `update-check.json` | when Paddock last asked GitHub for updates, and the answer |
+| `update-check.json` | when Curb & Apex last asked GitHub for updates, and the answer |
 | `trackcache\`, `carcache\` | parsed track models, car catalogue and thumbnails (safe to delete) |
 | `logs\`, `window.json`, `electron\` | desktop app only: log, window position, browser cache |
 
@@ -375,9 +376,9 @@ If a value looks wrong, fix its offset in the `OFFSETS` table at the top of `src
 
 ## Privacy
 
-Everything stays on your PC. Paddock contacts these services:
+Everything stays on your PC. Curb & Apex contacts these services:
 
-- **GitHub**, once a day, to see whether a newer Paddock is out: one request for the project's list of releases, with nothing about you in it. Switch it off in *Settings → Updates*.
+- **GitHub**, once a day, to see whether a newer Curb & Apex is out: one request for the project's list of releases, with nothing about you in it. Switch it off in *Settings → Updates*.
 - **The leaderboard server** (Cloudflare), to show the boards. Only when you sign in with Steam and switch sending on does it get your Steam ID and name, your best laps with their conditions and, unless switched off, their light telemetry. The login token is kept in `data\settings.json` and only sent over https.
 - **Google Gemini**, only when you ask the AI coach or the AI setup engineer and have added your own API key: the compact per-corner summary of a lap, a summary of your history on one track and car (Coach page), or a setup's values with your description of the car and a summary of your laps on that track. Your key is stored in `data\settings.json`, which is never part of the repository or the release.
 
@@ -395,12 +396,12 @@ Before a pull request, run **`npm run verify`** (on a clean checkout: `npm ci` f
 | `npm run test:browser` | the pages in headless Edge or Chrome: open a session, compare laps, import lap files, change a setting, keyboard navigation (skipped without a browser) |
 
 They all use temporary folders and need neither the game, nor your `data\`, nor a network service or an AI key. The same checks are set up to run on GitHub for every push and pull request (`.github/workflows/ci.yml`).
-Before a release, `npm run smoke:packaged -- --build` builds the desktop app and starts it once with scratch data and game folders (it skips when port 8080 is in use: quit Paddock first). Where the test data comes from: `test/fixtures/README.md`.
+Before a release, `npm run smoke:packaged -- --build` builds the desktop app and starts it once with scratch data and game folders (it skips when port 8080 is in use: quit Curb & Apex first). Where the test data comes from: `test/fixtures/README.md`.
 Project documentation (architecture, decisions, design notes) is in [docs/](docs/).
 
 ## Support the project
 
-Paddock is free and open source. If it helps you find time on track, you can support its development on **[Ko-fi ☕ ko-fi.com/kulyk](https://ko-fi.com/kulyk)**. Thank you!
+Curb & Apex is free and open source. If it helps you find time on track, you can support its development on **[Ko-fi ☕ ko-fi.com/kulyk](https://ko-fi.com/kulyk)**. Thank you!
 
 ## Credits
 

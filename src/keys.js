@@ -8,7 +8,7 @@
 // Safety:
 //   - by default a key is only sent while AC EVO is the window in front (a tap meant for the game must never type into
 //     a chat window or the desktop); the tablet is told why when it is refused
-//   - every key held down is released when its device goes away (tablet closed, Wi-Fi lost), when Paddock quits, and
+//   - every key held down is released when its device goes away (tablet closed, Wi-Fi lost), when Curb & Apex quits, and
 //     after HOLD_MAX_MS at the latest, so a key can never stay stuck down
 //   - only keys from the table below; a spec is parsed and checked before anything is sent
 // A game running as administrator does not accept input from a program that is not (Windows UIPI): SendInput then
@@ -56,7 +56,7 @@ const canon = (t) => { const l = t.toLowerCase(); return ALIAS[l] ?? lower.get(l
 
 /** Every key name a button may use (for the page's list). */
 export const KEY_NAMES = Object.keys(KEYS);
-/** The name of a VK ('PageUp'), or null when Paddock has no name for it. */
+/** The name of a VK ('PageUp'), or null when Curb & Apex has no name for it. */
 export const vkName = (vk) => BY_VK.get(vk) ?? null;
 /** 'Ctrl+PageUp' for {vk, mods: [vk...]}; null when a key has no name. */
 export function specOf(vk, mods = []) {
@@ -153,7 +153,7 @@ export function foregroundExe() {
 function sendInputs(list, up) {
   if (process.platform !== 'win32') throw new Error('Key presses work on Windows only');
   const n = api().send(list.length, inputs(list, up), INPUT_SIZE);
-  if (n !== list.length) throw new Error('Windows did not accept the key press. If AC EVO runs as administrator, run Paddock as administrator too.');
+  if (n !== list.length) throw new Error('Windows did not accept the key press. If AC EVO runs as administrator, run Curb & Apex as administrator too.');
 }
 
 /**

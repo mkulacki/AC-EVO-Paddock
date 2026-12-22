@@ -18,7 +18,7 @@ Settings → Backup and restore → **Scheduled backups**. Built on `src/backup.
 | A failed check | The new backup is deleted (it cannot be trusted), the older ones stay, and Home and Settings say why (OD-PL-78). |
 | Never fills the disk | A run needs `2 × (database + small files) + 1 GiB` free on the drive (`fs.statfsSync`); otherwise it is skipped with a notice on Home and in Settings (OD-PL-76). Temp files (`.backup-*`, `.verify-*`) are removed on failure and at the next start. |
 | No cloud folder by surprise | When the backups folder is inside OneDrive (by the `OneDrive*` environment folders or a folder name), Dropbox, Google Drive, iCloud Drive, pCloud, MEGA, Nextcloud, ownCloud, Box or Sync.com, scheduled runs are skipped with a notice unless the driver ticks **Back up there anyway** (OD-PL-77). Manual backups are unchanged. |
-| Retention | After a new scheduled backup verified, only the newest `keep` **verified scheduled** backups this install made (named `…-scheduled.zip` / `…-scheduled-2.zip`) stay. Manual, imported (also a scheduled backup imported from another PC, which keeps its manifest reason) and before-restore backups are never deleted by Paddock. |
+| Retention | After a new scheduled backup verified, only the newest `keep` **verified scheduled** backups this install made (named `…-scheduled.zip` / `…-scheduled-2.zip`) stay. Manual, imported (also a scheduled backup imported from another PC, which keeps its manifest reason) and before-restore backups are never deleted by Curb & Apex. |
 | Any backup | **Verify** on each row runs the same check on demand; the result (verified / check failed) is kept in `data\backups\schedule.json` with the schedule's last run and skip. |
 
 **Storage forecast** (same card): the laps database size, laps per 30 days and growth per 30 days (laps of the last
@@ -62,13 +62,13 @@ Session report → **Save as HTML…**: one `.html` file that opens in any brows
 
 Settings → **Demo → Try the demo** (desktop app; `npm run demo` from source).
 
-- Paddock starts again with `--demo`. `src/db.js` then uses `data\demo` as the data folder: its own laps database,
+- Curb & Apex starts again with `--demo`. `src/db.js` then uses `data\demo` as the data folder: its own laps database,
   settings, backups and journal. The driver's `telemetry.db` is not opened, so demo laps can never be mixed into real
   laps, stats, goals, backups or the leaderboard (OD-PL-81).
 - The first demo start adds two synthetic sessions (6 and 8 laps, two days and one day ago, driver "Demo driver") with
   their reports; the mock car (`src/mock.js`, a fictional circuit) then drives live, in real time, so the live pages,
   the desktop overlay and the spotter can be watched.
-- Every page shows a **Demo** banner with **Leave the demo** (starts Paddock again normally).
+- Every page shows a **Demo** banner with **Leave the demo** (starts Curb & Apex again normally).
 - Refused in the demo (409): starting the game and the Race tab, writing setups, the Mods tab, the HUD and loader
   installs, every leaderboard action, restores, backup uploads and lap imports. No scheduled backups, no update check
   (a mock run), no in-game HUD bridge.

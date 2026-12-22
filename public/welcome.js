@@ -27,7 +27,7 @@ export async function viewWelcome(view, params, cleanup) {
     ? `<span class="badge">Skipped</span> <button class="small ghost" data-unskip="${k}">Undo</button>`
     : `<button class="small ghost" data-skip="${k}">${label}</button>`);
   const body = {
-    game: () => `<p>Paddock reads AC EVO's own files: its user folder (settings, setups, the game version) and its install (car and track names, maps). Both are found by themselves.</p>
+    game: () => `<p>Curb & Apex reads AC EVO's own files: its user folder (settings, setups, the game version) and its install (car and track names, maps). Both are found by themselves.</p>
       <ul class="wz-checks">
         <li>${yes(o.game.aceFound, "AC EVO's user folder found", "AC EVO's user folder not found")}</li>
         <li>${yes(o.game.contentFound, 'AC EVO install found (cars, tracks, maps)', 'AC EVO install not found (car and track names and maps are missing)')}</li></ul>
@@ -36,21 +36,21 @@ export async function viewWelcome(view, params, cleanup) {
           <li>If the game is installed somewhere unusual, set the folders in <a href="#/settings">Settings</a> (AC EVO folder, game files folder).</li>
           <li>Then press <b>Check again</b>.</li></ol>`}
       <div class="row" style="margin-top:10px"><button class="small" data-recheck>Check again</button></div>`,
-    health: () => `<p>Whether Paddock and AC EVO are talking. Most parts show <b>Off</b> until the game runs: that is fine.</p>
+    health: () => `<p>Whether Curb & Apex and AC EVO are talking. Most parts show <b>Off</b> until the game runs: that is fine.</p>
       <ul class="health-list" id="wzHealth"><li class="muted">Checking…</li></ul>
       <div class="row" style="margin-top:10px"><button class="small" data-recheck>Check again</button><span class="spacer"></span><a href="#/game">Game page ›</a></div>`,
-    privacy: () => `<p><b>Everything stays on this computer</b>: your laps, reports, notes, setups and settings are kept in Paddock's <code>data</code> folder. Recording, analysis, reports, goals and the HUD all work offline, without an account.</p>
+    privacy: () => `<p><b>Everything stays on this computer</b>: your laps, reports, notes, setups and settings are kept in Curb & Apex's <code>data</code> folder. Recording, analysis, reports, goals and the HUD all work offline, without an account.</p>
       <p>These are optional. Each is off until you set it up, and you can skip it here.</p>
       <div class="wz-opt"><div><b>AI coach (Google Gemini)</b> ${o.services.ai ? '<span class="badge">Key set</span>' : '<span class="badge">Off</span>'}
           <p class="muted s">Needs your own free Gemini API key. Only when you ask (debrief, coach, setup engineer) a summary of the lap numbers is sent to Google. Nothing is sent without a key.</p></div>
         <div class="row">${o.services.ai ? '' : '<a href="#/settings"><button class="small">Add a key in Settings</button></a>'}${skipBtn('ai', 'Skip the AI')}</div></div>
       <div class="wz-opt"><div><b>Online leaderboards</b> ${o.services.boardShare ? '<span class="badge">Sharing on</span>' : '<span class="badge">Off</span>'}
-          <p class="muted s">Sign in with Steam to send your best lap per car and track (and, if you choose, its light telemetry) to the Paddock leaderboard. Off unless you turn it on.</p></div>
+          <p class="muted s">Sign in with Steam to send your best lap per car and track (and, if you choose, its light telemetry) to the Curb & Apex leaderboard. Off unless you turn it on.</p></div>
         <div class="row"><a href="#/leaderboard"><button class="small">Leaderboards</button></a>${skipBtn('online', 'Skip online')}</div></div>
-      <div class="wz-opt"><div><b>Game mods: the Paddock HUD</b> ${o.hud ? `<span class="badge">${esc(hudText(o.hud))}</span>` : ''}
-          <p class="muted s">The in-game HUD (with the ACE UI App Loader it needs) is copied into AC EVO's folder while the game is closed. Skip it and Paddock puts nothing into the game folder (a HUD already there stays; the Mods tab removes it). Turn it on again in Settings → In-game HUD.</p></div>
+      <div class="wz-opt"><div><b>Game mods: the Curb & Apex HUD</b> ${o.hud ? `<span class="badge">${esc(hudText(o.hud))}</span>` : ''}
+          <p class="muted s">The in-game HUD (with the ACE UI App Loader it needs) is copied into AC EVO's folder while the game is closed. Skip it and Curb & Apex puts nothing into the game folder (a HUD already there stays; the Mods tab removes it). Turn it on again in Settings → In-game HUD.</p></div>
         <div class="row"><a href="#/mods"><button class="small">Mods</button></a>${skipBtn('mods', 'Skip game mods')}</div></div>
-      <p class="muted s" style="margin:10px 0 0">Also: ${o.services.updateCheck ? 'once a day Paddock asks GitHub whether a newer version is out (nothing about you is sent; switch it off in Settings → Updates).' : 'the daily update check is off.'}</p>`,
+      <p class="muted s" style="margin:10px 0 0">Also: ${o.services.updateCheck ? 'once a day Curb & Apex asks GitHub whether a newer version is out (nothing about you is sent; switch it off in Settings → Updates).' : 'the daily update check is off.'}</p>`,
     drive: () => `<p>Start AC EVO, drive a few laps (3 or more give a full session report). Every lap you finish is saved when you cross the line.</p>
       <ol class="hsteps"><li>Set up a session on the <a href="#/race">Race</a> tab, or start AC EVO from Steam and pick one in the game.</li>
         <li>Drive. The dot at the bottom of the sidebar turns to <b>Recording</b> while you are on track.</li></ol>
@@ -113,6 +113,6 @@ export async function viewWelcome(view, params, cleanup) {
 
 const lapsText = (l) => (l.own ? `${l.own} lap${l.own === 1 ? '' : 's'} recorded so far, ${l.valid} valid. Go on to the next step when you are ready.` : 'No lap recorded yet. You can go on and come back to this guide later (Settings or Ctrl+K).');
 function hudText(h) {
-  if (h.removed) return 'Off: not installed by Paddock';
+  if (h.removed) return 'Off: not installed by Curb & Apex';
   return { current: 'Installed', outdated: 'Update waiting', missing: 'Installed when the game is closed', 'no-game': 'Waits for AC EVO', newer: 'Installed (newer)' }[h.state] || 'Not known';
 }

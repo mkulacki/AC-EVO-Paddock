@@ -1,4 +1,4 @@
-// Race tab: pick a car, a track and a session type, press Start, and the Paddock HUD sets it all up in the
+// Race tab: pick a car, a track and a session type, press Start, and the Curb & Apex HUD sets it all up in the
 // game and starts it (also from a closed game, or while another session is running). Cars (specs,
 // pictures) and tracks come from AC EVO's own files; the session types and their limits are the game's own.
 import { $, esc, api, post, fmt, prettyName, askText } from './util.js';
@@ -85,7 +85,7 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
     game = g;
     const L = g.launch, box = $('#rLaunch');
     if (!box) return;
-    const waiting = !g.running ? 'Waiting for the game to start…' : g.inSession ? 'A session is running in the game. Leave it (Esc, then Quit session) and the Paddock HUD carries on.' : 'Waiting for the Paddock HUD on the game\'s menu…';
+    const waiting = !g.running ? 'Waiting for the game to start…' : g.inSession ? 'A session is running in the game. Leave it (Esc, then Quit session) and the Curb & Apex HUD carries on.' : 'Waiting for the Curb & Apex HUD on the game\'s menu…';
     // only while a start is in progress: no "last start" panel afterwards (a failed start still says why, next to Start)
     box.innerHTML = L.order ? `<div class="card" style="margin:0">
       <div class="row"><span class="spinner"></span><b>${L.order.kind === 'solo' ? 'Starting' : 'Reading the game'}</b><span class="muted">${esc(L.order.summary || '')}</span>
@@ -212,7 +212,7 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
         <button id="rRand" title="random car and track (and conditions, if ticked)">🎲 Random</button>
         <label class="rand-cond" title="also pick a random time of day and weather; unticked keeps the conditions set above"><input type="checkbox" id="rRandCond" ${randCond() ? 'checked' : ''}> Random conditions</label>
         <button id="rSave">Save preset</button>
-        <label class="rand-cond" title="the Paddock HUD presses Drive on the pit screen, so you go straight into the car (for every start from Paddock)"><input type="checkbox" id="rDrive" ${data.autoDrive ? 'checked' : ''}> Drive straight away</label>
+        <label class="rand-cond" title="the Curb & Apex HUD presses Drive on the pit screen, so you go straight into the car (for every start from Curb & Apex)"><input type="checkbox" id="rDrive" ${data.autoDrive ? 'checked' : ''}> Drive straight away</label>
         <button class="primary big" id="rGo" ${blocked ? 'disabled' : ''}>Start ${esc(m.label)}</button>
       </div>
       ${presetsCard()}
@@ -273,7 +273,7 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
         s = { ...s, endSession: true };
       }
       const r = await post('/api/race/launch', s);
-      msg(g?.inSession ? 'Ending the running session, then starting…' : r.started ? r.msg : 'The game is running: the Paddock HUD starts the session from its menu.');      window.scrollTo({ top: 0, behavior: 'smooth' });
+      msg(g?.inSession ? 'Ending the running session, then starting…' : r.started ? r.msg : 'The game is running: the Curb & Apex HUD starts the session from its menu.');      window.scrollTo({ top: 0, behavior: 'smooth' });
       poll();
     } catch (e) { msg(e.message, true); }
   }

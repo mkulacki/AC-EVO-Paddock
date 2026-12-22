@@ -1,10 +1,10 @@
-// Paddock tablet dash (served by src/dash.js on the home network). Pairing with the PIN Paddock shows, then three
-// screens: Drive (live car data), Buttons (AC EVO controls) and Paddock (the sidebar's Live switches).
+// Curb & Apex tablet dash (served by src/dash.js on the home network). Pairing with the PIN Curb & Apex shows, then three
+// screens: Drive (live car data), Buttons (AC EVO controls) and Curb & Apex (the sidebar's Live switches).
 // The device key is an HttpOnly cookie: this script never sees it.
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SCREEN_KEY = 'paddockDash.screen';
-// the Paddock dash Android app (android/) shows this page in a WebView and adds "PaddockDash/<version>" to the user agent
+// the Curb & Apex dash Android app (android/) shows this page in a WebView and adds "PaddockDash/<version>" to the user agent
 const IN_APP = /\bPaddockDash\//.test(navigator.userAgent);
 const ANDROID = /\bAndroid\b/i.test(navigator.userAgent);
 const APP_OFFER_KEY = 'paddockDash.appOffer'; // '1' from the first pairing in a browser until the app took over or the driver said no
@@ -69,7 +69,7 @@ function go(i, { save = true } = {}) {
 $('#tabs').innerHTML = screens.map((s, i) => `<button data-i="${i}">${esc(s.dataset.name)}</button>`).join('');
 $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(Number(b.dataset.i)); });
 // swipe: anywhere on the dash, the tab bar and the buttons included. A swipe never presses a button: tap buttons act
-// when the finger lifts without having moved, Paddock's tiles on their click. Only a hold button (it acts the moment it
+// when the finger lifts without having moved, Curb & Apex's tiles on their click. Only a hold button (it acts the moment it
 // is touched) can't start a swipe.
 const swipe = { id: null, sx: 0, sy: 0, t0: 0, dx: 0, on: false, until: 0 };
 {
@@ -178,10 +178,10 @@ function drawButtons() {
   const list = config?.buttons || [];
   g.innerHTML = list.length ? list.map((b) => {
     const none = (b.kind === 'game' && !b.key);
-    const sub = b.kind === 'paddock' ? 'Paddock' : none ? 'No key in AC EVO' : b.key;
+    const sub = b.kind === 'paddock' ? 'Curb & Apex' : none ? 'No key in AC EVO' : b.key;
     const tone = /^[a-z]+$/.test(b.tone || '') ? b.tone : 'key';
     return `<button class="tile cap t-${tone}${none ? ' none' : ''}" data-btn="${esc(b.id)}" data-mode="${b.mode}">${b.mode === 'hold' ? '<i class="hold">Hold</i>' : ''}<b>${esc(b.label)}</b><small>${esc(sub)}</small></button>`;
-  }).join('') : '<p class="muted">No buttons yet: add them in Paddock (Tablet dash).</p>';
+  }).join('') : '<p class="muted">No buttons yet: add them in Curb & Apex (Tablet dash).</p>';
   layoutGrids();
 }
 // a button that acted stays lit a moment, so even a quick tap is seen (the finger hides it while it is down)
@@ -231,7 +231,7 @@ async function press(id, phase, el) {
   g.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press must not open a menu
 }
 
-// ---------------------------------------------------------------- Paddock
+// ---------------------------------------------------------------- Curb & Apex
 let sw = null;
 const TARGETS = ['next', 'p1', 'off'], TARGET_LBL = { next: 'Next driver', p1: 'P1', off: 'Off' };
 function padTiles() {
@@ -258,7 +258,7 @@ let padActs = new Map();
 function drawPaddock() {
   const tiles = padTiles();
   padActs = new Map(tiles.map((x) => [x.id, x.act]));
-  // switches: dark keys with a status light; one-shot actions: Paddock's lime
+  // switches: dark keys with a status light; one-shot actions: Curb & Apex's lime
   $('#padGrid').innerHTML = tiles.map((x) => {
     const sw = 'on' in x;
     const cls = sw ? `t-key sw${x.on ? ' on' : ''}${x.warn ? ' warn' : ''}` : 't-paddock';
@@ -288,9 +288,9 @@ const fmt = (ms) => {
 };
 const set = (id, v) => { const el = document.getElementById(id); if (el.textContent !== v) el.textContent = v; };
 let lastFrameAt = 0;
-// why there is no live data (Paddock's telemetry state: src/recorder.js, src/server.js)
+// why there is no live data (Curb & Apex's telemetry state: src/recorder.js, src/server.js)
 const WHY = { pause: 'Paused', replay: 'Replay', menu: 'In the menus', 'game not running': 'AC EVO is not running',
-  'waiting for game': 'Waiting for AC EVO', 'recording off': 'Paddock is not reading telemetry: see Paddock' };
+  'waiting for game': 'Waiting for AC EVO', 'recording off': 'Curb & Apex is not reading telemetry: see Curb & Apex' };
 function drawFrame(f) {
   lastFrameAt = Date.now();
   const live = f.game === 'live' && f.speed != null;
@@ -345,7 +345,7 @@ function startLive() {
   es.addEventListener('screen', (e) => go(cur + (JSON.parse(e.data).dir || 1)));
   es.onerror = async () => {
     $('#conn').className = 'dot';
-    // gone for good (device removed) or Paddock closed? EventSource retries by itself either way
+    // gone for good (device removed) or Curb & Apex closed? EventSource retries by itself either way
     try { await call('/api/me'); } catch (err) { if (err.status === 401) showPair('This device is no longer paired. Pair it again.'); }
   };
   watch = setInterval(() => { $('#conn').className = `dot${es?.readyState === 1 ? (Date.now() - lastFrameAt < 2000 ? ' ok' : ' wait') : ''}`; }, 500);
@@ -370,7 +370,7 @@ async function start(appMessage = '') {
     call('/api/screen', { screen: screenInfo() }).catch(() => {});
   } catch (e) {
     if (e.status === 401) showPair();
-    else { showPair(`Paddock is not reachable: ${e.message}`); setTimeout(start, 3000); }
+    else { showPair(`Curb & Apex is not reachable: ${e.message}`); setTimeout(start, 3000); }
   }
 }
 

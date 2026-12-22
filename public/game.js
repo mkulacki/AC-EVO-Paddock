@@ -1,4 +1,4 @@
-// Game page (#/game): AC EVO, App Loader and Paddock HUD status, launch progress. Split from app.js.
+// Game page (#/game): AC EVO, App Loader and Curb & Apex HUD status, launch progress. Split from app.js.
 import { $, esc, api, post, fmt, prettyName } from './util.js';
 
 // the recorder's state in plain words
@@ -6,8 +6,8 @@ export const STATUS_TEXT = {
   offline: "AC EVO isn't running", 'waiting for game': "AC EVO isn't running", 'game not running': "AC EVO isn't running",
   menu: 'AC EVO is in the menus', off: 'AC EVO is in the menus', pause: 'Paused', replay: 'Watching a replay',
   live: 'On track', unknown: 'AC EVO is running',
-  'free roam': 'Free Roam: Paddock is not recording and the HUD is off', // src/freeroam.js
-  'recording off': 'Recording off: your data is from a newer Paddock. Install it to record', // D-PL5-19 (src/db.js blocked)
+  'free roam': 'Free Roam: Curb & Apex is not recording and the HUD is off', // src/freeroam.js
+  'recording off': 'Recording off: your data is from a newer Curb & Apex. Install it to record', // D-PL5-19 (src/db.js blocked)
 };
 
 // the state of a health check in words (colour is never the only sign)
@@ -30,7 +30,7 @@ export function healthItemsHtml(h, open = new Set()) {
 
 // ================================================================== GAME
 export async function viewGame(view, cleanup) {
-  view.innerHTML = `<div class="race-head"><div><h1>Game</h1><div class="sub">AC EVO, the telemetry feed and the in-game parts Paddock looks after.</div></div><span class="spacer"></span>
+  view.innerHTML = `<div class="race-head"><div><h1>Game</h1><div class="sub">AC EVO, the telemetry feed and the in-game parts Curb & Apex looks after.</div></div><span class="spacer"></span>
       <button class="primary" id="gLaunch">Start AC EVO</button></div>
       <div id="gMsg"></div>
       <div id="gStatus" class="game-tiles"><div class="card game-tile state-loading"><span class="k">AC EVO</span><div class="v">Checking…</div></div></div>
@@ -39,14 +39,14 @@ export async function viewGame(view, cleanup) {
       <p class="muted">Set up a session (type, car, track, conditions, AI grid) or join a server in the <a href="#/race">Race</a> tab.</p>
       <div id="gLaunchState"></div></div>`;
 
-  // the ACE UI App Loader's state in plain words (Paddock installs it by itself): [ok, text]
+  // the ACE UI App Loader's state in plain words (Curb & Apex installs it by itself): [ok, text]
   const loaderLine = (l) => {
     if (!l) return [false, 'unknown'];
     const v = l.variant === 'alternate' ? `${l.bundled} (alternate build)` : l.bundled;
-    if (l.gameMatch === false) return [false, `built for AC EVO ${l.builtFor}, but the game is ${l.game}: ${l.gameBehind ? 'update AC EVO in Steam; Paddock puts the new loader in once the game has run on the new version and is closed' : 'update Paddock'}${l.installed ? '' : ' (the loader is not installed)'}`];
+    if (l.gameMatch === false) return [false, `built for AC EVO ${l.builtFor}, but the game is ${l.game}: ${l.gameBehind ? 'update AC EVO in Steam; Curb & Apex puts the new loader in once the game has run on the new version and is closed' : 'update Curb & Apex'}${l.installed ? '' : ' (the loader is not installed)'}`];
     if (l.state === 'current') return [true, `installed, ${v}`];
-    if (l.removed) return [false, `${l.installed ? 'not the one Paddock ships' : 'removed'} (disabled or deleted in the Mods tab, so Paddock leaves it alone)`];
-    if (l.state === 'missing' || l.state === 'other') return [false, `${l.state === 'missing' ? 'missing' : 'a different version'}: Paddock installs ${l.bundled} as soon as AC EVO is closed`];
+    if (l.removed) return [false, `${l.installed ? 'not the one Curb & Apex ships' : 'removed'} (disabled or deleted in the Mods tab, so Curb & Apex leaves it alone)`];
+    if (l.state === 'missing' || l.state === 'other') return [false, `${l.state === 'missing' ? 'missing' : 'a different version'}: Curb & Apex installs ${l.bundled} as soon as AC EVO is closed`];
     if (l.state === 'no-game') return [false, 'AC EVO has not been started yet'];
     return [false, l.state];
   };
@@ -62,7 +62,7 @@ export async function viewGame(view, cleanup) {
     const open = new Set([...box.querySelectorAll('details[open][data-id]')].map((d) => d.dataset.id)); // redrawn every 2 s: keep open ones open
     box.innerHTML = `<div class="row"><h2 style="margin:0">Integration health</h2><span class="spacer"></span><span class="health-tag st-${esc(h.worst)}">${HEALTH_TAG[h.worst] || ''}</span></div>
       <ul class="health-list">${healthItemsHtml(h, open)}</ul>
-      <p class="hint" style="margin:8px 0 0">From what Paddock already knows: nothing is sent over the internet to fill this in. For a bug report, copy <a href="#/settings">Settings → Diagnostics</a>.</p>`;
+      <p class="hint" style="margin:8px 0 0">From what Curb & Apex already knows: nothing is sent over the internet to fill this in. For a bug report, copy <a href="#/settings">Settings → Diagnostics</a>.</p>`;
   }
 
   async function refresh() {
@@ -78,10 +78,10 @@ export async function viewGame(view, cleanup) {
     $('#gStatus').innerHTML = [
       tile('AC EVO', g.running ? 'ok' : 'bad', g.running ? 'Running' : 'Not running', g.version ? `Version ${esc(g.version)}` : g.running ? 'Version not known yet' : 'Start it here or from Steam'),
       tile('Telemetry', onTrack ? 'ok' : g.running ? 'warn' : '', onTrack ? 'Live' : 'Waiting',
-        `${onTrack ? `${esc(prettyName(live.car))} at ${esc(prettyName(live.track))} ${esc(live.layout || '')}, lap time ${fmt(live.lapTimeMs)}` : esc(STATUS_TEXT[t.status] || t.status)}. ${t.savedLaps} lap${t.savedLaps === 1 ? '' : 's'} saved since Paddock started`),
+        `${onTrack ? `${esc(prettyName(live.car))} at ${esc(prettyName(live.track))} ${esc(live.layout || '')}, lap time ${fmt(live.lapTimeMs)}` : esc(STATUS_TEXT[t.status] || t.status)}. ${t.savedLaps} lap${t.savedLaps === 1 ? '' : 's'} saved since Curb & Apex started`),
       tile('ACE UI App Loader', lok ? 'ok' : 'warn', lok ? 'Installed' : 'Needs a look', esc(lok ? ltxt.replace(/^installed, /, 'Version ') : ltxt)),
-      tile('Paddock HUD', g.hudVersion ? (hudLive || !g.running ? 'ok' : 'warn') : 'bad', g.hudVersion ? 'Installed' : 'Not installed',
-        g.hudVersion ? `${esc(g.hudVersion)}. Data feed ${yesNo(hudLive, 'updating', 'stopped')}` : 'Paddock installs it as soon as AC EVO is closed; see the <a href="#/mods">Mods</a> tab'),
+      tile('Curb & Apex HUD', g.hudVersion ? (hudLive || !g.running ? 'ok' : 'warn') : 'bad', g.hudVersion ? 'Installed' : 'Not installed',
+        g.hudVersion ? `${esc(g.hudVersion)}. Data feed ${yesNo(hudLive, 'updating', 'stopped')}` : 'Curb & Apex installs it as soon as AC EVO is closed; see the <a href="#/mods">Mods</a> tab'),
     ].join('');
     $('#gLaunch').textContent = g.running ? 'AC EVO is running' : 'Start AC EVO';
     $('#gLaunch').disabled = g.running;

@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Finds Paddock on the home network: broadcasts "PADDOCK_DASH_DISCOVER" over UDP to the dash's port, and Paddock
+ * Finds Curb & Apex on the home network: broadcasts "PADDOCK_DASH_DISCOVER" over UDP to the dash's port, and Curb & Apex
  * (src/dash.js, startDiscovery) answers {"paddock":"dash","port":8090,"name":"<PC name>"}. Asks every few seconds
  * while running and reports what answered, on the main thread.
  */
@@ -95,7 +95,7 @@ final class Discovery {
                     if (name.length() > 40) name = name.substring(0, 40);
                     String address = p.getAddress().getHostAddress() + ":" + port;
                     found.put(address, new Found(address, name));
-                } catch (Exception ignored) { /* not an answer from Paddock */ }
+                } catch (Exception ignored) { /* not an answer from Curb & Apex */ }
             }
         } catch (Exception ignored) { /* no network: nothing found this time */ }
         return new ArrayList<>(found.values());

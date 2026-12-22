@@ -1,7 +1,7 @@
 // Achievements (P9, decision D3): milestones worked out from your own laps, sessions, goals and race weekends.
 // Nothing is stored: every achievement is recomputed from the data, with the time it was reached (the lap or session
 // that crossed the line). Locked ones show how far you are. Only verified core telemetry is used (lap times, the
-// game's valid flag, track length), plus your goals and the race weekends Paddock started.
+// game's valid flag, track length), plus your goals and the race weekends Curb & Apex started.
 import * as db from './db.js';
 import { consistencyOf } from './report.js';
 
@@ -10,7 +10,7 @@ const dayKey = (t) => { const d = new Date(t); return `${d.getFullYear()}-${d.ge
 // [id, group, title, what it takes, need, measure]. measure(state) gives the events (times) at which the counter
 // went up, oldest first: the achievement is reached at events[need - 1].
 const LADDERS = [
-  ['laps', 'Laps', [[1, 'First lap', 'Drive your first lap with Paddock running'], [100, 'Century', 'Drive 100 laps'], [500, 'Regular', 'Drive 500 laps'], [1000, 'Thousand laps', 'Drive 1000 laps'], [2500, 'Iron driver', 'Drive 2500 laps']], (s) => s.lapTimes],
+  ['laps', 'Laps', [[1, 'First lap', 'Drive your first lap with Curb & Apex running'], [100, 'Century', 'Drive 100 laps'], [500, 'Regular', 'Drive 500 laps'], [1000, 'Thousand laps', 'Drive 1000 laps'], [2500, 'Iron driver', 'Drive 2500 laps']], (s) => s.lapTimes],
   ['valid', 'Laps', [[1, 'Clean start', 'Drive your first valid lap']], (s) => s.validTimes],
   ['km', 'Distance', [[100, '100 km', 'Drive 100 km in saved laps'], [1000, '1000 km', 'Drive 1000 km in saved laps'], [5000, '5000 km', 'Drive 5000 km in saved laps']], (s) => s.kmTimes],
   ['tracks', 'Variety', [[3, 'Explorer', 'Drive 3 different track layouts'], [10, 'Globetrotter', 'Drive 10 different track layouts']], (s) => s.trackTimes],
@@ -22,7 +22,7 @@ const LADDERS = [
   ['consistency', 'Consistency', [[80, 'Metronome', 'A session with a consistency score of 80 or more'], [90, 'Like clockwork', 'A session with a consistency score of 90 or more']], (s) => s.scoreTimes],
   ['goals', 'Goals', [[1, 'Goal getter', 'Meet a goal you set'], [10, 'Achiever', 'Meet 10 goals']], (s) => s.goalTimes],
   ['challenges', 'Goals', [[1, 'Challenge accepted', 'Finish a challenge before its deadline'], [5, 'Challenger', 'Finish 5 challenges before their deadline']], (s) => s.challengeTimes],
-  ['weekends', 'Racing', [[1, 'Race weekend', 'Drive a race weekend started from Paddock'], [5, 'Season', 'Drive 5 race weekends started from Paddock']], (s) => s.weekendTimes],
+  ['weekends', 'Racing', [[1, 'Race weekend', 'Drive a race weekend started from Curb & Apex'], [5, 'Season', 'Drive 5 race weekends started from Curb & Apex']], (s) => s.weekendTimes],
 ];
 export const COUNT = LADDERS.reduce((a, l) => a + l[2].length, 0);
 

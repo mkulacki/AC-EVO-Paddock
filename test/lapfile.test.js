@@ -51,7 +51,7 @@ test('legacy and minimal files: no version, only t and d, no car data, no driver
   assert.equal(recordedAtGiven, false);
   assert.ok(Math.abs(lap.recordedAt - Date.now()) < 5000);
   assert.deepEqual(Object.keys(lap.data), ['t', 'd']);
-  // a channel a newer Paddock might add (numbers, one per sample) is kept; non-channels are dropped
+  // a channel a newer Curb & Apex might add (numbers, one per sample) is kept; non-channels are dropped
   const extra = lapfile.parseLapFile(gz({ ...o, data: { ...o.data, abs: o.data.t.map(() => 0), note: 'x' } }));
   assert.ok(extra.lap.data.abs && !('note' in extra.lap.data));
 });
@@ -69,13 +69,13 @@ test('truncated, damaged and foreign files: plain 400 messages', () => {
   refused(exported.subarray(0, exported.length >> 1), /damaged|cannot be unpacked/);
   refused(gz('{"format": "acevo-trainer-lap", "meta": {'), /not readable JSON/);
   refused(Buffer.from('hello'), /not readable JSON/);
-  refused(gz({ format: 'something-else' }), /Not a Paddock lap file/);
-  refused(gz([1, 2]), /Not a Paddock lap file/);
+  refused(gz({ format: 'something-else' }), /Not a Curb & Apex lap file/);
+  refused(gz([1, 2]), /Not a Curb & Apex lap file/);
 });
 
 test('versions: newer refused with a hint, unknown refused', () => {
   const o = fileObj();
-  refused(gz({ ...o, version: 2 }), /newer Paddock/);
+  refused(gz({ ...o, version: 2 }), /newer Curb & Apex/);
   refused(gz({ ...o, version: '1' }), /Unsupported lap file version/);
 });
 

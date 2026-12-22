@@ -49,10 +49,10 @@ import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 /**
- * Paddock dash: the tablet dash Paddock serves on the home network (src/dash.js, public/dash/), full screen.
+ * Curb & Apex dash: the tablet dash Curb & Apex serves on the home network (src/dash.js, public/dash/), full screen.
  *
  * What it adds to the page in a browser: no browser bars, the screen stays on, it finds the PC by itself (UDP,
- * Discovery) and again when the PC's address changes, and it reconnects when Wi-Fi or Paddock come back.
+ * Discovery) and again when the PC's address changes, and it reconnects when Wi-Fi or Curb & Apex come back.
  * Pairing is the page's own: a PIN, or "Open in app" on a paired browser, which opens
  * paddockdash://pair?host=<pc:port>&code=<one-time code>; the page swaps that code for this app's own device key
  * (an HttpOnly cookie in the WebView). The app has no bridge into the page and opens nothing but the PC's dash.
@@ -78,7 +78,7 @@ public class MainActivity extends Activity implements Discovery.Listener {
     private String host;     // what the WebView shows: "192.168.1.20:8090"
     private boolean loaded;  // the dash page is up
     private boolean mainError;
-    private int misses;      // checks in a row that Paddock did not answer
+    private int misses;      // checks in a row that Curb & Apex did not answer
     private boolean resumed;
     private long backAt;
 
@@ -149,7 +149,7 @@ public class MainActivity extends Activity implements Discovery.Listener {
         long t = SystemClock.uptimeMillis();
         if (t - backAt < 2000) { finish(); return; }
         backAt = t;
-        Toast.makeText(this, "Press back again to close Paddock dash", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Press back again to close Curb & Apex dash", Toast.LENGTH_SHORT).show();
     }
 
     // ------------------------------------------------------------------ where to connect
@@ -166,7 +166,7 @@ public class MainActivity extends Activity implements Discovery.Listener {
         if (host != null) return; // already showing the dash (opened again from the launcher)
         String saved = prefs.getString("host", null);
         if (saved != null) open(saved, "");
-        else { showPanel("Looking for Paddock on this network…"); startDiscovery(); }
+        else { showPanel("Looking for Curb & Apex on this network…"); startDiscovery(); }
     }
 
     private void remember(String h) { prefs.edit().putString("host", h).apply(); }
@@ -180,7 +180,7 @@ public class MainActivity extends Activity implements Discovery.Listener {
         web.loadUrl("http://" + h + "/" + fragment);
     }
 
-    /** Paddock is not answering at host: show why, look for it, and keep trying. */
+    /** Curb & Apex is not answering at host: show why, look for it, and keep trying. */
     private void lost(String why) {
         loaded = false;
         showPanel(why);
@@ -214,11 +214,11 @@ public class MainActivity extends Activity implements Discovery.Listener {
             remember(found.get(0).address);
             open(found.get(0).address, "");
         } else if (found.size() > 1) {
-            status.setText("More than one PC runs Paddock: pick yours.");
+            status.setText("More than one PC runs Curb & Apex: pick yours.");
         }
     }
 
-    // a dash that is up: is Paddock still there? (3 misses in a row: lost)
+    // a dash that is up: is Curb & Apex still there? (3 misses in a row: lost)
     private final Runnable check = new Runnable() {
         @Override public void run() {
             if (!resumed) return;
@@ -229,7 +229,7 @@ public class MainActivity extends Activity implements Discovery.Listener {
                     ui.post(() -> {
                         if (!h.equals(host) || !loaded) return;
                         if (ok) misses = 0;
-                        else if (++misses >= 3) lost("Lost Paddock at " + h + ". Looking for it…");
+                        else if (++misses >= 3) lost("Lost Curb & Apex at " + h + ". Looking for it…");
                     });
                 });
             }
@@ -237,7 +237,7 @@ public class MainActivity extends Activity implements Discovery.Listener {
         }
     };
 
-    // a dash that is down: try the same address again (Paddock restarted, Wi-Fi back)
+    // a dash that is down: try the same address again (Curb & Apex restarted, Wi-Fi back)
     private final Runnable retry = new Runnable() {
         @Override public void run() {
             if (loaded || host == null) return;
@@ -324,14 +324,14 @@ public class MainActivity extends Activity implements Discovery.Listener {
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (!r.isForMainFrame()) return;
                 mainError = true;
-                lost("Can't reach Paddock at " + host + ". Is Paddock running on your PC, with Tablet dash switched on?");
+                lost("Can't reach Curb & Apex at " + host + ". Is Curb & Apex running on your PC, with Tablet dash switched on?");
             }
 
             @Override
             public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse res) {
                 if (!r.isForMainFrame()) return;
                 mainError = true;
-                lost("Paddock at " + host + " answered " + res.getStatusCode() + ". Looking for it again…");
+                lost("Curb & Apex at " + host + " answered " + res.getStatusCode() + ". Looking for it again…");
             }
         });
     }
@@ -356,7 +356,7 @@ public class MainActivity extends Activity implements Discovery.Listener {
         box.setOrientation(LinearLayout.VERTICAL);
         col.addView(box, new LinearLayout.LayoutParams(Math.min(dp(560), getResources().getDisplayMetrics().widthPixels - 2 * pad), ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView title = text("AC EVO Paddock dash", 28, LIME);
+        TextView title = text("Curb & Apex dash", 28, LIME);
         title.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC));
         box.addView(title);
         status = text("", 18, TEXT);
@@ -371,7 +371,7 @@ public class MainActivity extends Activity implements Discovery.Listener {
         foundList.setOrientation(LinearLayout.VERTICAL);
         box.addView(foundList);
 
-        TextView hint = text("Or type the address Paddock shows under Tablet dash:", 15, MUTED);
+        TextView hint = text("Or type the address Curb & Apex shows under Tablet dash:", 15, MUTED);
         hint.setPadding(0, dp(16), 0, dp(6));
         box.addView(hint);
         LinearLayout row = new LinearLayout(this);
@@ -395,8 +395,8 @@ public class MainActivity extends Activity implements Discovery.Listener {
         row.addView(go, gp);
         box.addView(row);
 
-        TextView help = text("Paddock must be running on your PC with Tablet dash switched on, and this tablet must be on the same Wi-Fi. "
-                + "If Windows asked whether to allow AC EVO Paddock on networks, allow it on private networks.", 14, MUTED);
+        TextView help = text("Curb & Apex must be running on your PC with Tablet dash switched on, and this tablet must be on the same Wi-Fi. "
+                + "If Windows asked whether to allow Curb & Apex on networks, allow it on private networks.", 14, MUTED);
         help.setPadding(0, dp(18), 0, 0);
         box.addView(help);
         return scroll;

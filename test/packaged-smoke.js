@@ -2,10 +2,10 @@
 //   npm run smoke:packaged             tests the existing build in dist/win-unpacked
 //   npm run smoke:packaged -- --allow-missing  skips instead of failing when there is no build
 //   npm run smoke:packaged -- --build  builds it first (rm -rf dist, npx electron-builder --win dir; never deploys)
-// Starts "AC EVO Paddock.exe" with a scratch ACEVO_DATA and ACE_DIR (nothing is written to the build, to data\ or
-// to Saved Games\ACE), checks http://127.0.0.1:8080/ answers 200 with the "AC EVO Paddock" title and that the log
+// Starts "Curb and Apex.exe" with a scratch ACEVO_DATA and ACE_DIR (nothing is written to the build, to data\ or
+// to Saved Games\ACE), checks http://127.0.0.1:8080/ answers 200 with the "Curb & Apex" title and that the log
 // file was written, then stops the app and checks the build holds no data\ folder.
-// SKIPS (exit 0) on other systems than Windows, and when port 8080 is busy (a Paddock is running: quit it first).
+// SKIPS (exit 0) on other systems than Windows, and when port 8080 is busy (a Curb & Apex is running: quit it first).
 // ELECTRON_RUN_AS_NODE is cleared for the app (with it set, Electron would run as plain Node).
 import fs from 'node:fs';
 import net from 'node:net';
@@ -17,7 +17,7 @@ import { ROOT } from './helpers.js';
 const PORT = 8080;
 const DIST = path.join(ROOT, 'dist');
 const APP = path.join(DIST, 'win-unpacked');
-const EXE = path.join(APP, 'AC EVO Paddock.exe');
+const EXE = path.join(APP, 'Curb and Apex.exe');
 const skip = (why) => { console.log(`SKIPPED (NOT TESTED) packaged smoke: ${why}`); process.exit(0); };
 const fail = (why) => { console.error(`FAIL packaged smoke: ${why}`); process.exitCode = 1; };
 const env = { ...process.env };
@@ -27,7 +27,7 @@ if (process.platform !== 'win32') skip('the packaged app is Windows only');
 const portFree = () => new Promise((resolve) => {
   const s = net.createServer().once('error', () => resolve(false)).listen(PORT, '127.0.0.1', () => s.close(() => resolve(true)));
 });
-if (!(await portFree())) skip(`port ${PORT} is busy, so the packaged app was NOT tested. Quit the running Paddock from the tray and run again.`);
+if (!(await portFree())) skip(`port ${PORT} is busy, so the packaged app was NOT tested. Quit the running Curb & Apex from the tray and run again.`);
 
 if (process.argv.includes('--build')) {
   fs.rmSync(DIST, { recursive: true, force: true });
@@ -71,7 +71,7 @@ else if (!page) fail(`no answer on http://127.0.0.1:${PORT}/ within 60 s`);
 else {
   const title = /<title>([^<]*)<\/title>/i.exec(page.text)?.[1]?.trim();
   if (page.status !== 200) fail(`GET / answered ${page.status}`);
-  else if (title !== 'AC EVO Paddock') fail(`page title is "${title}"`);
+  else if (title !== 'Curb & Apex') fail(`page title is "${title}"`);
   else console.log(`ok: GET http://127.0.0.1:${PORT}/ 200, title "${title}"`);
 }
 

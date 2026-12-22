@@ -9,7 +9,7 @@ export async function viewTabletDash(view, cleanup) {
   let d = await api('/api/tabletdash');
   let buttons = d.buttons.map((b) => ({ ...b })); // the list being edited (saved with Save buttons)
   let dirty = false, msg = '', msgBad = false;
-  view.innerHTML = `<div class="race-head"><div><h1>Tablet dash</h1><div class="sub">A dashboard and button box on a tablet next to your rig, over your home network. The tablet opens a web page from Paddock: no app to install.</div></div></div>
+  view.innerHTML = `<div class="race-head"><div><h1>Tablet dash</h1><div class="sub">A dashboard and button box on a tablet next to your rig, over your home network. The tablet opens a web page from Curb & Apex: no app to install.</div></div></div>
     <div id="tdTop"></div><div id="tdDevices"></div><div id="tdButtons"></div><div id="tdMore"></div>`;
   const $ = (s) => view.querySelector(s);
 
@@ -27,9 +27,9 @@ export async function viewTabletDash(view, cleanup) {
     $('#tdTop').innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">Connection</h2><span class="spacer"></span>
         <label class="row"><input type="checkbox" id="tdOn" ${d.on ? 'checked' : ''}> Tablet dash on</label></div>
       ${d.on ? (d.listening
-        ? `<p>On the tablet, open this address in Chrome${d.addresses.length > 1 ? ' (the one on the same network as the tablet)' : ''} and pair it with a PIN (Devices, below). On Android, the dash then offers the <b>Paddock dash app</b>: full screen, screen kept on, and it finds this PC by itself.</p>${urls || '<p class="error">This PC has no network address. Is it connected?</p>'}
-           <p class="hint" style="margin-top:8px">If Windows asks whether to allow AC EVO Paddock on networks, allow it on <b>private</b> networks. In a browser, give this PC a fixed address in your router (DHCP reservation) so the tablet's bookmark keeps working; the app finds a new address by itself.</p>`
-        : `<p class="error">${esc(d.error || 'Not started')}</p>`) : '<p class="muted">Off: nothing on your network can reach Paddock. Switch it on to use a tablet.</p>'}
+        ? `<p>On the tablet, open this address in Chrome${d.addresses.length > 1 ? ' (the one on the same network as the tablet)' : ''} and pair it with a PIN (Devices, below). On Android, the dash then offers the <b>Curb & Apex dash app</b>: full screen, screen kept on, and it finds this PC by itself.</p>${urls || '<p class="error">This PC has no network address. Is it connected?</p>'}
+           <p class="hint" style="margin-top:8px">If Windows asks whether to allow Curb & Apex on networks, allow it on <b>private</b> networks. In a browser, give this PC a fixed address in your router (DHCP reservation) so the tablet's bookmark keeps working; the app finds a new address by itself.</p>`
+        : `<p class="error">${esc(d.error || 'Not started')}</p>`) : '<p class="muted">Off: nothing on your network can reach Curb & Apex. Switch it on to use a tablet.</p>'}
       <div class="form" style="margin-top:12px">
         <label for="tdPort">Port</label><div class="row"><input id="tdPort" type="number" min="1024" max="65535" value="${d.port}" style="width:110px"><button class="small" id="tdPortSave">Change</button></div>
         <label>Key presses</label><label class="row"><input type="checkbox" id="tdOnly" ${d.onlyGame ? 'checked' : ''}> Only while AC EVO is the window in front</label>
@@ -66,11 +66,11 @@ export async function viewTabletDash(view, cleanup) {
   function actionSelect(b, i) {
     const val = b.kind === 'game' ? `game:${b.action}` : b.kind === 'paddock' ? `paddock:${b.paddock}` : 'key';
     const opts = groups().map((g) => `<optgroup label="AC EVO: ${esc(g)}">${actions().filter((a) => a.group === g).map((a) => `<option value="game:${a.key}" ${val === `game:${a.key}` ? 'selected' : ''}>${esc(a.label)}</option>`).join('')}</optgroup>`).join('');
-    return `<select data-i="${i}" data-f="what">${opts}<optgroup label="Paddock">${Object.entries(PADDOCK).map(([k, l]) => `<option value="paddock:${k}" ${val === `paddock:${k}` ? 'selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>
+    return `<select data-i="${i}" data-f="what">${opts}<optgroup label="Curb & Apex">${Object.entries(PADDOCK).map(([k, l]) => `<option value="paddock:${k}" ${val === `paddock:${k}` ? 'selected' : ''}>${esc(l)}</option>`).join('')}</optgroup>
       <optgroup label="Other"><option value="key" ${val === 'key' ? 'selected' : ''}>A key of my choice…</option></optgroup></select>`;
   }
   function keyCell(b) {
-    if (b.kind === 'paddock') return '<span class="muted">Paddock</span>';
+    if (b.kind === 'paddock') return '<span class="muted">Curb & Apex</span>';
     if (b.kind === 'key') return `<input data-f="key" value="${esc(b.key || '')}" placeholder="e.g. F9 or Ctrl+P" style="width:130px">`;
     const a = actions().find((x) => x.key === b.action);
     const k = a?.keyNow;
@@ -95,7 +95,7 @@ export async function viewTabletDash(view, cleanup) {
       <div class="row" style="margin-top:12px"><button class="${dirty ? 'primary' : ''}" id="tdSave" ${dirty ? '' : 'disabled'}>Save buttons</button><span id="tdMsg" class="${msgBad ? 'error' : 'muted'}" role="status">${esc(msg)}</span></div>
       <div class="td-evo">
         <div><b>${evo.pending ? (missing.length ? `${missing.length} button${missing.length === 1 ? ' has' : 's have'} no key of its own in AC EVO yet.` : 'Some buttons share a key with another action in AC EVO.') : 'Every AC EVO button has a key of its own in the game.'}</b>
-          <div class="muted">Paddock does this by itself: a button with no key, or with a key that also does something else, gets a key nothing else uses (F13–F24 first), written into the game's keyboard controls while AC EVO is closed. The other action keeps the old key. A copy of the controls file is kept first.</div>
+          <div class="muted">Curb & Apex does this by itself: a button with no key, or with a key that also does something else, gets a key nothing else uses (F13–F24 first), written into the game's keyboard controls while AC EVO is closed. The other action keeps the old key. A copy of the controls file is kept first.</div>
           ${evo.pending && evo.gameRunning ? '<div class="td-warn">Done when you close AC EVO (the game writes its controls back when it closes).</div>' : ''}
           ${evo.auto?.error ? `<div class="td-warn">${esc(evo.auto.error)}</div>` : ''}
           ${evo.auto?.result?.moved?.length ? `<div class="muted" style="margin-top:6px">Last change: ${evo.auto.result.moved.map((x) => `${esc(x.label)} ${esc(x.from)} → <kbd>${esc(x.spec)}</kbd>`).join(', ')}.</div>` : ''}</div>
@@ -143,9 +143,9 @@ export async function viewTabletDash(view, cleanup) {
     $('#tdMore').innerHTML = `<div class="card"><h2>More</h2><div class="form">
         <label>Next screen on the tablet</label><div class="row"><span>${sb ? `${esc(sb.name || 'Wheel')}, button ${sb.button}` : '<span class="muted">No wheel button</span>'}</span>
           <button class="small" id="tdSb">${sb ? 'Change' : 'Set a wheel button'}</button>${sb ? '<button class="small ghost" id="tdSbClear">Clear</button>' : ''}<span id="tdSbMsg" class="muted"></span></div>
-        <div class="hint">A button on your wheel or button box flips the tablet to its next screen (Drive → Buttons → Paddock).</div>
+        <div class="hint">A button on your wheel or button box flips the tablet to its next screen (Drive → Buttons → Curb & Apex).</div>
         <label for="tdTestKey">Check key presses</label><div class="row"><input id="tdTestKey" value="${esc(d.evo.actions?.find((a) => a.key === '520:0')?.keyNow || 'F13')}" style="width:130px"><button class="small" id="tdTest">Send in 5 seconds</button><span id="tdTestMsg" class="muted"></span></div>
-        <div class="hint">One-time check that AC EVO accepts Paddock's key presses: press Send, click into the game within 5 seconds and watch (the default is your Toggle HUD key).</div>
+        <div class="hint">One-time check that AC EVO accepts Curb & Apex's key presses: press Send, click into the game within 5 seconds and watch (the default is your Toggle HUD key).</div>
       </div></div>`;
     $('#tdSb').onclick = async () => { $('#tdSbMsg').textContent = 'Press the wheel button now (10 s)…'; const r = await act({ action: 'screenButton' }); if (r.captured === false) say('No button press was seen.', true); };
     $('#tdSbClear')?.addEventListener('click', () => act({ action: 'screenButton', clear: true }));

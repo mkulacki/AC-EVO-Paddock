@@ -1,7 +1,7 @@
 # Extensibility: design only (PL11)
 
 **Status: not implemented. Needs approval** before any of it is built. Nothing in this document exists in the code.
-Each part starts from the security model, because each one opens Paddock's data or code path to something new.
+Each part starts from the security model, because each one opens Curb & Apex's data or code path to something new.
 What PL11 did build (backups, recovery, report files, demo) is in `docs/platform/DATA_OWNERSHIP.md`.
 
 ## 0. The security model today (the baseline every part must keep)
@@ -15,7 +15,7 @@ What PL11 did build (backups, recovery, report files, demo) is in `docs/platform
   token and Steam identity (sign-in). Backups, diagnostics, exports and the page view all go through it.
 - **Data stays local** unless the driver switches on a service (AI, leaderboard sharing, update check), each
   separately.
-- **Unsigned build**, check-and-notify updates only (decision D2): nothing is downloaded or installed by Paddock.
+- **Unsigned build**, check-and-notify updates only (decision D2): nothing is downloaded or installed by Curb & Apex.
 
 Rules for everything below: off by default; no secret ever leaves through it; no path or file access; every new
 surface has its own switch, its own tests (including the refusal cases) and an entry in `docs/DECISIONS.md`.
@@ -50,10 +50,10 @@ surface has its own switch, its own tests (including the refusal cases) and an e
 | --- | --- | --- |
 | (a) In-process plugins (Node modules loaded by the server or Electron) | Full: the plugin can read the key, the database and every file the user can | **No.** There is no safe boundary inside one Node process. |
 | (b) Out-of-process tools on the read-only API (section 1) | Only what the API hands out | **First step.** Needs nothing new besides the API. |
-| (c) Page plugins in a sandboxed `iframe` (`sandbox="allow-scripts"`, no same-origin, a strict CSP), talking to Paddock by `postMessage` with a manifest of permissions (which data, live or history) | What the manifest grants, checked by Paddock's page | Possible later, after (b). Needs a manifest format, a permission prompt, a way to remove a plugin, and a rule on where plugins come from (local files only; no store). |
+| (c) Page plugins in a sandboxed `iframe` (`sandbox="allow-scripts"`, no same-origin, a strict CSP), talking to Curb & Apex by `postMessage` with a manifest of permissions (which data, live or history) | What the manifest grants, checked by Curb & Apex's page | Possible later, after (b). Needs a manifest format, a permission prompt, a way to remove a plugin, and a rule on where plugins come from (local files only; no store). |
 
 Never: plugins that write to the game folder, run on the 60 Hz telemetry loop, or receive secrets. The in-game HUD
-stays Paddock's own (`trainerhud`); third-party in-game apps already have the ACE UI App Loader.
+stays Curb & Apex's own (`trainerhud`); third-party in-game apps already have the ACE UI App Loader.
 
 ## 3. Cross-device sync
 
@@ -76,7 +76,7 @@ stays Paddock's own (`trainerhud`); third-party in-game apps already have the AC
   20 laps) asks first.
 - **Transport options:** (a) a folder the driver chooses (OneDrive, Dropbox, a USB stick), with per-device
   append-only change logs, never the SQLite file itself (a synced live database gets corrupted); no server, no cost.
-  (b) a Paddock server: accounts, storage cost, privacy review, a new backend. Recommended: (a).
+  (b) a Curb & Apex server: accounts, storage cost, privacy review, a new backend. Recommended: (a).
 
 ## 4. Signed release pipeline and recoverable updates
 

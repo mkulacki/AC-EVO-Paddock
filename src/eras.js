@@ -2,8 +2,8 @@
 // laps after it. AC EVO 0.10 (9 Dec 2026) reworked the tyre model for all compounds (transient response, damping,
 // stiffness, grip hierarchy), and several cars' handling.
 //
-// A lap's era: from the game version Paddock recorded with it (laps.cond.game); a lap without one (recorded before
-// Paddock kept the version, or imported) by the day it was recorded. The newest era is always the current one: the
+// A lap's era: from the game version Curb & Apex recorded with it (laps.cond.game); a lap without one (recorded before
+// Curb & Apex kept the version, or imported) by the day it was recorded. The newest era is always the current one: the
 // game only moves forward.
 //
 // Used by src/service.js: a track + car's best lap and ideal lap (HUD reference, spotter, Lap analysis, Compare) come

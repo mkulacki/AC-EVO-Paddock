@@ -53,7 +53,7 @@ test('checkLap: agreeing G, G counted the other way round, and flat G', () => {
   assert.equal(summarise([]).verdict, 'none');
 });
 
-test('rate probe: the game counter climbs faster than Paddock reads', () => {
+test('rate probe: the game counter climbs faster than Curb & Apex reads', () => {
   let now = 0;
   const p = createRateProbe({ now: () => now });
   let packet = 0;

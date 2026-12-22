@@ -1,7 +1,7 @@
 // Update-rate probe (TL1): how often AC EVO updates its shared memory while driving, worked out from its packet
-// counters. Paddock reads 60 times a second, but the physics block's packetId counts the game's own physics steps, so the
-// rate is the counter's climb per second, whatever Paddock's read rate. It also says what share of the game's steps
-// Paddock saw (a new packetId at a read): below 1 means the game updates faster than Paddock reads (decision TD1).
+// counters. Curb & Apex reads 60 times a second, but the physics block's packetId counts the game's own physics steps, so the
+// rate is the counter's climb per second, whatever Curb & Apex's read rate. It also says what share of the game's steps
+// Curb & Apex saw (a new packetId at a read): below 1 means the game updates faster than Curb & Apex reads (decision TD1).
 // Bounded: 1-second windows, the last 60 kept. Nothing is logged per sample.
 import { STATUS } from './shm.js';
 
@@ -48,6 +48,6 @@ export function createRateProbe({ now = () => Date.now() } = {}) {
 /** What the measured rates mean for the TD1 decision (record faster than 60 Hz?). */
 export function verdict(r) {
   if (!r || !(r.physicsHz > 0) || (r.seconds ?? 0) < ENOUGH_S) return { state: 'unknown', text: `Not measured yet: drive for ${ENOUGH_S} seconds.` };
-  if (r.physicsHz >= 100 && (r.seenShare ?? 1) < 0.8) return { state: 'faster', text: `The game updates ${Math.round(r.physicsHz)} times a second; Paddock reads ${Math.round(r.readHz ?? 60)} times and sees ${Math.round((r.seenShare ?? 0) * 100)} % of the updates. Faster recording could sharpen braking and steering detail (decision TD1).` };
-  return { state: 'ok', text: `The game updates ${Math.round(r.physicsHz)} times a second; Paddock's ${Math.round(r.readHz ?? 60)} reads a second keep up.` };
+  if (r.physicsHz >= 100 && (r.seenShare ?? 1) < 0.8) return { state: 'faster', text: `The game updates ${Math.round(r.physicsHz)} times a second; Curb & Apex reads ${Math.round(r.readHz ?? 60)} times and sees ${Math.round((r.seenShare ?? 0) * 100)} % of the updates. Faster recording could sharpen braking and steering detail (decision TD1).` };
+  return { state: 'ok', text: `The game updates ${Math.round(r.physicsHz)} times a second; Curb & Apex's ${Math.round(r.readHz ?? 60)} reads a second keep up.` };
 }

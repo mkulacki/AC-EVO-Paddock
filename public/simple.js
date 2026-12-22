@@ -30,8 +30,8 @@ export async function mountOneThing(el, combo, { title = 'One thing to work on' 
   if (!el.isConnected) return;
   const t = d?.top?.[0];
   if (!t) {
-    el.innerHTML = `<h2>${esc(title)}</h2><p class="muted" style="margin:0">${d ? 'No corner stands out: your laps here are even. Keep driving, and Paddock tells you when one does.'
-      : 'Drive a few more valid laps here: Paddock needs 5 passes of a corner to tell where the time is.'}</p>`;
+    el.innerHTML = `<h2>${esc(title)}</h2><p class="muted" style="margin:0">${d ? 'No corner stands out: your laps here are even. Keep driving, and Curb & Apex tells you when one does.'
+      : 'Drive a few more valid laps here: Curb & Apex needs 5 passes of a corner to tell where the time is.'}</p>`;
     return;
   }
   const why = t.findings?.[0]?.interpretation;

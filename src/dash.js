@@ -1,22 +1,22 @@
-// Tablet dash: a dashboard and button box on a tablet next to the rig, served by Paddock over the home network.
+// Tablet dash: a dashboard and button box on a tablet next to the rig, served by Curb & Apex over the home network.
 // Design and threat model: docs/platform/TABLET_DASH.md.
 //
-// A second web server, separate from Paddock's own (which stays on 127.0.0.1 only), switched on in Paddock
+// A second web server, separate from Curb & Apex's own (which stays on 127.0.0.1 only), switched on in Curb & Apex
 // (#/tabletdash) and off by default. It serves the dash page (public/dash/) and these routes, nothing else: no laps,
 // no settings, no files from data\.
-//   POST /api/pair     {pin, name, screen} -> sets the device key cookie; the PIN is shown in Paddock on request,
+//   POST /api/pair     {pin, name, screen} -> sets the device key cookie; the PIN is shown in Curb & Apex on request,
 //                      lives PIN_TTL_MS and allows PIN_TRIES wrong tries
 //   GET  /api/me       who this device is, its buttons and the switches (401 when not paired)
 //   GET  /api/live     the live stream (server-sent events): 'f' frames at FRAME_HZ, 'sw' switches, 'cfg' buttons,
 //                      'screen' (a wheel button flips the dash's screen)
-//   POST /api/action   a button pressed / released, or a Paddock switch
-//   POST /api/screen   the tablet's screen size (shown in Paddock)
+//   POST /api/action   a button pressed / released, or a Curb & Apex switch
+//   POST /api/screen   the tablet's screen size (shown in Curb & Apex)
 //   POST /api/handover a paired browser asks for a one-time code that pairs the Android app (HANDOVER_TTL_MS, used once)
 //   POST /api/claim    {code, screen} the app swaps that code for a device key of its own (a device of its own)
 //   GET  /paddock-dash.apk  the Android app (android/, built by `npm run android`), when it is there
-// UDP on the same port number: the app, looking for Paddock, broadcasts DISCOVER_MAGIC and gets back
+// UDP on the same port number: the app, looking for Curb & Apex, broadcasts DISCOVER_MAGIC and gets back
 // {paddock: 'dash', port, name}; answered to private-network addresses only.
-// The device key is a random 32-byte token in an HttpOnly cookie (the dash's own scripts cannot read it); Paddock keeps
+// The device key is a random 32-byte token in an HttpOnly cookie (the dash's own scripts cannot read it); Curb & Apex keeps
 // only its SHA-256, in data\dash.json, which is never in backups. Writes need the X-Paddock-Dash header (a page on
 // another site cannot send it without a CORS preflight, which is never answered), and the Origin, when sent, must be
 // the dash itself.
@@ -39,7 +39,7 @@ export const DISCOVER_MAGIC = 'PADDOCK_DASH_DISCOVER';
 export const APK_FILE = 'paddock-dash.apk';
 const COOKIE = 'paddock_dash';
 const BODY_MAX = 4096;
-// the sidebar's Live switches a tablet may change ('share' is not one: sending laps off this PC is decided in Paddock)
+// the sidebar's Live switches a tablet may change ('share' is not one: sending laps off this PC is decided in Curb & Apex)
 export const TABLET_SWITCHES = ['hud', 'overlay', 'spotter', 'spotterPoints', 'mark', 'paused', 'target', 'layout'];
 export const PADDOCK_ACTIONS = { ref: 'Cycle HUD reference', mark: 'Mark brake point', assist: 'HUD and cues on/off' };
 
@@ -53,7 +53,7 @@ export const DEFAULT_BUTTONS = [
 
 // a button's colour on the tablet, by what it does (AC EVO action ids, src/evoinput.js), so a button box can be read
 // at a glance: pit limiter hazard yellow, ignition red, starter green, TC amber, ABS orange, bias cyan, maps purple,
-// lights white, DRS green (AC EVO 0.10 gave it its own control), cameras and game UI steel, Paddock's own lime
+// lights white, DRS green (AC EVO 0.10 gave it its own control), cameras and game UI steel, Curb & Apex's own lime
 const TONES = [
   ['pit', [138]], ['ign', [136, 104]], ['start', [137]], ['tc', [140, 142, 149]], ['abs', [144]], ['bias', [148, 235]],
   ['map', [146, 165, 169, 231, 232, 233, 234, 236, 237, 1700, 1701, 1702, 1703, 110]],
@@ -156,7 +156,7 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
   };
   let seenDirty = false;
   function save() {
-    if (!canSave) throw Object.assign(new Error('dash.json could not be read when Paddock started, so it is not saved over'), { code: 409 });
+    if (!canSave) throw Object.assign(new Error('dash.json could not be read when Curb & Apex started, so it is not saved over'), { code: 409 });
     writeJsonAtomic(file, cfg);
     seenDirty = false;
   }
@@ -173,17 +173,17 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
   const pairingView = () => (pairing && pairing.expiresAt > now() && pairing.tries > 0 ? { pin: pairing.pin, expiresAt: pairing.expiresAt, triesLeft: pairing.tries } : null);
   function pair(pin, info = {}) {
     const p = pairingView();
-    if (!p) throw Object.assign(new Error('Pairing is not open. In Paddock, open Tablet dash and press Pair a device.'), { code: 403 });
+    if (!p) throw Object.assign(new Error('Pairing is not open. In Curb & Apex, open Tablet dash and press Pair a device.'), { code: 403 });
     const a = Buffer.from(String(pin ?? '').padEnd(6).slice(0, 6)), b = Buffer.from(p.pin);
     if (!crypto.timingSafeEqual(a, b)) {
       pairing.tries--;
-      throw Object.assign(new Error(pairing.tries > 0 ? `Wrong PIN (${pairing.tries} ${pairing.tries === 1 ? 'try' : 'tries'} left)` : 'Wrong PIN. Pairing is closed: press Pair a device in Paddock for a new PIN.'), { code: 403 });
+      throw Object.assign(new Error(pairing.tries > 0 ? `Wrong PIN (${pairing.tries} ${pairing.tries === 1 ? 'try' : 'tries'} left)` : 'Wrong PIN. Pairing is closed: press Pair a device in Curb & Apex for a new PIN.'), { code: 403 });
     }
     pairing = null;
     return addDevice(info.name, info.screen);
   }
   function addDevice(name, screen, app = false) {
-    if (cfg.devices.length >= MAX_DEVICES) throw Object.assign(new Error(`${MAX_DEVICES} devices are paired already: remove one in Paddock first.`), { code: 409 });
+    if (cfg.devices.length >= MAX_DEVICES) throw Object.assign(new Error(`${MAX_DEVICES} devices are paired already: remove one in Curb & Apex first.`), { code: 409 });
     const token = crypto.randomBytes(32).toString('base64url');
     const device = { id: crypto.randomBytes(6).toString('hex'), name: cleanText(name, 40) || 'Tablet', hash: sha(token), createdAt: now(), lastSeen: now(), screen: screenOf(screen), ...(app ? { app: true } : {}) };
     cfg.devices.push(device);
@@ -209,7 +209,7 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
     const h = typeof code === 'string' && code.length <= 64 ? handovers.get(code) : null;
     if (h) handovers.delete(code);
     if (!h || h.expiresAt <= now() || !cfg.devices.some((d) => d.id === h.from)) {
-      throw Object.assign(new Error('This app link has expired or was used already. In the browser dash, tap Open in app again, or pair with a PIN from Paddock.'), { code: 403 });
+      throw Object.assign(new Error('This app link has expired or was used already. In the browser dash, tap Open in app again, or pair with a PIN from Curb & Apex.'), { code: 403 });
     }
     return addDevice(cleanText(info.name, 40) || `${h.name.slice(0, 36)} app`, info.screen, true);
   }
@@ -265,14 +265,14 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
   function keyOf(b) {
     if (b.kind === 'key') return b.key;
     const k = evo?.keyFor(b.action);
-    if (!k?.spec) throw Object.assign(new Error(`"${b.label}" has no key in AC EVO yet. In Paddock, open Tablet dash and press Set up in AC EVO.`), { code: 409 });
+    if (!k?.spec) throw Object.assign(new Error(`"${b.label}" has no key in AC EVO yet. In Curb & Apex, open Tablet dash and press Set up in AC EVO.`), { code: 409 });
     return k.spec;
   }
   /** A tablet pressed something. -> {ok, sent?, view?} ; throws with code 4xx and a message the tablet shows. */
   async function act(device, a = {}) {
     if (a.btn != null) {
       const b = cfg.buttons.find((x) => x.id === a.btn);
-      if (!b) throw Object.assign(new Error('That button is gone (the buttons were changed in Paddock)'), { code: 404 });
+      if (!b) throw Object.assign(new Error('That button is gone (the buttons were changed in Curb & Apex)'), { code: 404 });
       if (b.kind === 'paddock') return act(device, { paddock: b.paddock });
       const k = keyOf(b);
       if (b.mode === 'hold') {
@@ -444,7 +444,7 @@ export function createDash({ dataDir, keys, evo = null, parseKey = null, live, s
   }
   async function setPort(port) {
     const n = num(port, 1024, 65535);
-    if (n == null || n === 8080) throw Object.assign(new Error('Choose a port from 1024 to 65535, other than 8080 (Paddock\'s own)'), { code: 400 });
+    if (n == null || n === 8080) throw Object.assign(new Error('Choose a port from 1024 to 65535, other than 8080 (Curb & Apex\'s own)'), { code: 400 });
     cfg.port = n;
     save();
     if (cfg.on) { await stop(); await start(); }

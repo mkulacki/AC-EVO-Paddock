@@ -1,8 +1,8 @@
-// Desktop app: runs the Paddock server in-process and shows the UI in its own window (like Content Manager).
+// Desktop app: runs the Curb & Apex server in-process and shows the UI in its own window (like Content Manager).
 // Closing the window keeps it in the tray, so laps are still recorded. The desktop overlay is built in.
 //   dev:       npm run app
 //   package:   npm run dist   ->  builds dist\win-unpacked, then desktop/deploy.mjs installs it to
-//              ..\AC EVO Paddock\  (portable; data\ sits next to the .exe and survives updates)
+//              ..\Curb and Apex\  (portable; data\ sits next to the .exe and survives updates)
 const { app, BrowserWindow, Tray, Menu, dialog, shell, ipcMain, globalShortcut, screen, Notification } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -51,7 +51,7 @@ function boundsVisible(b) {
 function createMain() {
   const b = boundsVisible(state.bounds) ? state.bounds : { width: 1500, height: 940 };
   win = new BrowserWindow({
-    ...b, minWidth: 900, minHeight: 600, show: false, icon: ICON, title: 'AC EVO Paddock',
+    ...b, minWidth: 900, minHeight: 600, show: false, icon: ICON, title: 'Curb & Apex',
     backgroundColor: '#08090b', autoHideMenuBar: true,
     // the brake spotter plays from this window, also while it is hidden in the tray: no timer
     // throttling in the background, and sound without a click first
@@ -89,7 +89,7 @@ function createMain() {
     e.preventDefault(); win.hide(); // keep recording in the tray
     if (!state.trayHintShown) {
       state.trayHintShown = true; saveState();
-      tray?.displayBalloon({ iconType: 'info', title: 'AC EVO Paddock is still running', content: 'Laps keep being recorded. Right-click the tray icon to quit.' });
+      tray?.displayBalloon({ iconType: 'info', title: 'Curb & Apex is still running', content: 'Laps keep being recorded. Right-click the tray icon to quit.' });
     }
   });
 }
@@ -127,7 +127,7 @@ function installHud(remove) {
     const text = `${stdout}${stderr}`.trim();
     console.log(`[install-mod] ${text}`);
     dialog.showMessageBox(win?.isVisible() ? win : null, {
-      type: err ? 'error' : stderr ? 'warning' : 'info', title: 'Paddock HUD',
+      type: err ? 'error' : stderr ? 'warning' : 'info', title: 'Curb & Apex HUD',
       message: err ? 'Could not change the in-game HUD' : remove ? 'In-game HUD removed' : 'In-game HUD installed', detail: text,
     });
   });
@@ -137,9 +137,9 @@ function installHud(remove) {
 function updateTray() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open AC EVO Paddock', click: showMain },
+    { label: 'Open Curb && Apex', click: showMain },
     { label: 'Desktop overlay', type: 'checkbox', checked: !!overlay, click: (m) => setOverlay(m.checked) },
-    // PL9 kill switch (src/assist.js): the Paddock HUD and every cue off at once
+    // PL9 kill switch (src/assist.js): the Curb & Apex HUD and every cue off at once
     { label: 'HUD and cues off', type: 'checkbox', checked: !!globalThis.__paddockAssist?.isOff(), enabled: !!globalThis.__paddockAssist, click: (m) => globalThis.__paddockAssist?.set(m.checked) },
     { type: 'separator' },
     { label: 'In-game HUD', submenu: [
@@ -154,7 +154,7 @@ function updateTray() {
 }
 function createTray() {
   tray = new Tray(ICON);
-  tray.setToolTip('AC EVO Paddock');
+  tray.setToolTip('Curb and Apex');
   tray.on('click', showMain);
   tray.on('double-click', showMain);
   updateTray();
@@ -167,7 +167,7 @@ app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', () => { /* stay in the tray */ });
 
 app.whenReady().then(async () => {
-  console.log(`AC EVO Paddock desktop ${app.getVersion()} (Electron ${process.versions.electron}), data: ${DATA}`);
+  console.log(`Curb & Apex desktop ${app.getVersion()} (Electron ${process.versions.electron}), data: ${DATA}`);
   // "Developer: restart" in the page (src/server.js restartApp): start the whole app again
   globalThis.__trainerRelaunch = () => { quitting = true; saveState(); app.relaunch(); app.exit(0); };
   // PL11 demo (Settings → Try the demo / the banner's Leave): start again with or without --demo (src/db.js DEMO)
@@ -218,8 +218,8 @@ app.whenReady().then(async () => {
   } catch (e) {
     console.error('server failed to start:', e);
     const busy = e.code === 'EADDRINUSE';
-    dialog.showErrorBox('AC EVO Paddock could not start', busy
-      ? `Port ${e.port || ''} is already in use.\n\nIs Paddock already running from start.bat / npm start? Close it and start the app again.`
+    dialog.showErrorBox('Curb & Apex could not start', busy
+      ? `Port ${e.port || ''} is already in use.\n\nIs Curb & Apex already running from start.bat / npm start? Close it and start the app again.`
       : `${e.message}\n\nDetails are in ${LOG_FILE}`);
     quitting = true; app.exit(1); return;
   }

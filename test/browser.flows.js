@@ -153,7 +153,7 @@ after(async () => {
 });
 
 test('the app opens on Home with its title and no JavaScript error', { skip }, async () => {
-  assert.equal(await js('document.title'), 'AC EVO Paddock');
+  assert.equal(await js('document.title'), 'Curb & Apex');
   assert.equal(await js("document.querySelector('nav a[data-nav=home]').classList.contains('active')"), true);
   assert.deepEqual(errors, []);
 });
@@ -217,7 +217,7 @@ test('import lap files: a broken file and a duplicate are refused with a reason;
   let msg = await importThroughPage([{ name: 'broken.lap.gz', bytes: Buffer.from('this is not a lap file') }]);
   assert.match(msg, /^Imported 0 lap\(s\)\.\nbroken\.lap\.gz: \S/);
   msg = await importThroughPage([{ name: 'again.lap.gz', bytes: file }]);
-  assert.match(msg, /already in Paddock \(lap #\d+/);
+  assert.match(msg, /already in Curb & Apex \(lap #\d+/);
   assert.equal(await count(), n0, 'nothing stored');
 
   // the lap gone, its file comes back in
@@ -285,7 +285,7 @@ test('settings: Dismiss hides a notice for good; Delete copy asks on the page, E
   assert.deepEqual(errors, []);
 });
 
-test('settings notice API: only kept copies in data\\, only from Paddock itself; live files are never deleted', { skip }, async () => {
+test('settings notice API: only kept copies in data\\, only from Curb & Apex itself; live files are never deleted', { skip }, async () => {
   const post = (body, origin = base) => api('/api/settings/notice', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   for (const keptAs of ['settings.json', 'race.json', 'setup-meta.json', '../settings.json', '..\\settings.json', 'settings.json.unreadable-1/../../x', path.join(env.ACEVO_DATA, OLD_COPY), 'telemetry.db']) {
     const r = await post({ action: 'delete', keptAs });
@@ -465,7 +465,7 @@ test('integration health on the Game page: every part with its state in words, s
 });
 
 // ---------------------------------------------------------------- PL5: setup guide, Home, notes/tags/bookmarks, keyboard, reflow
-/** A second Paddock on a fresh, empty data folder (a new driver), on its own port. */
+/** A second Curb & Apex on a fresh, empty data folder (a new driver), on its own port. */
 async function freshServer() {
   const dir = path.join(env.dir, 'fresh');
   const e = { ACEVO_DATA: path.join(dir, 'data'), ACE_DIR: path.join(dir, 'ACE') };
@@ -503,7 +503,7 @@ test('setup guide: a new driver opens it from Home (never by itself); every step
     assert.equal((await ob()).hasData, false, 'no laps: a new driver');
     await openAt(`${f.base}/`);
     await sleep(300);
-    assert.equal(await js('location.hash'), '', 'Paddock opens on Home, not on the guide (OD-PL-24 c)');
+    assert.equal(await js('location.hash'), '', 'Curb & Apex opens on Home, not on the guide (OD-PL-24 c)');
     // Home's empty state offers it: reached by keyboard
     await js('window.__rendered = 0; document.activeElement?.blur(); 1');
     await tabTo('#view a[href="#/welcome"]', 60);
@@ -563,7 +563,7 @@ test('setup guide: a new driver opens it from Home (never by itself); every step
     await openAt(`${f.base}/`);
     await sleep(300);
     assert.equal(await js('location.hash'), '', 'not sent to the guide again');
-    assert.match(await js("document.querySelector('#view').textContent"), /Welcome to AC EVO Paddock/);
+    assert.match(await js("document.querySelector('#view').textContent"), /Welcome to Curb & Apex/);
     assert.ok(await js("!!document.querySelector('#view a[href=\"#/welcome\"]')"), 'Home offers the guide');
     // the offline workflow: no account, no key, nothing switched on
     assert.equal((await settingsOf()).boardShare, false);
@@ -870,7 +870,7 @@ test('setup experiment: created from Setup history, past sessions and live stint
   await waitFor("window.__rendered > 0 && location.hash.startsWith('#/experiment?id=') && document.querySelector('#exPlan')", 'the experiment page');
   const id = Number(await js("new URLSearchParams(location.hash.split('?')[1]).get('id')"));
   assert.match(await js("document.querySelector('#view h1').textContent"), /^More rear wing\s+Planned$/);
-  assert.match(await js("document.querySelector('#exWarn').textContent"), /Paddock never loads a setup into the game/);
+  assert.match(await js("document.querySelector('#exWarn').textContent"), /Curb & Apex never loads a setup into the game/);
   assert.match(await js("document.querySelector('#view').textContent"), /rear_wing_angle|Rear wing|Setting\s*\d/);
   assert.match(await js("document.querySelector('[data-verdict]').textContent"), /Inconclusive\. Inconclusive: not enough laps yet/);
 
@@ -1015,13 +1015,13 @@ test('HUD layouts: apply a built-in one, save the look under a name, context pro
   await api('/api/hudlayouts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'apply', name: 'Push' }) });
   await api('/api/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ spotter: { cooldownMs: 0 } }) });
   assert.equal((await api('/api/hudlayouts', { method: 'POST', headers: { 'content-type': 'application/json', 'sec-fetch-site': 'cross-site' }, body: JSON.stringify({ action: 'apply', name: 'Race' }) })).status, 403);
-  // review fix: layouts and the switch are Paddock's pages only: no open CORS, a cross-site or same-site read is refused
+  // review fix: layouts and the switch are Curb & Apex's pages only: no open CORS, a cross-site or same-site read is refused
   const g = await fetch(`${base}/api/hudlayouts`, { headers: { 'sec-fetch-site': 'cross-site' } });
   assert.equal(g.status, 403);
   assert.equal(g.headers.get('access-control-allow-origin'), null);
   assert.equal((await fetch(`${base}/api/assist`, { headers: { 'sec-fetch-site': 'same-site' } })).status, 403);
   assert.equal((await fetch(`${base}/api/hudlayouts`)).headers.get('access-control-allow-origin'), null);
-  // the HUD's route: readable by Paddock's own pages (localhost or 127.0.0.1), never by another site
+  // the HUD's route: readable by Curb & Apex's own pages (localhost or 127.0.0.1), never by another site
   const hudOrigin = async (origin) => (await fetch(`${base}/api/hud`, { headers: { origin } })).headers.get('access-control-allow-origin');
   assert.equal(await hudOrigin(base.replace('127.0.0.1', 'localhost')), base.replace('127.0.0.1', 'localhost'));
   assert.equal(await hudOrigin('https://example.com'), null);
@@ -1208,7 +1208,7 @@ test('leaderboards: Boards, My best laps and Settings subpages; track then car; 
   }
 });
 
-test('not signed in with Steam: a big red banner on every page with Sign in and Dismiss; Dismiss lasts until Paddock starts again', { skip }, async () => {
+test('not signed in with Steam: a big red banner on every page with Sign in and Dismiss; Dismiss lasts until Curb & Apex starts again', { skip }, async () => {
   assert.equal((await api('/api/board/status')).body.signedIn, false, 'scratch data is not signed in');
   {
     await js("localStorage.removeItem('steamBar.dismissed'); 1");
@@ -1221,7 +1221,7 @@ test('not signed in with Steam: a big red banner on every page with Sign in and 
     await go('#/home');
     await sleep(300);
     assert.equal(await js("!!document.querySelector('#steamBar')"), false, 'stays dismissed on the next page');
-    // a dismissal from an earlier start of Paddock does not count: the banner is back
+    // a dismissal from an earlier start of Curb & Apex does not count: the banner is back
     await js("localStorage.setItem('steamBar.dismissed', '1'); 1");
     await go('#/cars', "document.querySelector('#steamBar')");
     await js("localStorage.removeItem('steamBar.dismissed'); 1");

@@ -520,7 +520,7 @@ test('app (PL10): the payload is unchanged; the tier comes back; a removed lap o
     await app.sync({ force: true, manual: true }); // Send all again (the other bests of this test file go)
     assert.equal(JSON.parse(db.getLapMeta(id).board).removed, true, 'not even by Send all again');
     assert.equal((await app.table({ track: 'nowhere', layout: '', car: 'kart', game: '0.10.0' })).body.rows.length, 0);
-    // the account: removed online, signed out here, sharing off; the lap stays in Paddock
+    // the account: removed online, signed out here, sharing off; the lap stays in Curb & Apex
     const r = await app.deleteAccount();
     assert.equal(r.body.ok, true);
     const s = settings.get();

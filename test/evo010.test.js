@@ -1,4 +1,4 @@
-// AC EVO 0.10 follow-ups (2026-12-14): AI behaviour Safe / Balanced, mandatory pit stops, Free Roam (Paddock stays
+// AC EVO 0.10 follow-ups (2026-12-14): AI behaviour Safe / Balanced, mandatory pit stops, Free Roam (Curb & Apex stays
 // out), physics eras for bests, M4 GT3 setups from before 0.10, the DRS tone on the tablet dash, and the game's MoTeC
 // logs as a second opinion on the shared-memory readings.
 import { test } from 'node:test';
@@ -57,7 +57,7 @@ test('a quick race order writes the behaviour and the pit stops into the game\'s
 const LINE = (scene) => `[2026-12-14 11:40:25.043] [dataUtils] [info] [LoadingProfiler] ===== Loading started: ${scene} =====`;
 const noPkg = { has: () => false }; // no game archive: only the known Free Roam maps count
 
-test('Free Roam: the Eifel map turns Paddock off, a race track or the menu turns it back on', () => {
+test('Free Roam: the Eifel map turns Curb & Apex off, a race track or the menu turns it back on', () => {
   freeroam.reset();
   assert.equal(freeroam.active(), false);
   assert.equal(freeroam.onLogLine(LINE('content\\tracks\\eifel\\eifel.scene'), noPkg), true);

@@ -107,7 +107,7 @@ export async function viewSessions(view, params, shell) {
     view.innerHTML = `${head}<div class="card empty">
       <h2>No laps yet</h2>
       <p>Start Assetto Corsa EVO and drive. Laps are saved automatically when you cross the line.</p>
-      <p class="muted">Not sure Paddock sees the game? The <a href="#/welcome">setup guide</a> checks it step by step, and <a href="#/game">Game → Integration health</a> says what is missing. Laps from another Paddock can be imported.</p>
+      <p class="muted">Not sure Curb & Apex sees the game? The <a href="#/welcome">setup guide</a> checks it step by step, and <a href="#/game">Game → Integration health</a> says what is missing. Laps from another Curb & Apex can be imported.</p>
       <div class="row" style="justify-content:center"><a href="#/welcome"><button class="primary">Open the setup guide</button></a><button id="imp">Import lap files…</button></div>
     </div>`;
     bindImport($('#imp'));

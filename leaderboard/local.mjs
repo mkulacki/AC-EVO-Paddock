@@ -1,5 +1,5 @@
 // Runs the leaderboard Worker (worker.js) locally under Node, with a D1-shaped wrapper around node:sqlite,
-// so Paddock can be tested against it before anything goes online.
+// so Curb & Apex can be tested against it before anything goes online.
 //   npm run board              -> http://127.0.0.1:8787, database in leaderboard/.local/board.db
 //   BOARD_PORT, BOARD_DB       change the port / database file;  BOARD_RATE_SALT  the IP-hash salt (live: wrangler secret
 //                              RATE_SALT, required; here a random one per start unless set);  BOARD_ADMINS  SteamIDs of the admins (live: wrangler secret ADMINS)
@@ -54,5 +54,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const port = Number(process.env.BOARD_PORT) || 8787;
   const file = process.env.BOARD_DB || path.join(HERE, '.local', 'board.db');
   await serve({ port, file });
-  console.log(`Paddock leaderboard (local) on http://127.0.0.1:${port}  database: ${file}`);
+  console.log(`Curb & Apex leaderboard (local) on http://127.0.0.1:${port}  database: ${file}`);
 }

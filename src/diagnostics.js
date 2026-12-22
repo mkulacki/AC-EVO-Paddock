@@ -95,7 +95,7 @@ export function build(parts) {
   const json = deep(data);
   const log = logTail();
   const text = [
-    `AC EVO Paddock diagnostics, ${json.generatedAt}`,
+    `Curb & Apex diagnostics, ${json.generatedAt}`,
     'Private data removed: Gemini key, leaderboard sign-in, server passwords, driver and Steam names, Windows user folder.',
     '',
     ...Object.entries(json).filter(([k]) => k !== 'generatedAt').map(([k, v]) => `## ${k}\n${typeof v === 'object' && v ? Object.entries(v).map(([a, b]) => `- ${a}: ${typeof b === 'object' && b !== null ? JSON.stringify(b) : b}`).join('\n') : v}`),

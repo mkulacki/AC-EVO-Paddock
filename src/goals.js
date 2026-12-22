@@ -1,5 +1,5 @@
 // Driver development (P9): goals and challenges per track + car, checked automatically against the laps you drive.
-// A goal has no deadline; a challenge is the same thing with one (yours, or suggested by Paddock from your laps).
+// A goal has no deadline; a challenge is the same thing with one (yours, or suggested by Curb & Apex from your laps).
 // Only laps driven after the goal was set count (before its deadline, for a challenge). The first time a goal is met,
 // when and by which lap / session is stored, so it stays met.
 //
@@ -186,7 +186,7 @@ function history(laps, refMs, windowMs) {
 }
 
 /**
- * Challenges Paddock suggests from your laps, for the most driven cars and tracks of the last 30 days: a bit faster
+ * Challenges Curb & Apex suggests from your laps, for the most driven cars and tracks of the last 30 days: a bit faster
  * than your best (towards your ideal lap), laps close to your best, a longer clean run, a better consistency score.
  * Plus the lap target of an active training plan (P8), as a goal. Those you already have open are left out.
  */

@@ -1,7 +1,7 @@
-# Paddock leaderboard server
+# Curb & Apex leaderboard server
 
 A Cloudflare Worker (`worker.js`) with a D1 database (`schema.sql`). Live at
-https://acevo-paddock-leaderboard.acevo-paddock.workers.dev (Paddock's default, `src/leaderboard.js` `DEFAULT_URL`).
+https://acevo-paddock-leaderboard.acevo-paddock.workers.dev (Curb & Apex's default, `src/leaderboard.js` `DEFAULT_URL`).
 
 All commands run from the repo root. Wrangler is pinned in `package.json`; the first run needs `npm run wrangler -- login`.
 

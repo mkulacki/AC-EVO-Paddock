@@ -17,7 +17,7 @@ const params = (i) => ({ brake: [i % 3 !== 0 ? 0.75 : 1, 1, 1], hold: [0, i % 3 
 const sid = db.createSession({ ...COMBO, sessionType: 0, driver: 'Me', startedAt: 1e9 });
 for (let i = 1; i <= 12; i++) {
   const id = insertLap(db, { sessionId: sid, lapNumber: i, recordedAt: 1e9 + i * 1e5, params: params(i) });
-  if (i !== 5) db.setLapCond(id, { game: '1.0' }); // lap 5: no game version recorded (an older Paddock)
+  if (i !== 5) db.setLapCond(id, { game: '1.0' }); // lap 5: no game version recorded (an older Curb & Apex)
 }
 // the newest lap: no game version yet
 const newest = insertLap(db, { sessionId: sid, lapNumber: 13, recordedAt: 1e9 + 13 * 1e5, params: params(13) });
@@ -40,7 +40,7 @@ test('fix 3: no drill when the newest lap has no game version; laps without one 
   await assert.rejects(drills.create({ combo: COMBO, corner: 'T2', key: 'holdMs' }, T0), (e) => e.status === 409 && e.code === 'noVersion' && e.message === "This lap has no recorded game version, so a drill can't be checked.");
   db.setLapCond(newest, { game: '1.0' });
   svc.invalidate(COMBO);
-  // fix 2: events an older Paddock left for a deleted goal whose id the new drill gets (goals ids are reused)
+  // fix 2: events an older Curb & Apex left for a deleted goal whose id the new drill gets (goals ids are reused)
   db.addDrillEvent(1, 'stopped', null, 1);
   d = await drills.create({ combo: COMBO, corner: 'T2', key: 'holdMs' }, T0);
   assert.equal(d.id, 1);
@@ -92,6 +92,6 @@ test('fix 2: at start, events of goals that are gone are removed', () => {
   db.addDrillEvent(d.id, 'restart', null, 2);
   assert.equal(db.pruneDrillEvents(), 1);
   assert.deepEqual(db.drillEvents().get(d.id).map((e) => e.kind).sort(), ['met', 'restart'], 'a drill that exists keeps its events');
-  db.raw.prepare('DELETE FROM goals WHERE id = ?').run(d.id); // what Paddock 0.7.0's deleteGoal does
+  db.raw.prepare('DELETE FROM goals WHERE id = ?').run(d.id); // what Curb & Apex 0.7.0's deleteGoal does
   assert.equal(db.pruneDrillEvents(), 2);
 });

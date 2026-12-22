@@ -64,7 +64,7 @@ export async function viewReport(view, params, cleanup) {
   const setupCard = () => `<div class="card"><h2>Setup${r.setups.length > 1 ? 's' : ''} used${prov(ch.setupProbe || 'unverified', 'Recognised from the tyre pressures, camber, brake bias and fuel read in the pit box.')}</h2>
     ${ch.setupProbe === 'verified' ? '' : `<p class="muted" style="font-size:12px;margin:0 0 8px">${ch.setupProbe === 'mismatch' ? 'You found that the pit-box readings do not match the game, so the recognised setup is likely wrong.' : 'The pit-box readings behind setup recognition have not been checked in the game yet.'} Check them in the <a href="#/setups">Setups</a> tab (stand in the pit box with a saved setup loaded), or correct a setup below.</p>`}
     ${r.setups.map((s, i) => {
-      const [label, tip] = s.name == null ? ['Not recorded', 'Laps recorded before Paddock linked setups to laps'] : MATCH[s.match] || ['', ''];
+      const [label, tip] = s.name == null ? ['Not recorded', 'Laps recorded before Curb & Apex linked setups to laps'] : MATCH[s.match] || ['', ''];
       const vals = s.values ? Object.entries(s.values) : [];
       return `<div style="padding:8px 0;border-top:1px solid var(--border)">
         <div class="row"><b style="font-size:16px">${esc(s.name ?? 'Unknown')}</b>${label ? `<span class="badge${s.match === 'matched' || s.match === 'manual' ? ' accent' : ''}" title="${esc(tip)}">${esc(label)}</span>` : ''}
@@ -367,7 +367,7 @@ async function viewBasic(view, res, reload, params, cleanup) {
 // that corner. Shown only with enough valid laps; a report saved before P6 has no style section until regenerated.
 function styleCard(st, T) {
   const head = `<h2 style="margin:0 0 6px">Driving style ${prov('calculated', 'From your pedals and steering, which are checked against the game.')}</h2>`;
-  if (!st) return `<div class="card">${head}<p class="muted" style="margin:0">This report was made before Paddock measured driving style. Use <b>Regenerate</b> to add it.</p></div>`;
+  if (!st) return `<div class="card">${head}<p class="muted" style="margin:0">This report was made before Curb & Apex measured driving style. Use <b>Regenerate</b> to add it.</p></div>`;
   if (!st.sufficient) return `<div class="card">${head}<p class="muted" style="margin:0">Not enough data: the style section ${esc(st.reason)}.</p></div>`;
   const lbl = (k) => T[k]?.label || k;
   const tip = (k) => esc(T[k]?.def || '');

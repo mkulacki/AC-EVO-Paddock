@@ -8,16 +8,16 @@ const FILE = path.join(DATA_DIR, 'settings.json');
 const DEFAULTS = { geminiApiKey: '', geminiModel: 'gemini-2.5-flash', driverName: '', language: 'English', port: 8080,
   gamePath: '', // AC EVO folder; empty = found automatically through Steam
   aceDir: '', // AC EVO's user folder (Saved Games\ACE); empty = found automatically. Read at start, so a change needs a restart
-  hud: null, // Paddock HUD look (see HUD_DEFAULTS); null = defaults
+  hud: null, // Curb & Apex HUD look (see HUD_DEFAULTS); null = defaults
   spotter: null, // audio brake spotter (see SPOTTER_DEFAULTS); null = defaults
   markButton: null, // wheel button that marks a brake point: {vid, pid, nth, button, name}; null = none
   markKey: '', // keyboard shortcut (Electron accelerator) that marks a brake point, desktop app only
   probeConfirmed: false, // the driver checked in game that the setup fingerprint / temperatures read right (Setups tab; before 0.6)
   directStart: true, // Race tab starts with AC EVO closed go straight into the session (-startup_season, src/seasons.js) when they can
-  autoDrive: false, // after a start from Paddock, the HUD presses Drive on the pit screen
+  autoDrive: false, // after a start from Curb & Apex, the HUD presses Drive on the pit screen
   eraBests: true, // physics eras (src/eras.js): bests and ideal laps from laps on the current physics (AC EVO 0.10's tyre model) once there is one
-  openLastSession: true, // desktop app: when AC EVO closes, bring Paddock to the front on the session just driven (src/server.js)
-  updateCheck: true, // once a day, ask GitHub whether a newer Paddock is out (nothing is downloaded; src/updates.js)
+  openLastSession: true, // desktop app: when AC EVO closes, bring Curb & Apex to the front on the session just driven (src/server.js)
+  updateCheck: true, // once a day, ask GitHub whether a newer Curb & Apex is out (nothing is downloaded; src/updates.js)
   channelChecks: null, // per telemetry group, whether the readings match the game: {group: true|false} (src/channels.js)
   boardShare: false, // send the best lap per track / car to the online leaderboard (src/leaderboard.js)
   boardAuto: true, // with sharing on: send right after each lap (off = only with Send now)
@@ -26,8 +26,8 @@ const DEFAULTS = { geminiApiKey: '', geminiModel: 'gemini-2.5-flash', driverName
   boardUrl: '', // leaderboard server; empty = the default
   boardToken: '', // Steam sign-in on the leaderboard: the login token (secret: never sent to the page)
   boardSteam: null, // who that sign-in is: {steamId, name}
-  assistOff: false, // PL9 kill switch: the Paddock HUD and every cue (spotter countdowns) off at once, until switched on again
-  hudGameOff: false, // sidebar switch: the in-game Paddock HUD hidden (the desktop overlay and the spotter keep going)
+  assistOff: false, // PL9 kill switch: the Curb & Apex HUD and every cue (spotter countdowns) off at once, until switched on again
+  hudGameOff: false, // sidebar switch: the in-game Curb & Apex HUD hidden (the desktop overlay and the spotter keep going)
   assistKey: '', // desktop app: global shortcut (Electron accelerator) for that switch; empty = none (opt-in, like markKey)
   autoBackup: null, // PL11 scheduled backups {on, every, keep, allowSynced} (src/autobackup.js config); null = off
   hudLayouts: null, // PL9 saved HUD layouts and context profiles (see normLayouts); null = none saved, no automatic switch
@@ -36,7 +36,7 @@ const DEFAULTS = { geminiApiKey: '', geminiModel: 'gemini-2.5-flash', driverName
   telemetryRates: null, // TL1: how often the game updates its shared memory, last measured {physicsHz, graphicsHz, readHz, seenShare, seconds, game, at}
   onboarding: null }; // the setup guide (src/onboarding.js): {state: 'done' | 'dismissed', at, skipped}; null = not finished
 
-// Paddock HUD (in game and desktop overlay): its mode, the extras switched on, its size and background opacity.
+// Curb & Apex HUD (in game and desktop overlay): its mode, the extras switched on, its size and background opacity.
 // The mode decides the core of the HUD (the HUD's MODE_PARTS: push = delta, predicted lap, corner cues; learn = the
 // corner first; race = last lap, delta, fuel; focus = the delta alone). Extras are the parts of the old strip, all off
 // until switched on; 'board' is the separate leaderboard window, 'summary' / 'consistency' the PL9 post-lap chips.
@@ -59,7 +59,7 @@ function normHud(h) {
 export const HUD_PRESETS = { Push: { mode: 'push' }, Learn: { mode: 'learn' }, Race: { mode: 'race' }, Focus: { mode: 'focus' } };
 export const SESSION_CONTEXTS = ['0', '1', '2', '3']; // AC EVO session types (src/compat.js SESSION_TYPES)
 // the mode each session type starts in until the driver changes it: time attack and hot stint push, race races; cruise
-// (free roam) keeps the current look, Paddock is off there anyway
+// (free roam) keeps the current look, Curb & Apex is off there anyway
 const CONTEXT_DEFAULTS = { 0: 'Push', 1: 'Race', 2: 'Push', 3: '' };
 export const MAX_LAYOUTS = 12;
 // eslint-disable-next-line no-control-regex
@@ -100,7 +100,7 @@ function normSpotter(p) {
 }
 
 // A file from disk (or brought back by a restore) is trusted only as far as the types go: each known setting with a
-// value of the wrong kind gets its default; unknown keys are kept as they are (a newer Paddock may have written them).
+// value of the wrong kind gets its default; unknown keys are kept as they are (a newer Curb & Apex may have written them).
 export function normalize(raw) {
   const out = { ...DEFAULTS, ...raw };
   for (const [k, d] of Object.entries(DEFAULTS)) {
@@ -150,7 +150,7 @@ const updateListeners = new Set();
 export const onUpdate = (fn) => { updateListeners.add(fn); return () => updateListeners.delete(fn); };
 /** false while settings.json could not be read and is protected from being saved over. */
 export const saveable = () => canSave;
-// The driver's own files in data\ that Paddock keeps aside when damaged (src/jsonfile.js; read by src/settings.js,
+// The driver's own files in data\ that Curb & Apex keeps aside when damaged (src/jsonfile.js; read by src/settings.js,
 // src/race.js, src/setups.js).
 export const OWN_FILES = ['settings.json', 'race.json', 'setup-meta.json'];
 const KEPT = /^(settings|race|setup-meta)\.json\.unreadable-(\d{1,15})$/;
@@ -194,10 +194,10 @@ function dismissed() {
 }
 /** A kept copy named by the page: only `<own file>.unreadable-<time>` directly in data\, and it must exist as a file. */
 function keptCopy(name) {
-  if (typeof name !== 'string' || !KEPT.test(name) || path.basename(name) !== name) throw Object.assign(new Error('Not a damaged copy Paddock kept'), { code: 400 });
+  if (typeof name !== 'string' || !KEPT.test(name) || path.basename(name) !== name) throw Object.assign(new Error('Not a damaged copy Curb & Apex kept'), { code: 400 });
   const file = path.join(DATA_DIR, name);
   let st; try { st = fs.lstatSync(file); } catch { throw Object.assign(new Error('That copy is no longer there'), { code: 404 }); }
-  if (!st.isFile()) throw Object.assign(new Error('Not a damaged copy Paddock kept'), { code: 400 });
+  if (!st.isFile()) throw Object.assign(new Error('Not a damaged copy Curb & Apex kept'), { code: 400 });
   return file;
 }
 // Saved whatever canSave says: canSave guards settings.json, and this is a separate file with names only.

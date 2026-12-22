@@ -31,7 +31,7 @@ export function nextState(cur, { action, step } = {}) {
 }
 
 const one = (sql, ...a) => db.prepare(sql).get(...a);
-/** Own laps (recorded by Paddock, not imported or downloaded). Two small counting queries. */
+/** Own laps (recorded by Curb & Apex, not imported or downloaded). Two small counting queries. */
 export function lapCounts() {
   return { own: one("SELECT COUNT(*) AS n FROM laps WHERE source = 'local'").n, valid: one("SELECT COUNT(*) AS n FROM laps WHERE source = 'local' AND valid = 1").n,
     any: one('SELECT COUNT(*) AS n FROM laps').n };

@@ -1,4 +1,4 @@
-// Which setup is the car on? AC EVO does not say (not in shared memory, not in its log), so Paddock takes a
+// Which setup is the car on? AC EVO does not say (not in shared memory, not in its log), so Curb & Apex takes a
 // fingerprint of the car while it stands still in the pits (or at the start of a session): tyre pressures,
 // camber, brake bias and fuel, read from shared memory (src/shm.js, frame.probe). The fingerprint is matched
 // against the saved .carsetup files of this car and track; the closest one within tolerance is the setup.

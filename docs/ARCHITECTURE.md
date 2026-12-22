@@ -1,4 +1,4 @@
-# Architecture: AC EVO Paddock
+# Architecture: Curb & Apex
 
 Audited 2026-11-17 at `main` = `de836d2` (v0.5.0-beta.1); refreshed 2026-11-17 after the P1–P9 roadmap (0.6.0-beta.1); refreshed again 2026-11-24 for platform phase PL0 at `be3b5ef` (0.7.0-beta.1: online leaderboards, board window, theme switch). This describes the code as it is, not as planned. Line numbers below are from `be3b5ef` and drift as code changes.
 
@@ -11,7 +11,7 @@ Audited 2026-11-17 at `main` = `de836d2` (v0.5.0-beta.1); refreshed 2026-11-17 a
 | HTTP/API | hand-written router in `src/server.js` (`node:http`) | `127.0.0.1:8080`, JSON API + static files + SSE (`/api/events`) |
 | Frontend | vanilla ES modules in `public/`, no build step, no framework | hash router in `public/app.js`; charts with uPlot; fonts from `@fontsource` |
 | Native | `koffi` FFI | Windows shared memory (`src/shm.js`), joystick buttons (`src/wheel.js`), `timeBeginPeriod(1)` |
-| In-game HUD | `mod/trainerhud/` (Gameface UI app for the community ACE UI App Loader) | talks to Paddock via files + game log, never via network |
+| In-game HUD | `mod/trainerhud/` (Gameface UI app for the community ACE UI App Loader) | talks to Curb & Apex via files + game log, never via network |
 | Packaging | electron-builder `--win dir`, `asar: false`, unsigned | portable zip; `data\` next to the exe |
 | AI | Google Gemini REST (`src/ai.js`), user's own key | optional; only compact summaries are sent; key in the `x-goog-api-key` header (`src/ai.js:57`) |
 | Online leaderboard | Cloudflare Worker + D1 (`leaderboard/worker.js`, `schema.sql`, `migrations/`), client `src/leaderboard.js` | opt-in (`boardShare: false`); Steam OpenID sign-in → 180-day bearer token; `npm run board` runs it locally |
@@ -44,7 +44,7 @@ AC EVO shared memory ──(koffi, 60 Hz loop in server.js)──> src/shm.js �
   - `laps(id, session_id, track, layout, car, lap_number, lap_time_ms, valid, driver, source, recorded_at, track_length, samples, data BLOB, setup_name, setup_info JSON)`. `data` is gzip'd JSON of column arrays: `t spd thr brk str gear rpm x z glat glon d …` at 60 Hz, plus `data.car` (10 Hz tyre/brake/suspension traces since 0.5.0).
   - `analyses` (saved AI coach answers), `reports` (session report JSON + AI debrief), `setup_snapshots` (setup values at the time a lap was driven), `brake_marks`.
   - AI coach (P8): `coach_messages` (chat per track + car), `training_plans` (targets from a report, checked against later sessions).
-  - Driver development (P9): `goals` (goals and challenges, met state stored once; PL7 practice drills are goals of kind `drill`, with `drill_events` for their later history), `launches` (sessions Paddock started, for race weekends), `meta` (small values such as when achievements were last seen). Achievements are not stored: recomputed from the data.
+  - Driver development (P9): `goals` (goals and challenges, met state stored once; PL7 practice drills are goals of kind `drill`, with `drill_events` for their later history), `launches` (sessions Curb & Apex started, for race weekends), `meta` (small values such as when achievements were last seen). Achievements are not stored: recomputed from the data.
   - Migrations: `PRAGMA user_version` (v1 distance normalisation, with an automatic `VACUUM INTO` backup; v2 (PL5) session notes, tags and corner bookmarks; v3 (PL7) `drill_events`; v4 (PL8) `setup_experiments`, `experiment_entries`; new tables only, one `VACUUM INTO` copy per start before upgrading) plus additive `ALTER TABLE … ADD COLUMN` checks.
 - JSON files: `settings.json` (holds the Gemini key), `race.json` (server passwords), `setup-meta.json`, `mods.json`, `game-catalogue.json`, `game-applied.json`.
 - Caches: `trackcache/`, `carcache/` (safe to delete). Logs: `logs/paddock.log` (desktop only).
@@ -59,12 +59,12 @@ AC EVO shared memory ──(koffi, 60 Hz loop in server.js)──> src/shm.js �
 
 ## Integration boundaries (PL0, line references refreshed in PL2)
 
-Where data enters or leaves Paddock, and what guards it. "Static" = read from the code, not exercised at runtime in PL0. Line numbers are as of PL2 (2026-11-24); search for the named function if they drift.
+Where data enters or leaves Curb & Apex, and what guards it. "Static" = read from the code, not exercised at runtime in PL0. Line numbers are as of PL2 (2026-11-24); search for the named function if they drift.
 
 | Boundary | Where | How it works | Guards / gaps |
 | --- | --- | --- | --- |
 | Recording | `src/server.js:270-293` (60 Hz `setInterval`, timed by `src/perf.js`), `src/shm.js` (`OFFSETS`, koffi, kernel32 loaded lazily), `src/recorder.js` `onFrame`, lap saved (`perf.time('lapSave')`) and `'lap'` emitted at `:117-120` | one in-process timer reads a frame and feeds recorder, setup tracker, leaderboard, HUD, marker and spotter in turn; a stale packet id for 3 s ends the session | timing histograms, late/missed frames and event-loop delay since PL3 (`/api/diagnostics/perf`); the long-history work (HUD references `src/live.js:69-120`, Laps/Home/report pages `src/server.js:351-370` `warmFor`) runs in ~8 ms slices (`src/service.js:128` `runInSlices`); lap save stays in the tick (OD-PL-10); exceptions are logged per frame |
-| Database + migrations | `src/db.js` (WAL `:14`; `PRAGMA user_version` v1 at `:51-66` with `VACUUM INTO` backup at `:56`; additive `ALTER TABLE` checks `:76-82`; `CREATE TABLE IF NOT EXISTS` for later tables) | single `DatabaseSync`, synchronous | versioned: v1 (distances) and v2 (PL5 notes: `session_notes`, `session_tags`, `corner_bookmarks`; `SCHEMA_VERSION`); other later schema changes are additive and unversioned. Paddock 0.7 opens a v2 file (it ignores the new tables; checked by hand) |
+| Database + migrations | `src/db.js` (WAL `:14`; `PRAGMA user_version` v1 at `:51-66` with `VACUUM INTO` backup at `:56`; additive `ALTER TABLE` checks `:76-82`; `CREATE TABLE IF NOT EXISTS` for later tables) | single `DatabaseSync`, synchronous | versioned: v1 (distances) and v2 (PL5 notes: `session_notes`, `session_tags`, `corner_bookmarks`; `SCHEMA_VERSION`); other later schema changes are additive and unversioned. Curb & Apex 0.7 opens a v2 file (it ignores the new tables; checked by hand) |
 | Compression | lap blob = gzip'd JSON (`src/db.js:114` `decodeData`); leaderboard telemetry = `src/telcodec.js` (PLT1, 2 m grid) gzip'd | local blobs are trusted (`gunzipSync` without a cap); the downloaded online lap goes through `gunzipLimited` (`src/lapfile.js:22`, cap `ONLINE_TEL_BYTES` `src/leaderboard.js:28`, used at `:361`) | the Worker caps its own gunzip (`leaderboard/worker.js:71`) |
 | Lap import / export | routes `src/server.js:765-787`; format in `src/lapfile.js` (`acevo-trainer-lap` v1, gzip JSON `{format, version, meta, data}`; `LIMITS` `:9`, `parseLapFile` `:78`, `exportLapFile` `:138`) | export leaves out the leaderboard data (OD-PL-2); import = bounded gunzip, schema and range checks, one INSERT; a lap already present is refused with 409 (OD-PL-3) | PL1.2 |
 | Backup / restore | `src/backup.js` (zip of `VACUUM INTO` copy + JSON files, `stripSecrets` `:72` over `src/sensitive.js`; restored DBs with triggers/views/virtual tables refused `:203-206`), `src/restore-apply.js` (swap at next start, from `src/db.js:10`; `mergeSettings` `:21`), routes `src/server.js:625-656` (upload capped by `backup.MAX_UPLOAD` `:642-646`) | restore = stage → safety backup (no secrets, OD-PL-4) → swap before the DB opens; a restore never brings back a leaderboard sign-in and keeps the current one (OD-PL-1 b). PL11: scheduled runs `src/autobackup.js` (idle only, free-space and synced-folder checks, retention), verification `src/backupverify.js` (worker thread) | PL1.1, PL1.3, PL11 |
@@ -82,13 +82,13 @@ Where data enters or leaves Paddock, and what guards it. "Static" = read from th
 
 ## Hard constraints (do not break)
 
-1. **Game crash on file access:** the game crashes if it cannot open a file it reads. Live files use 8 time-slotted files (50 ms windows). Never add a file the game reads while Paddock writes it, and never change mods while the game runs.
+1. **Game crash on file access:** the game crashes if it cannot open a file it reads. Live files use 8 time-slotted files (50 ms windows). Never add a file the game reads while Curb & Apex writes it, and never change mods while the game runs.
 2. **No network from the game UI:** the HUD only reads local files and writes log lines.
 3. **Protocol IDs stay:** `trainerhud`, `[TrainerHUD-*]`, `ace-trainerhud`, `acevo-trainer-lap`, `TRAINER_SUPERVISED`, `ACEVO_DATA` (see CLAUDE.md).
 4. **EVO-native data only:** track data comes from AC EVO itself, never AC1 files.
 5. **Bundle only:** no runtime downloads (loader, assets) without a user decision.
 6. **Secrets:** `data/` is never committed or packaged.
-7. **Local API only for Paddock's pages:** `src/server.js` `foreignRequest` refuses other host names and cross-site/foreign-origin writes. New pages must be served from the same origin.
+7. **Local API only for Curb & Apex's pages:** `src/server.js` `foreignRequest` refuses other host names and cross-site/foreign-origin writes. New pages must be served from the same origin.
 8. **Data swaps happen before the database opens:** restores are applied by `src/restore-apply.js`, called at the top of `src/db.js`. Nothing replaces `telemetry.db` while it is open.
 
 ## Known architectural weaknesses

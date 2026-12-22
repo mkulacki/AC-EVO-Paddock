@@ -1,5 +1,5 @@
-// PL5 review fixes: notes of sessions without laps (D-PL5-15), a database from a newer Paddock left untouched,
-// restores checked against this Paddock's schema, the pre-upgrade copy for any user data, and the automatic HUD
+// PL5 review fixes: notes of sessions without laps (D-PL5-15), a database from a newer Curb & Apex left untouched,
+// restores checked against this Curb & Apex's schema, the pre-upgrade copy for any user data, and the automatic HUD
 // install switch used by the setup guide (OD-PL-22 (b)).
 // Separate databases are opened in child processes (src/db.js opens ACEVO_DATA at import).
 import { test } from 'node:test';
@@ -57,7 +57,7 @@ test('D-PL5-15: notes left by sessions without laps are removed once at start; o
   assert.deepEqual(r, [1, 1, 0], 'only the session with a lap keeps its note and tag');
 });
 
-test('a database from a newer Paddock (user_version 6, one above this Paddock) is not upgraded or written; backups and restores refused; health says why', () => {
+test('a database from a newer Curb & Apex (user_version 6, one above this Curb & Apex) is not upgraded or written; backups and restores refused; health says why', () => {
   const data = freshDir('newer');
   const file = path.join(data, 'telemetry.db');
   { const t = new DatabaseSync(file); t.exec("CREATE TABLE laps (id INTEGER PRIMARY KEY, x TEXT); CREATE TABLE future (y); INSERT INTO laps (x) VALUES ('kept'); PRAGMA user_version = 6;"); t.close(); }
@@ -71,7 +71,7 @@ test('a database from a newer Paddock (user_version 6, one above this Paddock) i
     console.log(JSON.stringify(out));`);
   assert.equal(r.blocked.version, 6);
   assert.equal(r.blocked.supported, 5);
-  assert.match(r.blocked.message, /^Recording is off: .*newer Paddock.*Install that newer Paddock/);
+  assert.match(r.blocked.message, /^Recording is off: .*newer Curb & Apex.*Install that newer Curb & Apex/);
   assert.ok(r.blocked.message.includes('data\\telemetry.db'), 'the path is written out (no tab character)');
   assert.equal(r.laps, 0, 'runs on an empty database in memory');
   assert.match(r.backup, /^409 No backup/);
@@ -85,7 +85,7 @@ test('a database from a newer Paddock (user_version 6, one above this Paddock) i
   const h = health.build({ dbBlocked: r.blocked, telemetry: {}, game: {}, aceFound: true });
   const rec = h.checks.find((c) => c.id === 'recording');
   assert.equal(rec.state, 'bad');
-  assert.match(rec.summary, /^Recording is off: .*newer Paddock/);
+  assert.match(rec.summary, /^Recording is off: .*newer Curb & Apex/);
 });
 
 test('D-PL5-19: with a newer database, recording is off: mock laps driven produce no insert; health and status say so', async () => {
@@ -121,15 +121,15 @@ test('D-PL5-19: with a newer database, recording is off: mock laps driven produc
   assert.equal(sha(), before, 'file unchanged');
 });
 
-test('a backup whose database is newer than this Paddock knows (SCHEMA_VERSION) is refused', async () => {
+test('a backup whose database is newer than this Curb & Apex knows (SCHEMA_VERSION) is refused', async () => {
   const f = path.join(env.dir, 'v6.db');
   { const t = new DatabaseSync(f); t.exec('CREATE TABLE laps (id); CREATE TABLE sessions (id); PRAGMA user_version = 6;'); t.close(); }
   fs.mkdirSync(backup.BACKUP_DIR, { recursive: true });
   const z = 'paddock-backup-v6.zip';
   await zip.writeZip(path.join(backup.BACKUP_DIR, z), [{ name: 'manifest.json', data: JSON.stringify({ format: backup.FORMAT, version: 1, files: ['telemetry.db'] }) }, { name: 'telemetry.db', file: f }]);
-  await assert.rejects(backup.stageRestore(z), /newer Paddock/);
+  await assert.rejects(backup.stageRestore(z), /newer Curb & Apex/);
   assert.ok(!backup.pending());
-  // and the current schema passes that check (a v5 database from this Paddock, TL2)
+  // and the current schema passes that check (a v5 database from this Curb & Apex, TL2)
   assert.equal(db.SCHEMA_VERSION, 5);
 });
 

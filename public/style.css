@@ -1,7 +1,7 @@
-/* AC EVO Paddock - design tokens + components.
+/* Curb & Apex - design tokens + components.
    Direction: a lit pit-wall cockpit (visual overhaul 2026-11-26, the last section of this file). Data sits on rounded,
    softly lit glass-and-gradient panels over an ambient-lit page; colour carries timing meaning
-   (purple = overall best, green = personal/session best, yellow = slower), the same language as the Paddock HUD.
+   (purple = overall best, green = personal/session best, yellow = slower), the same language as the Curb & Apex HUD.
    The solid lime brand colour is kept for one thing per screen: the main action (and the live state). Lime tints
    mark what is selected (navigation, tabs, chosen cards) and repeated "go" actions (button.go).
    Condensed italic capitals are the "livery lettering": page titles, car and track names, big numbers. Everything else
@@ -30,7 +30,7 @@
   --track-edge: #0c0e11; --racing-line: #c8ff1e; /* track map: road edges, the game's racing line */
   /* selected states: inverted, like the highlighted row on a timing screen */
   --sel-bg: #eceeea; --sel-fg: #15181c;
-  /* timing language (same as the Paddock HUD) */
+  /* timing language (same as the Curb & Apex HUD) */
   --t-best: #b072ff; --t-best-soft: rgba(176, 114, 255, 0.16);
   --t-pb: #2bd27a; --t-pb-soft: rgba(43, 210, 122, 0.15);
   --t-slow: #f5c518; --t-slow-soft: rgba(245, 197, 24, 0.12);
@@ -450,7 +450,7 @@ svg.strip circle:hover { stroke: var(--text-primary); stroke-width: 2; }
 .form input[type=checkbox] { width: 16px; }
 .form > label { color: var(--text-secondary); font-size: var(--fs-sm); }
 .hint { font-size: var(--fs-xs); color: var(--text-muted); grid-column: 2; margin-top: -6px; font-weight: 400; }
-/* Settings > Paddock HUD: parts on the left, live preview (hud.html?demo) on the right */
+/* Settings > Curb & Apex HUD: parts on the left, live preview (hud.html?demo) on the right */
 .hud-cfg { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 16px; align-items: start; margin-bottom: 16px; }
 @media (max-width: 900px) { .hud-cfg { grid-template-columns: 1fr; } }
 .hud-parts { display: flex; flex-direction: column; gap: 10px; }
@@ -1145,7 +1145,7 @@ button.linklike { background: none; border: 0; padding: 0; color: var(--accent-t
 .rep-save > summary::-webkit-details-marker { display: none; }
 .rep-save-box { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; width: min(340px, 90vw); display: flex; flex-direction: column; gap: 4px; background: var(--surface-1); box-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
 
-/* PL11 demo banner: on every page while Paddock runs the demo (public/app.js) */
+/* PL11 demo banner: on every page while Curb & Apex runs the demo (public/app.js) */
 .demo-bar { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px; max-width: min(760px, calc(100vw - 32px));
   padding: 8px 12px; border-radius: 8px; background: var(--surface-1); border: 1px solid var(--accent); box-shadow: 0 6px 24px rgba(0, 0, 0, .35); font-size: var(--fs-sm); }
 .demo-bar b { text-transform: uppercase; letter-spacing: .06em; color: var(--accent-text); }

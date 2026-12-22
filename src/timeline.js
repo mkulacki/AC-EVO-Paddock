@@ -1,10 +1,10 @@
 // Session timeline (TL2): one strip over the session's clock time with everything that happened in it, for the
-// session page's Timeline tab. Built from what Paddock stored: laps (start = saved time minus lap time), the setup each
+// session page's Timeline tab. Built from what Curb & Apex stored: laps (start = saved time minus lap time), the setup each
 // lap was recognised as, the lap's own conditions, where invalid laps went off, the 10 Hz car data per lap (src/
 // carreport.js), notes and bookmarks, goals met in the session and setup-experiment stints that overlap it.
 //
 // Out laps, laps through the pits and pauses are not stored (src/recorder.js discards them), so a gap between two
-// saved laps is shown as a gap, labelled with its length; Paddock does not guess what happened in it.
+// saved laps is shown as a gap, labelled with its length; Curb & Apex does not guess what happened in it.
 import * as db from './db.js';
 import * as svc from './service.js';
 import * as carreport from './carreport.js';

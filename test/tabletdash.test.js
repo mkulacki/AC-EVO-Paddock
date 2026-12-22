@@ -158,7 +158,7 @@ test('binding: a button whose key also does another action moves to a free key; 
   assert.deepEqual(evo.bind(['138:0', '140:1']).moved, []);
 });
 
-test('free keys skip every key in use (with any modifier) and Paddock\'s own', () => {
+test('free keys skip every key in use (with any modifier) and Curb & Apex\'s own', () => {
   const b = [{ vk: 0x7c }, { vk: 0x7d, mods: [17] }];
   assert.equal(evoMod.freeKey(b), 0x7e);
   const all = Array.from({ length: 12 }, (_, i) => ({ vk: 0x7c + i }));
@@ -210,17 +210,17 @@ const req = (p, { body, cookie, header = true } = {}) => fetch(base + p, body ==
   : { method: 'POST', headers: { 'content-type': 'application/json', ...(header ? { 'x-paddock-dash': '1' } : {}), ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
 
 let cookie = null;
-test('the dash page loads; nothing else of Paddock is there', async () => {
+test('the dash page loads; nothing else of Curb & Apex is there', async () => {
   const r = await req('/');
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
-  assert.match(await r.text(), /Paddock dash/);
+  assert.match(await r.text(), /Curb & Apex dash/);
   assert.equal((await req('/dash.js')).status, 200);
   assert.equal((await req('/fonts/barlow-condensed-latin-700-normal.woff2')).status, 200);
   for (const p of ['/api/overview', '/api/settings', '/style.css', '/../data/settings.json', '/api/tabletdash']) assert.equal((await req(p)).status, p.startsWith('/api/') ? 401 : 404, p);
 });
 
-test('pairing: closed until opened in Paddock, wrong PINs counted, the right one gives a cookie and stores only a hash', async () => {
+test('pairing: closed until opened in Curb & Apex, wrong PINs counted, the right one gives a cookie and stores only a hash', async () => {
   assert.equal((await req('/api/me')).status, 401);
   let r = await req('/api/pair', { body: { pin: '000000' } });
   assert.equal(r.status, 403);
@@ -255,7 +255,7 @@ test('five wrong PINs close the pairing', async () => {
   assert.equal(dash.status().pairing, null);
 });
 
-test('a paired tablet: its buttons, presses, holds and Paddock switches (only the allowed ones)', async () => {
+test('a paired tablet: its buttons, presses, holds and Curb & Apex switches (only the allowed ones)', async () => {
   const me = await (await req('/api/me', { cookie })).json();
   assert.equal(me.buttons[0].label, 'Pit limiter');
   assert.equal(me.buttons[0].key, 'PageUp');
@@ -346,7 +346,7 @@ test('the Android app: served without a key; a paired browser hands its pairing 
   assert.equal(dash.status().devices.length, before);
 });
 
-test('the app finds Paddock: UDP discovery answers home-network addresses only', async () => {
+test('the app finds Curb & Apex: UDP discovery answers home-network addresses only', async () => {
   const { isPrivateV4, DISCOVER_MAGIC } = dashMod;
   for (const a of ['10.1.2.3', '192.168.1.20', '172.16.0.1', '172.31.255.1', '127.0.0.1', '::ffff:192.168.0.5', '169.254.3.3']) assert.equal(isPrivateV4(a), true, a);
   for (const a of ['8.8.8.8', '172.32.0.1', '100.64.0.1', '::1', 'fe80::1', '', null]) assert.equal(isPrivateV4(a), false, String(a));

@@ -18,7 +18,7 @@ lap is labelled, and how moderators act. Code: `leaderboard/worker.js`, `leaderb
 | That a lap is plausible against the field | Partly | Anomaly flags (section 4); a flag is a question for a moderator, not a verdict |
 
 **Login proves identity, not lap authenticity.** A determined driver can send any self-consistent lap, with matching
-telemetry, from a modified client or by hand. Client-side checks in Paddock (valid lap, sector split, conditions) catch
+telemetry, from a modified client or by hand. Client-side checks in Curb & Apex (valid lap, sector split, conditions) catch
 mistakes; they are not cheat-proof, and nothing a PC sends can be. The design goal is therefore not prevention but:
 labels that never claim more than the evidence, cheap detection of the obvious, and moderation that is fair,
 recorded and reversible.
@@ -28,7 +28,7 @@ recorded and reversible.
 | Switch (Leaderboards tab) | Default | What it sends |
 | --- | --- | --- |
 | Steam sign-in | signed out | Nothing by itself; it lets laps be sent under the Steam name |
-| Share my best laps (`boardShare`) | **off** | The fastest valid lap per track, layout, car and game version: name, times, sectors, temperatures, weather/grip (Race tab only), game and Paddock versions |
+| Share my best laps (`boardShare`) | **off** | The fastest valid lap per track, layout, car and game version: name, times, sectors, temperatures, weather/grip (Race tab only), game and Curb & Apex versions |
 | With light telemetry (`boardTel`) | on, but only when sharing is on | Speed, pedals, steering, gear, revs and line every 2 m (about 10 KB) |
 | Setups | never | No setup data goes to the leaderboard |
 
@@ -44,7 +44,7 @@ insert and every query, so old and new rows always agree:
 
 - `track_key`, `layout_key`, `car_key` columns (migration 0003 fills them for existing laps).
 - "Monza GP", "monza-gp" and "MONZA_GP" share one board. Query parameters are canonicalised the same way, so older
-  Paddock versions keep working with raw names.
+  Curb & Apex versions keep working with raw names.
 - The name shown is the first spelling stored (`MIN`); each driver's own row shows their own spelling.
 - Car classes are canonical (`GT2`, `GT3`, `GT4`; `gt3` is read as `GT3`). A car keeps the class it was first sent with.
 - Not merged: genuinely different names for the same car or track (e.g. a renamed car after a game update). That would
@@ -93,7 +93,7 @@ Moderators are the SteamIDs in the `ADMINS` Worker secret (unchanged). Routes (a
 | `GET /v1/admin/lap?id=` | One lap's evidence: every field, canonical keys, flags, every report, its trail, the driver's first sign-in, lap count and suspension |
 | `GET /v1/admin/log[?lap][&before][&limit]` | The moderation trail, newest first, paged |
 | `POST /v1/admin/moderate {lapId, action, reason}` | `hide`, `show`, `review`, `unreview` |
-| `POST /v1/admin/hide {lapId, hidden[, reason]}` | Older Paddock versions; same as `hide` / `show`, also logged |
+| `POST /v1/admin/hide {lapId, hidden[, reason]}` | Older Curb & Apex versions; same as `hide` / `show`, also logged |
 | `POST /v1/admin/suspend {driver, suspended, reason[, hideLaps]}` | Suspend (no new laps or reports; reason required; optionally hide all their laps) or lift it |
 
 Rules:
@@ -121,7 +121,7 @@ SQLite triggers that refuse UPDATE/DELETE were left out because the local runner
 | `POST /v1/laps/delete {lapId}` | Removes one own lap, its telemetry and the reports on it. The trail keeps that it existed (combo and time) |
 | `POST /v1/me/delete` | Removes the account: every lap and its telemetry, the reports they made and the reports on their laps, sign-in tokens and codes, and the name. Logged as `account_delete` with the lap count |
 
-In Paddock: **Remove** on your own row of a board, and **Delete my online data** next to Sign out. Paddock marks the
+In Curb & Apex: **Remove** on your own row of a board, and **Delete my online data** next to Sign out. Curb & Apex marks the
 local laps as removed, so they are never sent again by themselves (not even by Send all again); account deletion also
 signs out and switches sharing off. Local laps are never deleted. Kept after deletion: the moderation trail entries
 (they name the SteamID and the lap's combo and time, no telemetry) and a suspension (OD-PL-68).
@@ -147,12 +147,12 @@ signs out and switches sharing off. Local laps are never deleted. Kept after del
   (on about 1 in 20 counted requests).
 - Auth: tokens are random 256-bit values, only their SHA-256 is stored, they expire after ~6 months and end on sign-out
   or account deletion. One-time login codes live 2 minutes and work once. The sign-in only returns to an address on the
-  driver's PC. Sending a token from Paddock needs https (or a server on the PC).
+  driver's PC. Sending a token from Curb & Apex needs https (or a server on the PC).
 - CORS stays `*`: every route that matters needs the bearer token, which browsers do not attach by themselves. In
-  Paddock, `/api/board/admin/*` GETs are private (refused cross-site, `PRIVATE_GET`) because they carry reporters'
+  Curb & Apex, `/api/board/admin/*` GETs are private (refused cross-site, `PRIVATE_GET`) because they carry reporters'
   SteamIDs; POSTs already were.
 - Suspended drivers can still sign in, read boards and delete their own data; they cannot send laps or reports.
-- Paddock against a server older than PL10: moderators' Hide / Show fall back to the old `/v1/admin/hide` (not
+- Curb & Apex against a server older than PL10: moderators' Hide / Show fall back to the old `/v1/admin/hide` (not
   logged there); Remove, Delete my online data, Evidence, Review and Suspend say "The leaderboard server doesn't
   support this yet"; the Evidence column shows "–" (no tier from the server), not Legacy.
 - Not done (needs a decision or Cloudflare configuration): Cloudflare's own rate-limiting rules or WAF for read routes,
@@ -170,7 +170,7 @@ signs out and switches sharing off. Local laps are never deleted. Kept after del
 5. Run `migrations/0004_backfill_keys.sql` (updates only, safe to run any number of times): it fills the keys and
    the `legacy` tier of laps the old Worker stored between steps 2 and 4. The PL10 Worker also does this by itself
    (`healKeys`, at most every 10 minutes per instance), so 0004 only makes it immediate.
-6. Release a Paddock version with the new Leaderboards tab. Older Paddock versions keep working against the new Worker
+6. Release a Curb & Apex version with the new Leaderboards tab. Older Curb & Apex versions keep working against the new Worker
    (same routes and fields; `/v1/admin/hide` is kept).
 
 Rollback: redeploy the previous `worker.js`; the added columns and tables do no harm to it.

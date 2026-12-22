@@ -1,8 +1,8 @@
 // Setups tab: the library IS the game's own setup files:
 //   <Saved Games>\ACE\Car Setups\<car name>\<track name>\<setup name>.carsetup
-// Setups are loaded and saved in the game (its own setup screen); Paddock reads and edits the files (src/carsetup.js),
-// adds notes, sharing (the .carsetup file itself, usable without Paddock) and the AI setup engineer.
-// Paddock never talks to the game about setups: edits are written as files, which the game reads when it lists or
+// Setups are loaded and saved in the game (its own setup screen); Curb & Apex reads and edits the files (src/carsetup.js),
+// adds notes, sharing (the .carsetup file itself, usable without Curb & Apex) and the AI setup engineer.
+// Curb & Apex never talks to the game about setups: edits are written as files, which the game reads when it lists or
 // loads setups. Every write goes through a temp file + rename, so the game never sees a half-written file.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -19,7 +19,7 @@ export const ROOT = path.join(ACE, 'Car Setups');
 const EXT = '.carsetup';
 const META_FILE = path.join(db.DATA_DIR, 'setup-meta.json');
 
-// ---------------------------------------------------------------- Paddock's notes per file (data/setup-meta.json)
+// ---------------------------------------------------------------- Curb & Apex's notes per file (data/setup-meta.json)
 // a damaged file is kept aside; one that could not be read at all (locked) is never saved over
 const metaLoad = loadJson(META_FILE, { files: {} });
 let meta = metaLoad.value;
@@ -93,7 +93,7 @@ export function scan(force = false) {
   return out;
 }
 
-// Up to 0.10.0-beta.1 a car's first setup saved by Paddock went into a folder of Paddock's own naming ("Mazda RX7 FD"),
+// Up to 0.10.0-beta.1 a car's first setup saved by Curb & Apex went into a folder of Curb & Apex's own naming ("Mazda RX7 FD"),
 // which the game never lists. Once per run, such files move to the game's folder for that car (a name already taken
 // there gets " (2)"), with their notes; emptied folders are removed. -> how many files moved
 let repaired = false;
@@ -126,7 +126,7 @@ export const byId = (id) => scan().find((f) => f.id === id) || null;
 const GAME = 'game:';
 const isGame = (id) => String(id || '').startsWith(GAME);
 // The game saves a car's setups in a folder named after the car's own data file (content\cars\<car>\data\*.car,
-// field 1.2: "Mazda RX-7 FD Spirit R", "Mercedes 190E 2.5-16 Evo II"), and lists only that folder. Paddock's
+// field 1.2: "Mazda RX-7 FD Spirit R", "Mercedes 190E 2.5-16 Evo II"), and lists only that folder. Curb & Apex's
 // catalogue name ("Mazda RX7 FD") is built differently, so it is never used for a folder when the game's is known.
 const folderNames = new Map();
 export function gameCarFolder(car) {

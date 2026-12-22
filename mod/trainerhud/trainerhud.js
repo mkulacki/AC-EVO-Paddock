@@ -1,29 +1,29 @@
 /**
- * Paddock HUD -- AC EVO Paddock's in-game panel.
+ * Curb & Apex HUD -- Curb & Apex's in-game panel.
  *
  * Shows the live delta to your ALL-TIME best lap (or the ideal lap / session best), the predicted
  * lap, best / ideal / session / last times, how much the last corner gained or lost, the next
  * corner's reference brake point and minimum speed, brake / throttle cues, and the track-limit
- * state. Corners come from AC EVO's own track data. All numbers come from the AC EVO Paddock app
+ * state. Corners come from AC EVO's own track data. All numbers come from the Curb & Apex app
  * running on this PC, which keeps every lap you have ever driven.
  *
  * Two hosts, one file:
  *   - in game, loaded by the ACE UI App Loader (window.ACEUIAppLoader exists): data from the
  *     live0..7.json slot files, commands through the game log (see readSlot / sendCommand);
  *     on the menu / Solo / multiplayer pages it is the Race tab's launcher instead (see below);
- *   - outside the game, by Paddock's /hud.html page (desktop overlay or a second screen):
+ *   - outside the game, by Curb & Apex's /hud.html page (desktop overlay or a second screen):
  *     data from http://127.0.0.1:8080/api/hud.
  *
- * If Paddock cannot be reached from inside the game, the panel falls back to the game's own
+ * If Curb & Apex cannot be reached from inside the game, the panel falls back to the game's own
  * delta (window.ModelCurrentCar / window.ModelTiming) and says why in its bottom line.
  *
  * The mode (Push, Learn, Race, Focus), the extras switched on, the size and the background opacity come with the data
- * (cfg), set in Paddock under Settings > Paddock HUD or the sidebar. hud.html?demo shows made-up numbers (the preview there).
+ * (cfg), set in Curb & Apex under Settings > Curb & Apex HUD or the sidebar. hud.html?demo shows made-up numbers (the preview there).
  *
  * Cohtml rules followed: markup built once; per frame only textContent, classes and transforms.
  *
- * 0.15.0 (PL9): Paddock's kill switch (d.off) hides the whole HUD until it is switched on again; data that is too
- * old, telemetry that stopped changing and a delta Paddock could not trust are labelled (dataQuality), and countdowns
+ * 0.15.0 (PL9): Curb & Apex's kill switch (d.off) hides the whole HUD until it is switched on again; data that is too
+ * old, telemetry that stopped changing and a delta Curb & Apex could not trust are labelled (dataQuality), and countdowns
  * are not drawn from them; an optional post-lap summary and lap-time consistency chip (parts off by default).
  */
 const TrainerHud = (function () {
@@ -40,7 +40,7 @@ const TrainerHud = (function () {
     const PAD = new Array(2001).join("-"); // the game log cuts lines at about 2,090 characters
     const CUE_RANGES = { "100 m": 100, "200 m": 200, "300 m": 300 };
     // PL9: data older than this is labelled and nothing is extrapolated from it (a normal in-game read is ~0.2-0.45 s
-    // old: written 4 windows ahead, read 5 times a second; "Paddock not running" stays at 3 s)
+    // old: written 4 windows ahead, read 5 times a second; "Curb & Apex not running" stays at 3 s)
     const STALE_DATA_MS = 1000;
 
     const DEFAULTS = {
@@ -99,7 +99,7 @@ const TrainerHud = (function () {
     // ---- data quality (PL9) ----------------------------------------------------------
 
     /**
-     * How far the numbers can be trusted. d: the last data from Paddock (or null); now: this clock.
+     * How far the numbers can be trusted. d: the last data from Curb & Apex (or null); now: this clock.
      * -> {ageMs, stale (data too old), tel ('ok' | 'stale' | 'paused' | 'none' | null), badDelta, label, cls}
      * label is "" when all is well; cls is "warn" or "bad".
      */
@@ -219,13 +219,13 @@ const TrainerHud = (function () {
     };
 
     /**
-     * In game the UI engine cannot make HTTP requests (they fail inside Gameface). Paddock writes
+     * In game the UI engine cannot make HTTP requests (they fail inside Gameface). Curb & Apex writes
      * live0..live7.json in this app's folder instead; files outside js/ are read afresh on every request.
      *
-     * CRASH SAFETY: if the game cannot open a file (e.g. while Paddock is writing it), its resource
+     * CRASH SAFETY: if the game cannot open a file (e.g. while Curb & Apex is writing it), its resource
      * loader throws and AC EVO CRASHES. So reads are time-slotted on the shared system clock: in 50 ms
      * window w this reads ONLY live(w % 8).json and only starts in the first 20 ms of the window, while
-     * Paddock, in window w, writes only slot (w + 4) % 8. Must match src/gamebridge.js.
+     * Curb & Apex, in window w, writes only slot (w + 4) % 8. Must match src/gamebridge.js.
      */
     const SLOTS = 8;
     const WINDOW_MS = 50;
@@ -234,7 +234,7 @@ const TrainerHud = (function () {
 
     const readSlot = function (base, done) {
         if (slotUnsafe) {
-            done("stopped: Paddock clock mismatch", null);
+            done("stopped: Curb & Apex clock mismatch", null);
             return;
         }
         const now = Date.now();
@@ -261,14 +261,14 @@ const TrainerHud = (function () {
                     return;
                 }
                 if (json && json.window !== undefined && json.window > w) {
-                    // Paddock is writing ahead of where it should be: never read again on this page
+                    // Curb & Apex is writing ahead of where it should be: never read again on this page
                     slotUnsafe = true;
                     log("slot clock mismatch (data window " + json.window + " > " + w + "), file reads stopped");
-                    done("stopped: Paddock clock mismatch", null);
+                    done("stopped: Curb & Apex clock mismatch", null);
                 } else if (!json || !json.now) {
-                    done("Paddock not running", null);
+                    done("Curb & Apex not running", null);
                 } else if (Date.now() - json.now > 3000) {
-                    done("Paddock not running", null);
+                    done("Curb & Apex not running", null);
                 } else {
                     done(null, json);
                 }
@@ -284,7 +284,7 @@ const TrainerHud = (function () {
         readSlot(state.liveBase, done);
     };
 
-    /** Commands go out through the game log, which Paddock follows. Padding flushes the log's 4 KB block. */
+    /** Commands go out through the game log, which Curb & Apex follows. Padding flushes the log's 4 KB block. */
     const sendCommand = function (state, cmd, arg, quiet) {
         state.cmdSeq += 1;
         const msg = { id: Date.now() + "-" + state.cmdSeq, at: Date.now(), cmd: cmd, arg: arg };
@@ -294,28 +294,28 @@ const TrainerHud = (function () {
             window.console.log("[TrainerHUD-pad] " + PAD);
         }
         if (!quiet) {
-            state.flash = { text: "sent to Paddock...", at: Date.now(), bad: false };
+            state.flash = { text: "sent to Curb & Apex...", at: Date.now(), bad: false };
         }
     };
 
-    // ---- in-game settings window <-> Paddock ------------------------------------------------
+    // ---- in-game settings window <-> Curb & Apex ------------------------------------------------
     //
-    // Which parts show, the size and the opacity can be set in two places: Paddock's Settings page
+    // Which parts show, the size and the opacity can be set in two places: Curb & Apex's Settings page
     // and, in game, the loader's settings window for this app (drawer, or right-click the strip).
-    // Paddock keeps the one copy: a change in game is sent to Paddock (a "hud" command), and
-    // Paddock's copy (cfg, with every data read) is written back into the window. A change made
+    // Curb & Apex keeps the one copy: a change in game is sent to Curb & Apex (a "hud" command), and
+    // Curb & Apex's copy (cfg, with every data read) is written back into the window. A change made
     // in game is held for a few seconds, so the older copy still on its way does not undo it.
 
     const LOOK_KEYS = { hudScale: "scale", hudOpacity: "opacity" };
     const PENDING_MS = 4000;
-    // mode: Paddock's, as it last came (the settings window has no mode: it is switched in Paddock only)
+    // mode: Curb & Apex's, as it last came (the settings window has no mode: it is switched in Curb & Apex only)
     const sync = { applying: false, pending: {}, rev: 0, state: null, mode: "push" };
 
     const partKey = function (p) {
         return "show_" + p;
     };
 
-    /** The look as the in-game settings window holds it (and the mode Paddock last sent). */
+    /** The look as the in-game settings window holds it (and the mode Curb & Apex last sent). */
     const cfgFromSettings = function () {
         const S = LOADER.settings;
         const parts = {};
@@ -325,7 +325,7 @@ const TrainerHud = (function () {
         return { mode: sync.mode, parts: parts, scale: S.get(NAME, "hudScale"), opacity: S.get(NAME, "hudOpacity") };
     };
 
-    /** Paddock's copy arrived: bring the settings window in line (skipping changes still on their way). */
+    /** Curb & Apex's copy arrived: bring the settings window in line (skipping changes still on their way). */
     const settingsFromPaddock = function (cfg) {
         if (!cfg || !LOADER || !LOADER.settings || !opts) {
             return;
@@ -364,7 +364,7 @@ const TrainerHud = (function () {
         });
     };
 
-    /** The player changed something in the settings window: tell Paddock. */
+    /** The player changed something in the settings window: tell Curb & Apex. */
     const settingChanged = function (key, value) {
         sync.rev += 1;
         if (sync.applying || !sync.state) {
@@ -384,8 +384,8 @@ const TrainerHud = (function () {
         }
     };
 
-    // hud.html?demo (the preview in Paddock's Settings): made-up numbers so every part is visible,
-    // with the real look (cfg) from Paddock, so changes show up straight away
+    // hud.html?demo (the preview in Curb & Apex's Settings): made-up numbers so every part is visible,
+    // with the real look (cfg) from Curb & Apex, so changes show up straight away
     const DEMO = !LOADER && /[?&]demo\b/.test(window.location.search);
 
     const demoData = function (json) {
@@ -436,7 +436,7 @@ const TrainerHud = (function () {
             state.inFlight = false;
             if (err) {
                 if (state.netError !== err) {
-                    log("Paddock: " + err);
+                    log("Curb & Apex: " + err);
                 }
                 state.netError = err;
                 state.failures += 1;
@@ -447,7 +447,7 @@ const TrainerHud = (function () {
                 return;
             }
             if (state.netError) {
-                log("Paddock connected");
+                log("Curb & Apex connected");
             }
             state.netError = null;
             state.failures = 0;
@@ -501,7 +501,7 @@ const TrainerHud = (function () {
     // 0.18.0, top centre: one panel with the delta (the reference and predicted lap small above it, its bar under it;
     // in Race mode the last lap and fuel sit either side), the extras strip and sector times under it, then a line of
     // chips (lap state, brake cue, corners, target...) that only show when they have something to say. The mode and the
-    // extras (Paddock's Settings > Paddock HUD) give the root "th-mode-<mode>" and "th-hide-<part>".
+    // extras (Curb & Apex's Settings > Curb & Apex HUD) give the root "th-mode-<mode>" and "th-hide-<part>".
     const MARKUP = ""
         + "<div class=\"th-col\">"
         + "<div class=\"th-leds\">" + led() + "</div>"
@@ -662,7 +662,7 @@ const TrainerHud = (function () {
         }
     };
 
-    /** The game's own numbers, used when Paddock cannot be reached. */
+    /** The game's own numbers, used when Curb & Apex cannot be reached. */
     const gameView = function () {
         const car = window.ModelCurrentCar;
         const timing = window.ModelTiming;
@@ -737,13 +737,13 @@ const TrainerHud = (function () {
         setClass(state, state.el.cueB, "cueB", "lose", mode === "res" && thrCls === "lose");
     };
 
-    // ---- look: parts on/off, size, background (from Paddock's settings; kept while offline) ----------
+    // ---- look: parts on/off, size, background (from Curb & Apex's settings; kept while offline) ----------
 
     const PARTS = ["lap", "ref", "delta", "current", "speed", "predicted", "best", "session", "last", "cues", "ideal", "corners", "footer",
         "shift", "inputs", "sectors", "fuel", "target", "board", "summary", "consistency"];
-    // 0.18.0: the mode (Paddock's Settings > Paddock HUD, or the sidebar) decides the core of the HUD; the extras are the
+    // 0.18.0: the mode (Curb & Apex's Settings > Curb & Apex HUD, or the sidebar) decides the core of the HUD; the extras are the
     // parts of the old strip, off until switched on (src/settings.js HUD_PARTS). The lap-invalid tag, data warnings and
-    // "Paddock offline" show in every mode.
+    // "Curb & Apex offline" show in every mode.
     const MODE_PARTS = {
         push: ["ref", "delta", "predicted", "cues", "corners", "target"],
         learn: ["ref", "delta", "cues", "corners"],
@@ -799,7 +799,7 @@ const TrainerHud = (function () {
     // ---- the leaderboard window (in game): P1-P3, two above you, you, two below -----------------
     //
     // A second panel of this app, beside the strip in the HUD's container, dragged and stored on its own
-    // (its own hudId / storageKey). Rows come from Paddock (d.board, src/leaderboard.js boardWindow); it
+    // (its own hudId / storageKey). Rows come from Curb & Apex (d.board, src/leaderboard.js boardWindow); it
     // shows only on track, with the "board" part on, and when the board has drivers.
 
     const BOARD_ROWS = 8;
@@ -966,7 +966,7 @@ const TrainerHud = (function () {
         setClass(state, p.tc, "tc", "on", tc);
         setClass(state, p.abs, "abs", "on", abs);
 
-        // fuel: the game's own numbers in game (fuel_liter_per_lap is its average), Paddock's elsewhere
+        // fuel: the game's own numbers in game (fuel_liter_per_lap is its average), Curb & Apex's elsewhere
         let litres = null;
         let perLap = null;
         if (m && Number(m.fuel_liter_current_quantity) > 0) {
@@ -987,7 +987,7 @@ const TrainerHud = (function () {
         setClass(state, state.chips.fuel, "fuelLow", "th-low", !!(litres !== null && perLap && litres / perLap < 2));
         setClass(state, state.chips.fuel, "chipFuel", "th-empty", litres === null);
 
-        // leaderboard target: the driver to beat (Paddock's Leaderboards), the predicted gap and the last sector split
+        // leaderboard target: the driver to beat (Curb & Apex's Leaderboards), the predicted gap and the last sector split
         const tg = d && d.target;
         if (!tg) {
             setTextEl(state, "tgtL", state.el.tgtL, "");
@@ -1093,8 +1093,8 @@ const TrainerHud = (function () {
         let deltaMs = null;
         let rate = 0;
 
-        // PL9 kill switch: Paddock sends {off: true} and nothing live; the HUD hides until it is switched on again.
-        // While Paddock cannot be reached the last known state holds (no fallback numbers pop up behind the driver).
+        // PL9 kill switch: Curb & Apex sends {off: true} and nothing live; the HUD hides until it is switched on again.
+        // While Curb & Apex cannot be reached the last known state holds (no fallback numbers pop up behind the driver).
         if (d) {
             state.killed = d.off === true;
         }
@@ -1112,13 +1112,13 @@ const TrainerHud = (function () {
 
         setClass(state, root, "root", "th-offline", !d);
         if (LOADER && opts) {
-            // in game: the settings window's values (kept in line with Paddock's copy), also offline
+            // in game: the settings window's values (kept in line with Curb & Apex's copy), also offline
             if (state.cfgRev !== sync.rev) {
                 state.cfgRev = sync.rev;
                 applyCfg(state, cfgFromSettings());
             }
         } else if (d) {
-            applyCfg(state, d.cfg); // outside the game: Paddock's copy, as it comes
+            applyCfg(state, d.cfg); // outside the game: Curb & Apex's copy, as it comes
         }
         renderBoard(state, d);
 
@@ -1232,11 +1232,11 @@ const TrainerHud = (function () {
             setText(state, "saved", "");
             setText(state, "sum", "");
             setText(state, "cons", "");
-            let why = "Paddock offline (" + (state.netError || "connecting") + ") @ " + state.host;
+            let why = "Curb & Apex offline (" + (state.netError || "connecting") + ") @ " + state.host;
             if (LOADER) {
-                why = "Paddock offline: " + (state.netError || "connecting") + " - start it with start.bat";
+                why = "Curb & Apex offline: " + (state.netError || "connecting") + " - start it with start.bat";
             } else if (state.netError === "HTTP 404") {
-                why = "Paddock is an old version - restart it (start.bat)";
+                why = "Curb & Apex is an old version - restart it (start.bat)";
             }
             setText(state, "link", why);
         }
@@ -1273,10 +1273,10 @@ const TrainerHud = (function () {
         setClass(state, root, "root", "th-nodelta", deltaMs === null);
     };
 
-    // ---- driving aids -> Paddock (src/aids.js) -----------------------------------------------
+    // ---- driving aids -> Curb & Apex (src/aids.js) -----------------------------------------------
     //
     // The game's own car model has the TC / TC cut / ABS / ESC levels, which of them this car can switch off
-    // (electronics_is_modifiable; 0 = fixed) and when they act (tc_active...). Paddock gets the levels when they
+    // (electronics_is_modifiable; 0 = fixed) and when they act (tc_active...). Curb & Apex gets the levels when they
     // change, the first time an aid acts in a lap, and a summary when the lap ends: a few log lines per lap.
     // The first lap the HUD sees is "partial" (it did not see all of it), and so is a lap cut short by a restart.
 
@@ -1316,7 +1316,7 @@ const TrainerHud = (function () {
         if (!isFinite(lap)) {
             return;
         }
-        // Paddock's lap timer (live data): a restart sets it back to 0 without the game's lap count changing
+        // Curb & Apex's lap timer (live data): a restart sets it back to 0 without the game's lap count changing
         const d = state.data;
         const t = d && d.lap ? Number(d.lap.timeMs) : NaN;
         let a = state.aids;
@@ -1342,11 +1342,11 @@ const TrainerHud = (function () {
             }
             a.partial = lap !== a.lap + 1;
             a.lap = lap;
-            a.t = null; // Paddock's timer may still show the old lap for a moment: not a restart
+            a.t = null; // Curb & Apex's timer may still show the old lap for a moment: not a restart
             a.hi = null;
             a.lo = null;
             a.used = {};
-            a.sig = ""; // tell Paddock the levels the new lap starts with
+            a.sig = ""; // tell Curb & Apex the levels the new lap starts with
         }
         Object.keys(AID_ACTIVE).forEach(function (k) {
             if (m[AID_ACTIVE[k]] && !a.used[k]) {
@@ -1525,13 +1525,13 @@ const TrainerHud = (function () {
 
     // ---- launcher (menu.html / singleplayer.html / multiplayer.html) ---------------------------
     //
-    // Paddock's Race tab puts an order inside the live slot files and starts the game. Kinds:
-    //   solo  - select the car (menu), open the Solo screen and run Paddock's steps there: session
+    // Curb & Apex's Race tab puts an order inside the live slot files and starts the game. Kinds:
+    //   solo  - select the car (menu), open the Solo screen and run Curb & Apex's steps there: session
     //           type, track, session settings, weather, AI grid, a last check, Start;
     //   scan / probe - read the game's car list (scan) and run steps that send the game's data back to
-    //           Paddock as "[TrainerHUD-cat] {scan, part, i, n, d}" log chunks it reassembles;
+    //           Curb & Apex as "[TrainerHUD-cat] {scan, part, i, n, d}" log chunks it reassembles;
     //   mp    - select the car, open the server list targeted at ip:port|password, press Join.
-    // What to set and in which order is decided by Paddock (order.steps), so it can be changed
+    // What to set and in which order is decided by Curb & Apex (order.steps), so it can be changed
     // without restarting the game (the game caches this file at start).
     // Progress goes to the log as "[TrainerHUD-launch] {json}" lines.
 
@@ -1615,7 +1615,7 @@ const TrainerHud = (function () {
         return out;
     };
 
-    /** Write one catalogue part to the log, cut into chunks Paddock joins again. */
+    /** Write one catalogue part to the log, cut into chunks Curb & Apex joins again. */
     const sendCat = function (scan, part, data) {
         let s = "";
         try {
@@ -1813,7 +1813,7 @@ const TrainerHud = (function () {
     const notice = function (root, text) {
         root.style.display = "block";
         root.classList.add("th-launch");
-        root.textContent = "AC EVO Paddock: " + text;
+        root.textContent = "Curb & Apex: " + text;
     };
 
     const errText = function (e) {
@@ -1853,7 +1853,7 @@ const TrainerHud = (function () {
     };
 
     /**
-     * A new session was asked for while one is running, and the player confirmed ending it in Paddock:
+     * A new session was asked for while one is running, and the player confirmed ending it in Curb & Apex:
      * leave the session the way the pause menu's "Quit session" does. The order is then carried out on the
      * menu / Solo screen the game returns to.
      */
@@ -1995,11 +1995,11 @@ const TrainerHud = (function () {
         });
     };
 
-    // ---- Solo screen: Paddock's steps ------------------------------------------------------
+    // ---- Solo screen: Curb & Apex's steps ------------------------------------------------------
     //
     // The Solo screen talks to the game through "GameModeSelectionClient" requests (see the game's own
     // uiresources/js/components.js): GameModeParameters, SetGameType, TrackList, SetTrack, SetWeather,
-    // SetGameModeParameters, Opponents, Start. Paddock sends a list of steps; this runs them in order.
+    // SetGameModeParameters, Opponents, Start. Curb & Apex sends a list of steps; this runs them in order.
 
     const SINGLE = "ClientCommandsMode_SINGLEPLAYER";
     const RESP_OK = "ClientCommandsResponse_OK";
@@ -2227,7 +2227,7 @@ const TrainerHud = (function () {
             });
         },
 
-        /** Send the game's current settings (or its track list) to Paddock. */
+        /** Send the game's current settings (or its track list) to Curb & Apex. */
         dump: function (step, order) {
             const cur = current();
             sendCat(order.issued, step.part || "applied", {
@@ -2243,7 +2243,7 @@ const TrainerHud = (function () {
             });
         },
 
-        /** Any other request of the game's Solo client; the answer goes to Paddock. */
+        /** Any other request of the game's Solo client; the answer goes to Curb & Apex. */
         request: function (step, order) {
             if (step.noResponse) {
                 window.GAMEMODESELECTION.Client.requestNoResponse(step.name, step.args);
@@ -2329,7 +2329,7 @@ const TrainerHud = (function () {
             chain = chain.then(function () {
                 const fn = STEP[step.op];
                 if (!fn) {
-                    report("warn", "unknown step " + step.op + " (the Paddock HUD is older than the Paddock app: reinstall it)");
+                    report("warn", "unknown step " + step.op + " (the Curb & Apex HUD is older than the Curb & Apex app: reinstall it)");
                     return null;
                 }
                 if (step.say) {
@@ -2419,7 +2419,7 @@ const TrainerHud = (function () {
 
     let pitSeen = 0;
     /**
-     * After a start from Paddock that asked for it ({issued}, Paddock's "Drive straight away"): press Drive on the pit
+     * After a start from Curb & Apex that asked for it ({issued}, Curb & Apex's "Drive straight away"): press Drive on the pit
      * screen once, the way its Drive button does. The screen gets a moment to settle first.
      */
     const maybeDrive = function (drive) {
@@ -2478,12 +2478,12 @@ const TrainerHud = (function () {
         if (!LOADER || !LOADER.settings || typeof LOADER.settings.define !== "function") {
             return;
         }
-        // the extras, kept in line with Paddock's Settings > Paddock HUD (the mode is switched in Paddock only)
+        // the extras, kept in line with Curb & Apex's Settings > Curb & Apex HUD (the mode is switched in Curb & Apex only)
         const show = function (part, label) {
             return { key: partKey(part), type: "toggle", label: label, value: false };
         };
         opts = LOADER.settings.define(NAME, [
-            { key: "secExtras", type: "section", label: "Extras (the mode is chosen in Paddock)", flow: "chips" },
+            { key: "secExtras", type: "section", label: "Extras (the mode is chosen in Curb & Apex)", flow: "chips" },
             show("lap", "Lap number"),
             show("current", "Current lap"),
             show("best", "All-time best"),

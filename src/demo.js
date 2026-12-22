@@ -1,4 +1,4 @@
-// PL11 replayable demo: Paddock without the game. Started with --demo (Settings → Try the demo in the desktop app,
+// PL11 replayable demo: Curb & Apex without the game. Started with --demo (Settings → Try the demo in the desktop app,
 // `npm run demo` from source). src/db.js then uses data\demo as the data folder: its own laps database, settings and
 // backups, so demo laps are never mixed into the driver's own laps, stats, goals, backups or the leaderboard.
 // The mock car (src/mock.js, a fictional circuit) drives in real time, so the live pages, the HUD overlay and the

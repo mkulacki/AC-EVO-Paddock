@@ -5,7 +5,7 @@ import { spotterAudioState, loadVoice } from './spotter.js';
 import { systemHtml, bindSystem } from './system.js';
 
 // ================================================================== SETTINGS
-// Paddock HUD modes (src/settings.js HUD_MODES; what each shows: mod/trainerhud MODE_PARTS) and extras (HUD_PARTS)
+// Curb & Apex HUD modes (src/settings.js HUD_MODES; what each shows: mod/trainerhud MODE_PARTS) and extras (HUD_PARTS)
 const HUD_MODES = [
   ['push', 'Push', 'Delta, predicted lap and the brake countdown. Hotlaps, practice, qualifying.'],
   ['learn', 'Learn', 'The next corner first: where to brake, how slow, what you did last time. A new track or car.'],
@@ -37,14 +37,14 @@ function fileNoticeHtml(n) {
   const f = `<code>${esc(n.file)}</code>`, kept = n.keptAs ? `<code>data/${esc(n.keptAs)}</code>` : '';
   if (n.state === 'earlier') return `A damaged copy of ${f} from ${esc(new Date(n.at).toLocaleString())} is still kept as ${kept}.
     If you no longer need what was in it, delete the copy, or dismiss this notice.`;
-  if (n.state === 'aside') return `<b>${f} was damaged</b> when Paddock started, so ${what} started from defaults.
-    What was in it is kept as ${kept}. To get it back, quit Paddock, then repair that file (it is plain JSON text) or rename it back to ${f}
-    (replacing the new one), and start Paddock again. Or ${redo}.`;
+  if (n.state === 'aside') return `<b>${f} was damaged</b> when Curb & Apex started, so ${what} started from defaults.
+    What was in it is kept as ${kept}. To get it back, quit Curb & Apex, then repair that file (it is plain JSON text) or rename it back to ${f}
+    (replacing the new one), and start Curb & Apex again. Or ${redo}.`;
   const refused = n.file === 'settings.json' ? 'Saving on this page is refused' : 'Saving it is refused';
   if (n.damaged) return `<b>${f} is damaged</b> and could not be moved aside, so ${what} use defaults. ${refused}, so nothing in it is overwritten.
-    Quit Paddock, repair or remove <code>data/${esc(n.file)}</code>, and start Paddock again.`;
+    Quit Curb & Apex, repair or remove <code>data/${esc(n.file)}</code>, and start Curb & Apex again.`;
   return `<b>${f} could not be read</b> (another program, for example antivirus or OneDrive, may be holding it), so ${what} use defaults for now.
-    ${refused} until it can be read, so nothing in it is lost. Close the program holding it and restart Paddock.`;
+    ${refused} until it can be read, so nothing in it is lost. Close the program holding it and restart Curb & Apex.`;
 }
 // a notice with a kept copy can be dismissed (it stays hidden for that copy) or the copy deleted, after a confirm step
 // on the page itself (user decision B); a file that could not be read has no copy and no buttons
@@ -119,26 +119,26 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
       <div class="hint">Saved on this computer straight away. "System" follows the Windows light / dark setting. Text size: <kbd>Ctrl</kbd> <kbd>+</kbd> / <kbd>Ctrl</kbd> <kbd>−</kbd>, <kbd>Ctrl</kbd> <kbd>0</kbd> for normal.</div>
       <label>Setup guide</label><div class="row"><a href="#/welcome" id="openGuide"><button class="small" tabindex="-1">Open the setup guide</button></a></div>
       <div class="hint">Find the game, check the connections, choose the optional services, drive a first session and open a first comparison.</div>
-      <label for="hudAuto">In-game HUD</label><div class="row"><label class="row"><input type="checkbox" id="hudAuto"> Install and update the Paddock HUD and the ACE UI App Loader in AC EVO's folder by themselves</label></div>
-      <div class="hint" id="hudAutoMsg" role="status">While AC EVO is closed. Off: Paddock puts nothing into the game folder (a HUD already there stays; the <a href="#/mods">Mods</a> tab removes it).</div>
+      <label for="hudAuto">In-game HUD</label><div class="row"><label class="row"><input type="checkbox" id="hudAuto"> Install and update the Curb & Apex HUD and the ACE UI App Loader in AC EVO's folder by themselves</label></div>
+      <div class="hint" id="hudAutoMsg" role="status">While AC EVO is closed. Off: Curb & Apex puts nothing into the game folder (a HUD already there stays; the <a href="#/mods">Mods</a> tab removes it).</div>
       <label>Driver name</label><input id="driverName" value="${esc(s.driverName)}" placeholder="defaults to the name from the game">
       <label>Gemini API key</label><input id="geminiApiKey" value="${esc(s.geminiApiKey)}" placeholder="paste key" autocomplete="off">
       <div class="hint">Free key: <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com/apikey</a>. Only a compact per-corner summary is sent, never raw telemetry.</div>
       <label>Gemini model</label><div class="row"><select id="geminiModel" style="flex:1"><option>${esc(s.geminiModel)}</option></select><button id="loadModels">Load available models</button></div>
       <label>Coach language</label><input id="language" value="${esc(s.language)}" placeholder="English">
       <label>When the game closes</label><label class="row"><input type="checkbox" id="openLast" ${s.openLastSession !== false ? 'checked' : ''}> Open the session I just drove<span id="openLastSaved" class="muted"></span></label>
-      <div class="hint">Desktop app: Paddock comes to the front on that session's page (telemetry, report, laps). Only if laps were saved while the game was open.</div>
+      <div class="hint">Desktop app: Curb & Apex comes to the front on that session's page (telemetry, report, laps). Only if laps were saved while the game was open.</div>
       <label>Best laps</label><label class="row"><input type="checkbox" id="eraBests" ${s.eraBests !== false ? 'checked' : ''}> Use only laps on the current physics (AC EVO 0.10) for best and ideal laps, once I have one<span id="eraBestsSaved" class="muted"></span></label>
       <div class="hint">AC EVO 0.10 changed the tyre model of every car, so older laps are not a fair target. This applies to the HUD reference, the spotter, Lap analysis and Compare. Older laps are kept, and you can still compare with them by hand. Until you drive a lap on 0.10, your older best is used and labelled as such.</div>
       <label>AC EVO folder</label><input id="gamePath" value="${esc(s.gamePath || '')}" placeholder="found automatically through Steam">
       <div class="hint">Track data (maps, edges, corners) is read from the game's content.kspkg in this folder, read-only.</div>
       <label>Game files folder</label><input id="aceDir" value="${esc(s.aceDir || '')}" placeholder="${esc(s.aceAuto || 'found automatically')}">
-      <div class="hint" id="aceHint">Where AC EVO keeps your mods, setups and logs, and where the Paddock HUD is installed: the <code>ACE</code> folder inside your Saved Games folder.
-        Leave it empty to use the folder Windows reports. Fill it in only if Paddock can't find it, for example <code>I:\\Games\\Parties enregistrées\\ACE</code>.
+      <div class="hint" id="aceHint">Where AC EVO keeps your mods, setups and logs, and where the Curb & Apex HUD is installed: the <code>ACE</code> folder inside your Saved Games folder.
+        Leave it empty to use the folder Windows reports. Fill it in only if Curb & Apex can't find it, for example <code>I:\\Games\\Parties enregistrées\\ACE</code>.
         ${s.aceExists ? `In use: <code>${esc(s.aceInUse)}</code>.` : `<span class="g-bad">Not found: <code>${esc(s.aceInUse)}</code>.</span> Start AC EVO once so it creates the folder, or enter where it is.`}</div>
       <span></span><div class="row"><button class="primary" id="save">Save</button><span id="saved" class="muted"></span></div>
     </div></div>
-    <div class="card"><div class="row"><h2 style="margin:0">Paddock HUD</h2><span class="spacer"></span><span id="hudSaved" class="muted"></span><button class="small" id="hudReset">Reset to defaults</button></div>
+    <div class="card"><div class="row"><h2 style="margin:0">Curb & Apex HUD</h2><span class="spacer"></span><span id="hudSaved" class="muted"></span><button class="small" id="hudReset">Reset to defaults</button></div>
       <p class="muted">Pick a mode: the HUD shows only what that mode needs, in game and in the desktop overlay. Changes are saved and applied straight away, also while you drive. The sidebar's “HUD mode” switch does the same.</p>
       <div class="hud-cfg">
         <div class="hud-parts">
@@ -151,11 +151,11 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
             <label class="hud-slider">Background <input type="range" id="hudOpacity" min="0" max="100" step="5" value="${s.hud.opacity}"><b id="hudOpacityV">${s.hud.opacity}%</b></label>
             <label class="hud-slider" title="How long “braked 6 m later” / “throttle 4 m earlier” stays after a corner">Cue result <input type="range" id="hudCueHold" min="2000" max="10000" step="500" value="${s.hud.cueHoldMs}"><b id="hudCueHoldV">${holdTxt(s.hud.cueHoldMs)}</b></label>
           </fieldset>
-          <div class="hint" style="margin:0">In game, right-click the HUD (or open Paddock HUD's options in the loader's app drawer, right edge of the screen) for the extras, size and background. Both places stay in sync. The mode is chosen here or in the sidebar.</div>
+          <div class="hint" style="margin:0">In game, right-click the HUD (or open Curb & Apex HUD's options in the loader's app drawer, right edge of the screen) for the extras, size and background. Both places stay in sync. The mode is chosen here or in the sidebar.</div>
         </div>
         <div class="hud-preview"><div class="row hud-preview-head"><span class="muted small-caps">Preview (sample numbers)</span><span class="spacer"></span>
           <span class="seg" id="hudBg">${HUD_PREVIEW_BG.map(([k, label]) => `<button class="small" data-bg="${k}">${label}</button>`).join('')}</span></div>
-          <iframe id="hudFrame" title="Paddock HUD preview"></iframe></div>
+          <iframe id="hudFrame" title="Curb & Apex HUD preview"></iframe></div>
       </div>
       <h3 id="hudLayouts">Layouts and context profiles</h3>
       <p class="muted" style="margin-top:0">A layout is a saved choice of mode, extras, size and background. Applying one changes the look above (and in game) at once. Built in: the modes (${(s.hudPresets || []).map(esc).join(', ')}), which change only the mode.</p>
@@ -168,15 +168,15 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
       </div>
       <h3>Switch the HUD and cues off</h3>
       <div class="form">
-        <label>HUD and cues</label><label class="row"><input type="checkbox" id="asOff" ${s.assistOff ? 'checked' : ''}> Off: the Paddock HUD hides and the spotter says nothing, until you switch them on again</label>
+        <label>HUD and cues</label><label class="row"><input type="checkbox" id="asOff" ${s.assistOff ? 'checked' : ''}> Off: the Curb & Apex HUD hides and the spotter says nothing, until you switch them on again</label>
         <label for="assistKey">Global shortcut</label><div class="row"><input id="assistKey" style="width:180px" placeholder="click, then press keys" value="${esc(s.assistKey || '')}" autocomplete="off"><button class="small ghost" id="akClear">Remove</button><span id="akState" class="muted"></span></div>
-        <span></span><div class="hint" style="margin:0">In Paddock: <kbd>Alt</kbd> <kbd>Q</kbd>, the switch at the bottom of the sidebar, or Ctrl+K → “HUD and cues”. The global shortcut (none by default) works in the desktop app while the game has the focus; the game no longer gets that key. Brake-mark confirmation beeps still play: they answer your button.</div>
+        <span></span><div class="hint" style="margin:0">In Curb & Apex: <kbd>Alt</kbd> <kbd>Q</kbd>, the switch at the bottom of the sidebar, or Ctrl+K → “HUD and cues”. The global shortcut (none by default) works in the desktop app while the game has the focus; the game no longer gets that key. Brake-mark confirmation beeps still play: they answer your button.</div>
       </div>
       <h3>Installing and showing it</h3>
       <ol class="muted" style="margin:0 0 8px 18px;padding:0">
-        <li>Nothing to install: Paddock puts the HUD, and the community <a href="https://github.com/dreasgrech/ACEUIAppLoader" target="_blank">ACE UI App Loader</a> it runs in, into the game by itself whenever AC EVO is closed. It is switched on by default. The <a href="#/game">Game</a> tab shows their state.</li>
-        <li>To hide it in game, move the mouse to the right edge of the screen and switch “Paddock HUD” off in the loader's app drawer.</li>
-        <li>If the in-game panel says “Paddock offline”, use the desktop overlay instead: <code>npm run overlay</code> (borderless/windowed mode).</li>
+        <li>Nothing to install: Curb & Apex puts the HUD, and the community <a href="https://github.com/dreasgrech/ACEUIAppLoader" target="_blank">ACE UI App Loader</a> it runs in, into the game by itself whenever AC EVO is closed. It is switched on by default. The <a href="#/game">Game</a> tab shows their state.</li>
+        <li>To hide it in game, move the mouse to the right edge of the screen and switch “Curb & Apex HUD” off in the loader's app drawer.</li>
+        <li>If the in-game panel says “Curb & Apex offline”, use the desktop overlay instead: <code>npm run overlay</code> (borderless/windowed mode).</li>
       </ol>
       <div class="row"><a href="/hud.html" target="_blank"><button>Open HUD in browser</button></a></div></div>
     <div class="card"><div class="row"><h2 style="margin:0">Brake spotter</h2><span class="spacer"></span><span id="spSaved" class="muted"></span><button class="small" id="spTest">Test</button></div>
@@ -200,8 +200,8 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
       </div>
       <div class="hint" id="spState" style="margin:8px 0 0"></div></div>
     ${systemHtml()}
-    <div class="card"><div class="row"><h2 style="margin:0">Restart Paddock</h2><span class="spacer"></span><button id="restart">Restart Paddock</button></div>
-      <p class="muted" style="margin-bottom:0">Closes and reopens Paddock, for example after changing its files. The page reloads by itself when Paddock is back.</p></div>
+    <div class="card"><div class="row"><h2 style="margin:0">Restart Curb & Apex</h2><span class="spacer"></span><button id="restart">Restart Curb & Apex</button></div>
+      <p class="muted" style="margin-bottom:0">Closes and reopens Curb & Apex, for example after changing its files. The page reloads by itself when Curb & Apex is back.</p></div>
     <div class="card"><div class="row"><h2 style="margin:0">Telemetry debug</h2><span class="spacer"></span><button id="rawGo">Show live raw values</button></div>
       <p class="muted">Use this while driving to check that speed, pedals, lap time, track position (npos) and coordinates look right.</p>
       <pre class="raw" id="raw" hidden></pre></div>
@@ -226,9 +226,9 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
   const spOffsetTxt = (v) => (+v === 0 ? 'on the point' : `${Math.abs(v)} ms ${v > 0 ? 'earlier' : 'later'}`);
   const spShowState = () => {
     const st = spotterAudioState();
-    $('#spState').innerHTML = st === 'elsewhere' ? 'Sound plays from another open Paddock window or tab.'
+    $('#spState').innerHTML = st === 'elsewhere' ? 'Sound plays from another open Curb & Apex window or tab.'
       : st === 'blocked' ? '<span class="g-bad">The browser has blocked sound on this page.</span> Click anywhere on the page once to allow it.'
-      : 'Sound plays on your default Windows audio device, also while Paddock is minimised to the tray.';
+      : 'Sound plays on your default Windows audio device, also while Curb & Apex is minimised to the tray.';
   };
   $('#spSound').value = sp.sound; $('#spCountdown').value = sp.countdown; $('#spCorners').value = sp.corners; $('#spPoints').value = sp.points;
   $('#spPoints').onchange = (e) => spSave({ points: e.target.value });
@@ -255,13 +255,13 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
   const MK_TEXT = { ok: 'Active', taken: '<span class="g-bad">Another program already uses this shortcut, or it is not valid.</span>', 'desktop-only': 'Works only in the desktop app.', none: '' };
   const mkShow = (st) => { $('#mkState').innerHTML = MK_TEXT[st] ?? ''; };
   mkShow(s.markKeyState);
-  // Paddock's own shortcuts (public/palette.js): a brake-mark key on one of them would switch it off in the desktop app
+  // Curb & Apex's own shortcuts (public/palette.js): a brake-mark key on one of them would switch it off in the desktop app
   const OWN_KEYS = new Set(['Ctrl+K', 'Ctrl+B', ...[1, 2, 3, 4, 5, 6, 7].map((n) => `Alt+${n}`)]);
   const mkSave = async (accel) => {
     $('#markKey').value = accel;
     try {
       mkShow((await post('/api/settings', { markKey: accel })).markKeyState);
-      if (OWN_KEYS.has(accel)) $('#mkState').insertAdjacentHTML('beforeend', ` <span class="pos">${esc(accel)} is also a Paddock shortcut: in the desktop app it now marks a brake point instead.</span>`);
+      if (OWN_KEYS.has(accel)) $('#mkState').insertAdjacentHTML('beforeend', ` <span class="pos">${esc(accel)} is also a Curb & Apex shortcut: in the desktop app it now marks a brake point instead.</span>`);
     } catch (err) { $('#mkState').textContent = err.message; }
   };
   $('#markKey').onkeydown = (e) => {
@@ -300,27 +300,27 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
   // the automatic HUD install (the Mods tab's hud-removed flag; skipping game mods in the setup guide turns it off)
   api('/api/mods/hud').then((h) => { const cb = $('#hudAuto'); if (cb) cb.checked = !h.removed; }).catch(() => {});
   $('#hudAuto').onchange = async (e) => {
-    try { await post('/api/mods/hud/auto', { on: e.target.checked }); $('#hudAutoMsg').textContent = e.target.checked ? 'On: Paddock installs the HUD the next time AC EVO is closed.' : 'Off: Paddock puts nothing into the game folder.'; }
+    try { await post('/api/mods/hud/auto', { on: e.target.checked }); $('#hudAutoMsg').textContent = e.target.checked ? 'On: Curb & Apex installs the HUD the next time AC EVO is closed.' : 'Off: Curb & Apex puts nothing into the game folder.'; }
     catch (err) { e.target.checked = !e.target.checked; $('#hudAutoMsg').textContent = `Not changed: ${err.message}`; }
   };
   // settings.json could not be read at start: saving is refused by the server (src/settings.js), so the button says so
   if (s.canSave === false) {
     $('#save').disabled = true;
-    $('#saved').textContent = 'Saving is off: settings.json could not be read (see the notice above). Close the program holding it and restart Paddock.';
+    $('#saved').textContent = 'Saving is off: settings.json could not be read (see the notice above). Close the program holding it and restart Curb & Apex.';
   }
   $('#save').onclick = async () => {
     const body = Object.fromEntries(['driverName', 'geminiApiKey', 'geminiModel', 'language', 'gamePath', 'aceDir'].map((k) => [k, $('#' + k).value.trim()]));
     try {
       const status = await post('/api/settings', body); setStatus(status); $('#saved').textContent = 'Saved ✓'; $('#geminiApiKey').value = status.geminiApiKey;
-      // the game files folder is read when Paddock starts
+      // the game files folder is read when Curb & Apex starts
       if ((body.aceDir || '') !== (s.aceDir || '')) {
-        $('#saved').innerHTML = 'Saved ✓. Restart Paddock to use the new game files folder. <button class="small" id="restartAce">Restart now</button>';
+        $('#saved').innerHTML = 'Saved ✓. Restart Curb & Apex to use the new game files folder. <button class="small" id="restartAce">Restart now</button>';
         $('#restartAce').onclick = (e) => restartPaddock(e.currentTarget);
       }
     }
     catch (e) { $('#saved').textContent = e.message; }
   };
-  // Paddock HUD look: saved on every change (the HUD picks it up with its next data read)
+  // Curb & Apex HUD look: saved on every change (the HUD picks it up with its next data read)
   let hudCfg = s.hud, hudT;
   const hudSave = () => {
     clearTimeout(hudT);
@@ -450,7 +450,7 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
       const h = (await api('/api/settings')).hud;
       if (Date.now() - hudTouched < 3000 || JSON.stringify(h) === JSON.stringify(hudCfg)) return;
       hudCfg = h; hudShow();
-    } catch { /* Paddock restarting */ }
+    } catch { /* Curb & Apex restarting */ }
   }, 3000);
   cleanup.push(() => { clearTimeout(hudT); clearInterval(hudFollow); });
   $('#loadModels').onclick = async () => {

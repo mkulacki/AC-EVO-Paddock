@@ -1,4 +1,4 @@
-// Race tab: session setups, presets, and the launch orders the Paddock HUD carries out in game on the Solo screen.
+// Race tab: session setups, presets, and the launch orders the Curb & Apex HUD carries out in game on the Solo screen.
 // (Joining online servers was taken out on 2026-12-14. Saved servers already in race.json are left as they are: backups,
 // restores and diagnostics still treat their passwords as secrets.)
 //
@@ -11,7 +11,7 @@
 //   SetWeather {weather_data}           one of the presets in GameModeParameters.weather_data
 //   Start
 // Session types the game accepts: PRACTICE (1 session), INSTANT_RACE (1 race session) and RACE_WEEKEND (practice, qualifying, warm-up,
-// race). HOTLAP also exists and is answered OK, but the game's own menu does not offer it: Paddock does not use it
+// race). HOTLAP also exists and is answered OK, but the game's own menu does not offer it: Curb & Apex does not use it
 // (user decision 2026-11-19; it also always starts in the pits). Old presets saying 'hotlap' start as Practice. An order is a list of steps (see mod/trainerhud/trainerhud.js, STEP); the values and limits
 // below are the ones of the game's own sliders.
 //
@@ -216,14 +216,14 @@ const hhmm = (s, dflt) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')
 //         grid: {cars: [{id, mech}]} }
 export function buildOrder(spec) {
   const cat = catalogue();
-  if (spec.kind === 'mp') throw new Error('Joining online servers is not part of Paddock any more');
+  if (spec.kind === 'mp') throw new Error('Joining online servers is not part of Curb & Apex any more');
   const order = { kind: 'solo' };
   if (spec.car?.id) {
     const c = cat.cars.find((x) => x.id === spec.car.id);
     order.car = { id: spec.car.id, mech: spec.car.mech || null, visual: spec.car.visual || null, label: c ? `${c.brand} ${c.name}` : spec.car.id };
   } else if (spec.car?.display) order.car = { display: spec.car.display, label: spec.car.display };
   else throw new Error('Pick a car');
-  // only set after the player confirmed it in Paddock: the HUD then quits the running session first
+  // only set after the player confirmed it in Curb & Apex: the HUD then quits the running session first
   if (spec.endSession) order.endSession = true;
 
   const mode = modeOf(spec.mode === 'hotlap' ? 'practice' : spec.mode);

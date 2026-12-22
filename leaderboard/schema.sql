@@ -1,4 +1,4 @@
--- AC EVO Paddock online leaderboard (Cloudflare D1 / SQLite). Later changes are in migrations/.
+-- Curb & Apex online leaderboard (Cloudflare D1 / SQLite). Later changes are in migrations/.
 -- Every lap a driver submits is kept, so a board filtered by conditions can still find each driver's best
 -- lap within the filter. The app only submits personal bests, so this stays small.
 CREATE TABLE IF NOT EXISTS laps (
@@ -10,9 +10,9 @@ CREATE TABLE IF NOT EXISTS laps (
   lap_ms INTEGER NOT NULL,
   sectors TEXT NOT NULL,        -- JSON array of sector times (ms), adding up to lap_ms
   air_c REAL, road_c REAL,      -- averaged over the lap
-  weather TEXT, grip TEXT,      -- when the session was started from Paddock's Race tab, else null
+  weather TEXT, grip TEXT,      -- when the session was started from Curb & Apex's Race tab, else null
   game TEXT,                    -- AC EVO version
-  app TEXT,                     -- Paddock version
+  app TEXT,                     -- Curb & Apex version
   driven_at INTEGER NOT NULL,   -- when the lap was driven (ms)
   received_at INTEGER NOT NULL,
   UNIQUE (player_id, ref)

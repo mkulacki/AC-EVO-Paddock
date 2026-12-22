@@ -227,14 +227,14 @@ test('HUD labels: data older than 1 s, stale telemetry and an invalid delta; not
   assert.equal(old.stale, true); assert.equal(old.label, 'DATA 1.5 s OLD'); assert.equal(old.cls, 'bad');
   assert.equal(T.dataQuality({ now: now - 100, q: { tel: 'stale', telAgeMs: 800 } }, now).label, 'TELEMETRY STALE 0.8 s');
   assert.equal(T.dataQuality({ now: now - 100, q: { tel: 'ok', delta: 'invalid' } }, now).label, 'DELTA N/A');
-  assert.equal(T.dataQuality({ now: now - 100 }, now).label, ''); // an older Paddock sends no q
+  assert.equal(T.dataQuality({ now: now - 100 }, now).label, ''); // an older Curb & Apex sends no q
   assert.equal(T.fmtSpread({ n: 3, need: 5, spreadMs: null }), 'CONSISTENCY: 3/5 VALID LAPS');
   assert.equal(T.fmtSummary({ lapMs: 91000, valid: true, vsRefMs: -120, refMode: 'best', gain: null, loss: { name: 'T2', deltaMs: 120 } }), 'LAP 1:31.000 -0.120 vs BEST · T2 +0.120');
 });
 
-test('HUD 0.19.0 has the modes and the same extras as Paddock (off by default in the in-game window too) and keeps the bridge constants', () => {
+test('HUD 0.19.1 has the modes and the same extras as Curb & Apex (off by default in the in-game window too) and keeps the bridge constants', () => {
   const src = fs.readFileSync(path.join(ROOT, 'mod/trainerhud/trainerhud.js'), 'utf8');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'mod/trainerhud/app.json'), 'utf8')).version, '0.19.0');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT, 'mod/trainerhud/app.json'), 'utf8')).version, '0.19.1');
   assert.deepEqual(JSON.parse(src.match(/const EXTRAS = (\[[^\]]*\]);/)[1]), settings.HUD_PARTS);
   for (const m of settings.HUD_MODES) assert.match(src, new RegExp(`\\n\\s+${m}: \\[`), `HUD knows mode ${m}`);
   assert.match(src, /type: "toggle", label: label, value: false/);

@@ -1,4 +1,4 @@
-// Data quality (TL1): how good the recorded data is, from three checks Paddock makes by itself:
+// Data quality (TL1): how good the recorded data is, from three checks Curb & Apex makes by itself:
 //   rates   how often the game updates its shared memory (src/rateprobe.js), live and as last remembered
 //   timing  per lap, the game's official lap time against its running timer, the end of the trace, and speed against
 //           distance (src/recorder.js Recorder.timing), from laps.cond.timing
@@ -45,8 +45,8 @@ export function gSummaryText(conds) {
   const s = gSummary(conds.map((c) => c?.gcheck));
   const text = s.verdict === 'none' ? 'No lap checked yet: drive a lap over 40 km/h.'
     : s.verdict === 'agrees' ? `The game's G readings agree with G worked out from speed and the driven line on ${s.agree} of ${s.laps} laps${s.latSign === -1 ? ' (the game counts lateral G the other way round)' : ''}.`
-    : s.verdict === 'differs' ? `The game's G readings do not agree with G worked out from speed and the driven line (${s.agree} of ${s.laps} laps agree). Paddock uses the worked-out G.`
-    : `The game's G readings agree with the worked-out G on ${s.agree} of ${s.laps} laps only. Paddock uses the worked-out G.`;
+    : s.verdict === 'differs' ? `The game's G readings do not agree with G worked out from speed and the driven line (${s.agree} of ${s.laps} laps agree). Curb & Apex uses the worked-out G.`
+    : `The game's G readings agree with the worked-out G on ${s.agree} of ${s.laps} laps only. Curb & Apex uses the worked-out G.`;
   return { ...s, state: s.verdict === 'agrees' ? 'ok' : s.verdict === 'none' ? 'unknown' : 'warn', text, limits: AGREE };
 }
 

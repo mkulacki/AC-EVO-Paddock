@@ -1,6 +1,6 @@
-// Desktop overlay for the Paddock HUD: a transparent, always-on-top, click-through window over the game.
+// Desktop overlay for the Curb & Apex HUD: a transparent, always-on-top, click-through window over the game.
 // Works when AC EVO runs in borderless/windowed mode (not exclusive fullscreen, not VR).
-// Start with: npm run overlay   (Paddock itself must be running: npm start)
+// Start with: npm run overlay   (Curb & Apex itself must be running: npm start)
 const { app, BrowserWindow, ipcMain, globalShortcut, screen } = require('electron');
 const path = require('node:path');
 
@@ -21,12 +21,12 @@ function create() {
   win.setIgnoreMouseEvents(true, { forward: true }); // clicks go to the game except over the panel
   ipcMain.on('interactive', (_e, on) => win.setIgnoreMouseEvents(!on, { forward: true }));
 
-  const load = () => win.loadURL(url).catch(() => setTimeout(load, 2000)); // wait for Paddock
+  const load = () => win.loadURL(url).catch(() => setTimeout(load, 2000)); // wait for Curb & Apex
   load();
 
   // Ctrl+Shift+H hides/shows the overlay
   globalShortcut.register('Control+Shift+H', () => (win.isVisible() ? win.hide() : win.showInactive()));
-  console.log(`Paddock HUD overlay: ${url}  (Ctrl+Shift+H hide/show, close this window to quit)`);
+  console.log(`Curb & Apex HUD overlay: ${url}  (Ctrl+Shift+H hide/show, close this window to quit)`);
 }
 
 app.whenReady().then(create);

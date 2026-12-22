@@ -111,7 +111,7 @@ export function applyPendingRestore(dataDir) {
       if (attempts >= MAX_ATTEMPTS) return setAside(dataDir, dir, done, `the laps database could not be replaced (${e.message})`);
       try { fs.writeFileSync(manifestFile, JSON.stringify({ ...manifest, attempts }, null, 2)); } catch { /* next start counts again */ }
       console.error(`[backup] restore postponed (attempt ${attempts} of ${MAX_ATTEMPTS}): ${e.message}`);
-      return { ok: false, files: done, error: `The laps database could not be replaced (${e.message}). Your data is unchanged; Paddock tries again at the next start.` };
+      return { ok: false, files: done, error: `The laps database could not be replaced (${e.message}). Your data is unchanged; Curb & Apex tries again at the next start.` };
     }
   }
   // 2. the small files (a failure here leaves that one file as it was)

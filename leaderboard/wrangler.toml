@@ -1,4 +1,4 @@
-# Cloudflare Worker for the AC EVO Paddock leaderboard (worker.js + a D1 database, schema.sql).
+# Cloudflare Worker for the Curb & Apex leaderboard (worker.js + a D1 database, schema.sql).
 # Deploy from the repo root:  npm run board:deploy      (see leaderboard/README.md)
 name = "acevo-paddock-leaderboard"
 main = "worker.js"

@@ -3,7 +3,7 @@
 // ideal line). Needed so online lap times are compared with laps driven with the same help, and for PRO challenges.
 //
 // None of this is in shared memory in a form we trust, so it comes from the game's own UI models, read by the
-// in-game Paddock HUD (mod/trainerhud) and sent here as "aids" commands through the game log:
+// in-game Curb & Apex HUD (mod/trainerhud) and sent here as "aids" commands through the game log:
 //   {t: 'lv',  lap, lv, mod, max}        the levels changed (or the HUD just started)
 //   {t: 'use', lap, aid}                 an aid acted for the first time in this lap (tc | abs | esc)
 //   {t: 'lap', lap, lv, min, mod, max, used, partial}   a lap ended: the highest / lowest levels during it and what acted

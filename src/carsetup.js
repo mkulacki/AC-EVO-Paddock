@@ -1,4 +1,4 @@
-// AC EVO's setup files, read and written by Paddock.
+// AC EVO's setup files, read and written by Curb & Apex.
 //
 //   <Saved Games>\ACE\Car Setups\<car>\<track>\<name>.carsetup        a setup (protobuf, no schema)
 //   content\cars\<car>\data\setup\*.carsetuplimits                  what can be adjusted on this car
@@ -19,7 +19,7 @@
 //   7 fuel {1 litres}
 //   9 the car preset it was made for, e.g. "ks_toyota_gr86_preset_gr86_mech_1_preset_gr86_visual_1"; 10 version
 //
-// Paddock changes only the adjustable numbers and leaves every other byte as the game wrote it.
+// Curb & Apex changes only the adjustable numbers and leaves every other byte as the game wrote it.
 import * as carsDb from './cars.js';
 
 // ---------------------------------------------------------------- generic protobuf tree (keeps order and unknown fields)

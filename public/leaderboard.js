@@ -131,7 +131,7 @@ export async function viewLeaderboard(view, cleanup, params) {
   const reloadBoards = () => (tab === 'boards' ? loadCombos() : null);
   const drawStatus = () => {
     noticesCard(); shareCard(); mineCard(); popularCard();
-    // Paddock sent laps since the recent laps were read: read them again (your own new lap shows)
+    // Curb & Apex sent laps since the recent laps were read: read them again (your own new lap shows)
     if (state.recent && (state.status?.lastSync ?? null) !== recentSync) loadRecent(); else recentCard();
   };
 
@@ -147,7 +147,7 @@ export async function viewLeaderboard(view, cleanup, params) {
   }
 
   // ------------------------------------------------------------ the latest laps of all drivers (Boards)
-  // read on opening the page and after your own lap was sent; Paddock and the server keep it a minute (no polling)
+  // read on opening the page and after your own lap was sent; Curb & Apex and the server keep it a minute (no polling)
   let recentSync = null;
   async function loadRecent() {
     if (!$('#lbRecent')) return;
@@ -184,7 +184,7 @@ export async function viewLeaderboard(view, cleanup, params) {
         <label class="row" style="gap:8px"><input type="checkbox" id="lbTel" ${s.tel ? 'checked' : ''} ${s.share ? '' : 'disabled'}> With light telemetry</label>
         <label class="row" style="gap:8px" title="The setup each shared lap was recognised as goes with it, so others can load it in their Setups library. The game's own setups show as Stock. Off unless you switch it on."><input type="checkbox" id="lbSetup" ${s.setup ? 'checked' : ''} ${s.share ? '' : 'disabled'}> With my setup</label>
         <span class="spacer"></span><button id="lbSync" ${s.share && s.signedIn ? '' : 'disabled'}>${s.syncing ? 'Sending…' : 'Send now'}</button></div>
-      <p class="muted" style="margin:8px 0 12px;font-size:13px">Sent: your Steam name, the track, layout and car, the lap and sector times, air and track temperature, the weather when the session was started from the Race tab, and the game and Paddock versions; with light telemetry also speed, pedals, steering, gear, revs and the line every 2 m (about 10 KB), so others can compare with your lap. Only your fastest valid lap per track, car and game version.</p>
+      <p class="muted" style="margin:8px 0 12px;font-size:13px">Sent: your Steam name, the track, layout and car, the lap and sector times, air and track temperature, the weather when the session was started from the Race tab, and the game and Curb & Apex versions; with light telemetry also speed, pedals, steering, gear, revs and the line every 2 m (about 10 KB), so others can compare with your lap. Only your fastest valid lap per track, car and game version.</p>
       <div class="row" style="gap:8px;font-size:13px;flex-wrap:wrap"><label class="muted" for="lbTarget">In-game HUD target</label>
         <select id="lbTarget">${[['next', 'The driver just ahead of me'], ['p1', 'P1'], ['off', 'Off']].map(([v, l]) => `<option value="${v}" ${s.target === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <label class="muted" style="margin-left:12px" for="lbRef" title="The HUD's delta, brake cues and the spotter count to this driver's lap (F8 switches between it and your own references). Needs their light telemetry; it is downloaded once.">Drive against a board lap</label>
@@ -194,7 +194,7 @@ export async function viewLeaderboard(view, cleanup, params) {
       <div id="lbMsg" class="muted" role="status" style="font-size:13px;min-height:1em;margin-top:8px">${esc(state.msg)}</div>`;
     $('#lbOut')?.addEventListener('click', async () => { state.status = await post('/api/board/logout', {}); drawStatus(); });
     $('#lbForget')?.addEventListener('click', async () => {
-      if (!window.confirm('Delete your laps, their telemetry, your reports and your sign-in from the leaderboard server? Sharing is switched off; your laps in Paddock stay.')) return;
+      if (!window.confirm('Delete your laps, their telemetry, your reports and your sign-in from the leaderboard server? Sharing is switched off; your laps in Curb & Apex stay.')) return;
       try { const r = await post('/api/board/delete-account', {}); state.status = r.status; rankCache.clear(); drawStatus(); say(`Removed from the leaderboard (${r.laps} laps).`); }
       catch (err) { say(`Not removed: ${err.message}`); }
     });
@@ -553,7 +553,7 @@ export async function viewLeaderboard(view, cleanup, params) {
     }
     const rm = e.target.closest('[data-remove]');
     if (rm) {
-      if (!window.confirm('Remove this lap of yours from the leaderboard (with its telemetry)? It stays in Paddock and is not sent again by itself.')) return;
+      if (!window.confirm('Remove this lap of yours from the leaderboard (with its telemetry)? It stays in Curb & Apex and is not sent again by itself.')) return;
       try { await post('/api/board/delete-lap', { lapId: Number(rm.dataset.remove) }); say('Removed.'); rankCache.clear(); await refreshStatus(); await loadCombos(); }
       catch (err) { say(`Not removed: ${err.message}`); }
       return;
@@ -682,7 +682,7 @@ export async function viewLeaderboard(view, cleanup, params) {
     const l = v.lap, d = v.driver;
     const when = (t) => (t ? new Date(t).toLocaleString() : '–');
     box.innerHTML = `<h3 style="margin:14px 0 6px">Evidence: ${esc(l.name ?? l.driver)} · ${esc(comboLabel(l))} · <span class="mono">${fmt(l.lapMs)}</span></h3>
-      <p class="muted" style="font-size:13px">${tierCell(l.tier)} · ${l.hidden ? 'hidden' : 'on the boards'} · sectors ${l.sectors.map(secFmt).join(' / ')} · AC EVO ${esc(l.game ?? '?')} · Paddock ${esc(l.app ?? '?')}
+      <p class="muted" style="font-size:13px">${tierCell(l.tier)} · ${l.hidden ? 'hidden' : 'on the boards'} · sectors ${l.sectors.map(secFmt).join(' / ')} · AC EVO ${esc(l.game ?? '?')} · Curb & Apex ${esc(l.app ?? '?')}
         · driven ${when(l.drivenAt)} · received ${when(l.receivedAt)} · telemetry ${l.tel ? 'yes' : 'no'} · driver first seen ${when(d.firstSeen)}, ${d.laps} lap${d.laps === 1 ? '' : 's'}
         ${d.suspended ? ` · <b>suspended</b> (${esc(d.suspended.reason || '')})` : ''}</p>
       ${l.flags.length ? `<ul>${l.flags.map((f) => `<li>${esc(flagText(f))}</li>`).join('')}</ul>` : '<p class="muted">No anomaly flags.</p>'}
@@ -722,7 +722,7 @@ export async function viewLeaderboard(view, cleanup, params) {
 }
 
 // TL7: your rating per car class, from your places on the boards (100 = P1 on every board), with its history.
-// Shown to you only (decision TD5): it is worked out in Paddock from your profile and never sent anywhere.
+// Shown to you only (decision TD5): it is worked out in Curb & Apex from your profile and never sent anywhere.
 function ratingCard(s) {
   const box = document.querySelector('#lbRating');
   if (!box) return;

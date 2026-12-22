@@ -1,9 +1,9 @@
 /*
- * Paddock HUD -- stylesheet (0.19.0: look A, the delta panel at the top centre, slanted). Linked after the stock HUD CSS in
+ * Curb & Apex HUD -- stylesheet (0.19.0: look A, the delta panel at the top centre, slanted). Linked after the stock HUD CSS in
  * game, so --font-family-main is the game's (Rajdhani). Cohtml-safe: flex/block only, no grid, no gap, no var()
  * fallbacks; per-frame changes are transforms, text and classes.
- * Green #2fd36b = time gained, red #ff2b2e = time lost, amber = the corner cue, purple = all-time best, lime = Paddock.
- * Size (font-size) and panel background (background-color) are set inline from Paddock's settings; every size here
+ * Green #2fd36b = time gained, red #ff2b2e = time lost, amber = the corner cue, purple = all-time best, lime = Curb & Apex.
+ * Size (font-size) and panel background (background-color) are set inline from Curb & Apex's settings; every size here
  * is in em so the whole HUD scales with it. The mode gives the root th-mode-push | learn | race | focus.
  */
 
@@ -781,7 +781,7 @@ body.hide-hud .ace-trainerhud {
     display: none;
 }
 
-/* "Paddock offline" must stay readable even with the status chip switched off */
+/* "Curb & Apex offline" must stay readable even with the status chip switched off */
 .ace-trainerhud.th-offline.th-hide-footer .th-foot {
     display: flex;
 }
@@ -865,7 +865,7 @@ body.hide-hud .ace-trainerhud-board {
     text-align: right;
 }
 
-/* you: lime, like Paddock */
+/* you: lime, like Curb & Apex */
 .ace-trainerhud-board .tb-row.tb-me {
     background-color: rgba(200, 255, 30, 0.14);
     border-left-color: #c8ff1e;
@@ -886,12 +886,12 @@ body.hide-hud .ace-trainerhud-board {
 }
 /* ---- PL9 (0.15.0) ----------------------------------------------------------------------------- */
 
-/* kill switch: Paddock turned the HUD and cues off; the children go, so a display the loader sets on the root stays its own */
+/* kill switch: Curb & Apex turned the HUD and cues off; the children go, so a display the loader sets on the root stays its own */
 .ace-trainerhud.th-killed > * {
     display: none;
 }
 
-/* data quality: too old, telemetry stopped changing, a delta Paddock could not trust (shown whatever parts are on) */
+/* data quality: too old, telemetry stopped changing, a delta Curb & Apex could not trust (shown whatever parts are on) */
 .ace-trainerhud .th-qual.bad {
     color: #fff;
     background-color: #ff2b2e;

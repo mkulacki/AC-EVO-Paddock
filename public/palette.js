@@ -9,18 +9,18 @@ const PAGES = [
   ['Tracks', '#/tracks', 'Maps, corners and brake points'], ['Cars', '#/cars', 'Every car, with your distance, records and driving style per car'], ['Coach', '#/coach', 'AI coach, training plan and braking points per track and car'], ['Setups', '#/setups', 'Your saved setups and the AI engineer'], ['Setup experiments', '#/experiments', 'A/B stints of two setups on one car and track'],
   ['Game', '#/game', 'AC EVO, App Loader and HUD status'], ['Mods', '#/mods', 'Install, disable and remove mods'], ['Settings', '#/settings', 'Driver, Gemini, folders'],
   ['Workbench', '#/workbench', 'Any channel, any lap, distance or time; scatter, g-g, histograms, sector table, math channels'],
-  ['Tablet dash', '#/tabletdash', 'Dashboard and button box on a tablet: pair with a PIN, buttons for AC EVO controls and Paddock switches'],
+  ['Tablet dash', '#/tabletdash', 'Dashboard and button box on a tablet: pair with a PIN, buttons for AC EVO controls and Curb & Apex switches'],
   ['Setup guide', '#/welcome', 'Find the game, check the connections, optional services, first session, first comparison'],
 ];
 // Settings sections: [label, element id or heading text on the Settings page]
 const SECTIONS = [
-  ['Paddock HUD settings', 'Paddock HUD'], ['HUD layouts and context profiles', '#hudLayouts'], ['Brake spotter settings', 'Brake spotter'], ['Updates', '#sysUpdates'], ['Backup and restore', '#sysBackup'],
+  ['Curb & Apex HUD settings', 'Curb & Apex HUD'], ['HUD layouts and context profiles', '#hudLayouts'], ['Brake spotter settings', 'Brake spotter'], ['Updates', '#sysUpdates'], ['Backup and restore', '#sysBackup'],
   ['Export laps and sessions (CSV)', 'Export'], ['Diagnostics for a bug report', '#sysDiag'], ['Telemetry debug (raw values)', 'Telemetry debug'],
   ['Setup recognition (check readings against the game)', null, '#/setups'],
 ];
 export const SHORTCUTS = [
   ['Ctrl K', 'Search and commands'], ['?', 'This list'], ['Alt 1 … 9, 0', 'Home, Race, Sessions, Development, Leaderboards, Tracks, Cars, Setups, Game; 0 Settings'],
-  ['Alt Q', 'Switch the Paddock HUD and the spotter cues off, or on again'], ['Ctrl B', 'Collapse or expand the sidebar'], ['Esc', 'Close a dialog'], ['Ctrl + / Ctrl − / Ctrl 0', 'Larger, smaller or normal text and page size'],
+  ['Alt Q', 'Switch the Curb & Apex HUD and the spotter cues off, or on again'], ['Ctrl B', 'Collapse or expand the sidebar'], ['Esc', 'Close a dialog'], ['Ctrl + / Ctrl − / Ctrl 0', 'Larger, smaller or normal text and page size'],
   ['Ctrl Enter', 'Session notes: save'],
   ['← / →', 'Telemetry: previous or next lap of the session; Replay: step (Shift: 10 samples)'], ['Space', 'Replay: play or pause'], ['[ / ]', 'Replay: previous or next corner'],
   ['F8', 'In game: switch the HUD reference (best, ideal, session best)'], ['F5 · F11 · F12', 'Desktop app: reload, full screen, developer tools'],
@@ -79,9 +79,9 @@ async function sources() {
       href: `#/track?id=${encodeURIComponent(t.id)}&layout=${encodeURIComponent(l.key)}` });
   }
   for (const c of su?.cars || []) items.push({ kind: 'Setups', label: c.carName, hint: `${c.count} setup${c.count === 1 ? '' : 's'}`, href: `#/setups?car=${encodeURIComponent(c.carId)}` });
-  items.push({ kind: 'Command', label: 'Check for Paddock updates', run: async () => { const u = await post('/api/updates/check', {}); window.dispatchEvent(new Event('paddock:updates')); return u.latest ? `${u.latest.version} is out: see Settings → Updates` : u.error ? `Check failed: ${u.error}` : 'You have the newest version'; } });
+  items.push({ kind: 'Command', label: 'Check for Curb & Apex updates', run: async () => { const u = await post('/api/updates/check', {}); window.dispatchEvent(new Event('paddock:updates')); return u.latest ? `${u.latest.version} is out: see Settings → Updates` : u.error ? `Check failed: ${u.error}` : 'You have the newest version'; } });
   // PL9 kill switch: named for what it will do now
-  items.push({ kind: 'Command', label: assistOff() ? 'HUD and cues: switch on again' : 'HUD and cues: switch off', hint: 'Alt+Q', run: async () => { const r = await toggleAssist(); return `The Paddock HUD and the cues are ${r.off ? 'off' : 'on'}${r.saved ? '' : ' (not saved: they go back after a restart)'}`; } });
+  items.push({ kind: 'Command', label: assistOff() ? 'HUD and cues: switch on again' : 'HUD and cues: switch off', hint: 'Alt+Q', run: async () => { const r = await toggleAssist(); return `The Curb & Apex HUD and the cues are ${r.off ? 'off' : 'on'}${r.saved ? '' : ' (not saved: they go back after a restart)'}`; } });
   items.push({ kind: 'Command', label: 'Collapse or expand the sidebar', run: () => { toggleSide(); } });
   items.push({ kind: 'Command', label: 'Keyboard shortcuts', run: () => { setTimeout(showShortcuts, 0); } });
   items.push({ kind: 'Command', label: 'Open the setup guide', run: () => { location.hash = '#/welcome'; } });

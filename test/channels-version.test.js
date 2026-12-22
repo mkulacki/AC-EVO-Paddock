@@ -9,7 +9,7 @@ import path from 'node:path';
 import { isolate, ROOT } from './helpers.js';
 
 const { ACEVO_DATA } = isolate('channels-version');
-// settings from Paddock 0.7: booleans per group, plus a damaged entry and an unknown group
+// settings from Curb & Apex 0.7: booleans per group, plus a damaged entry and an unknown group
 fs.writeFileSync(path.join(ACEVO_DATA, 'settings.json'), JSON.stringify({ channelChecks: { tyres: true, brakes: false, suspension: 'yes', nope: true } }));
 const channels = await import('../src/channels.js');
 const settings = await import('../src/settings.js');
@@ -31,7 +31,7 @@ test('old boolean checks: read as legacy records of an unknown game version, nev
   assert.equal(t.status, 'unverified');
   assert.equal(t.state, 'unverified');
   assert.equal(t.needsRecheck, true);
-  assert.match(t.reason, /before Paddock recorded the game version/);
+  assert.match(t.reason, /before Curb & Apex recorded the game version/);
   const b = channels.evaluate('brakes');
   assert.equal(b.status, 'mismatch', 'a "does not match" is the cautious state: kept');
   assert.equal(b.state, 'unsupported');
@@ -85,17 +85,17 @@ test('an unknown game version now counts as not checked; "matches" is refused th
   // a record without a game version that is not a legacy one (made by an earlier PL4 build) says so plainly
   settings.update({ channelChecks: { ...channels.records(), conditions: { ok: true, game: null, adapter: 'shm r1', at: 1, method: channels.METHOD, car: null } } });
   assert.match(channels.evaluate('conditions').reason, /while the game version was not known/);
-  assert.doesNotMatch(channels.evaluate('conditions').reason, /before Paddock recorded/);
+  assert.doesNotMatch(channels.evaluate('conditions').reason, /before Curb & Apex recorded/);
   channels.confirm('suspension', null); channels.confirm('conditions', null);
 });
 
 test('a HUD reading cannot be confirmed while no HUD is installed (review 3)', () => {
   hud = null;
-  assert.throws(() => channels.confirm('aids', true), /Paddock HUD is not installed/);
+  assert.throws(() => channels.confirm('aids', true), /Curb & Apex HUD is not installed/);
   hud = '0.14.0';
 });
 
-test('channelChecks keys of groups this Paddock does not know are kept on every write (review 6)', () => {
+test('channelChecks keys of groups this Curb & Apex does not know are kept on every write (review 6)', () => {
   settings.update({ channelChecks: { ...channels.records(), futureGroup: { ok: true, game: '9.9', extra: 1 } } });
   channels.confirm('tyres', true);
   assert.deepEqual(saved().futureGroup, { ok: true, game: '9.9', extra: 1 });

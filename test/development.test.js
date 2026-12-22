@@ -165,7 +165,7 @@ test('race weekend grouping: by time window, next launch, car and track', () => 
   assert.deepEqual(close.map((w) => [w.launch.id, w.sessions.map((s) => s.id)]), [[5, [20]], [2, []]]);
 });
 
-test('recordStart keeps Paddock-started sessions only', () => {
+test('recordStart keeps Curb & Apex-started sessions only', () => {
   assert.equal(weekends.recordStart({ kind: 'scan', summary: 'x' }), null);
   const id = weekends.recordStart({ summary: 'Race weekend · Monza', meta: { mode: 'weekend', trackId: 'monza', layoutKey: 'gp', car: 'ks_car', plannedMin: 75, goalId: 3 } }, T0);
   const l = db.listLaunches().find((x) => x.id === id);

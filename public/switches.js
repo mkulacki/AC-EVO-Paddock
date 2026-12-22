@@ -36,12 +36,12 @@ function draw() {
   const heldTip = v.assistOff ? ' Held off by “All off” (Alt+Q) for now.' : '';
   // the on/off switches: [key, icon, label, on, tooltip, classes]; each shows as a row (list) and as an icon (folded row)
   const sw = [
-    ['hud', 'hud', 'In-game HUD', v.hud, `${v.hud ? 'The Paddock HUD shows in the game. Click to hide it there.' : 'The Paddock HUD is hidden in the game. Click to show it.'}${heldTip}`, held],
+    ['hud', 'hud', 'In-game HUD', v.hud, `${v.hud ? 'The Curb & Apex HUD shows in the game. Click to hide it there.' : 'The Curb & Apex HUD is hidden in the game. Click to show it.'}${heldTip}`, held],
     v.overlay === null ? null : ['overlay', 'overlay', 'Desktop overlay', v.overlay, `${v.overlay ? 'The HUD shows over the game window (borderless or windowed only). Click to close it.' : 'Show the HUD in a window over the game (borderless or windowed only; not in exclusive full screen or VR). Ctrl+Shift+H hides it for a moment.'}${heldTip}`, held],
     ['spotter', 'spotter', 'Brake spotter', v.spotter, `${v.spotter ? `The spotter counts down to each braking point of ${v.spotterPoints === 'mine' ? 'your own marks' : 'your best lap'}. Click to silence it.` : 'Switch on the voice or beeps that count down to each braking point.'} Sound and timing: Settings → Brake spotter.${heldTip}`, held],
     ['mark', 'mark', 'Mark brake points', v.mark, v.mark ? 'Each press of your mark button or key marks a brake point where the car is. Click to stop.'
       : `Arm your wheel button or keyboard shortcut to mark brake points while driving.${v.markBound ? '' : ' No button or key is set yet: Settings → Brake spotter.'}`, v.markBound ? '' : 'hint'],
-    ['paused', 'record', 'Record laps', !v.paused, v.paused ? 'Paused: laps you finish are NOT saved. Click to record again. Every start of Paddock records again.'
+    ['paused', 'record', 'Record laps', !v.paused, v.paused ? 'Paused: laps you finish are NOT saved. Click to record again. Every start of Curb & Apex records again.'
       : 'Every lap you finish is saved. Click to pause, e.g. while someone else drives or for a warm-up.', v.paused ? 'warn' : ''],
     ['share', 'share', 'Share laps online', v.share, v.share ? (v.signedIn ? 'Your best laps go to the online leaderboards. Click to stop sharing.' : 'Sharing is on, but nothing is sent until you sign in with Steam (Leaderboards → Settings).')
       : 'Send your best lap per track and car to the online leaderboards.', v.share && !v.signedIn ? 'warn' : ''],
@@ -52,7 +52,7 @@ function draw() {
   const list = sw.map((x) => toggle(...x) + (x[0] === 'spotter' ? spotterPick : '')).join('') + [
     `<label class="lsw lsw-choice" title="Whose lap the HUD shows you as a target, from the online leaderboard">${svg('target')}<span class="lbl">HUD target</span>
       <select data-pick="target" aria-label="HUD leaderboard target"><option value="next">Next</option><option value="p1">P1</option><option value="off">Off</option></select></label>`,
-    `<label class="lsw lsw-choice" title="The HUD mode (Push, Learn, Race, Focus) or one of your saved layouts (Settings → Paddock HUD)">${svg('layout')}<span class="lbl">HUD mode</span>
+    `<label class="lsw lsw-choice" title="The HUD mode (Push, Learn, Race, Focus) or one of your saved layouts (Settings → Curb & Apex HUD)">${svg('layout')}<span class="lbl">HUD mode</span>
       <select data-pick="layout" aria-label="HUD mode">${v.layout.current === 'custom' ? '<option value="custom" disabled>Custom</option>' : ''}${v.layout.names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label>`,
   ].join('');
   const open = listOpen();

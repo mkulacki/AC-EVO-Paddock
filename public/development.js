@@ -1,6 +1,6 @@
 // Development (P9, #/development): your goals and challenges (checked automatically against the laps you drive),
-// challenges Paddock suggests from your laps, a session planner (car + track, a Race tab preset, a goal), your
-// achievements and the race weekends you started from Paddock. Data: /api/development (src/goals.js,
+// challenges Curb & Apex suggests from your laps, a session planner (car + track, a Race tab preset, a goal), your
+// achievements and the race weekends you started from Curb & Apex. Data: /api/development (src/goals.js,
 // src/achievements.js, src/weekends.js).
 import { esc, api, post, fmt, prettyName, emptyHtml, SESSION_TYPES, info } from './util.js';
 import { drillHtml, wireDrills } from './practice.js';
@@ -130,8 +130,8 @@ function drawForm(box, d, done) {
 // ---- session planner: a car + track you drove, how (a 90 or 30-minute practice, or a Race tab preset), and the goal it is for
 function drawPlanner(box, d) {
   const startable = d.combos.filter((c) => c.canStart);
-  if (!startable.length) { box.innerHTML = '<h2>Plan a session</h2><p class="muted" style="margin:0">None of your cars and tracks is in the game\'s track list, so Paddock cannot start them.</p>'; return; }
-  box.innerHTML = `<h2>Plan a session</h2><p class="muted s" style="margin:-4px 0 10px">Paddock sets up the session in AC EVO for you, as the Race tab does. A race weekend shows the goal it was for in its history.</p>
+  if (!startable.length) { box.innerHTML = '<h2>Plan a session</h2><p class="muted" style="margin:0">None of your cars and tracks is in the game\'s track list, so Curb & Apex cannot start them.</p>'; return; }
+  box.innerHTML = `<h2>Plan a session</h2><p class="muted s" style="margin:-4px 0 10px">Curb & Apex sets up the session in AC EVO for you, as the Race tab does. A race weekend shows the goal it was for in its history.</p>
     <div class="goal-form">
       <label>Car and track<select id="spCombo">${startable.map((c) => `<option value="${esc(c.key)}">${esc(prettyName(c.track))} ${esc(prettyName(c.layout))} · ${esc(prettyName(c.car))}</option>`).join('')}</select></label>
       <label>For goal<select id="spGoal"></select></label>
@@ -181,7 +181,7 @@ function drawAchievements(box, a, all = false) {
 }
 
 function drawWeekends(box, ws) {
-  box.innerHTML = `<h2>Race weekends</h2>${ws.length ? `<p class="muted s" style="margin:-4px 0 10px">Race weekends started from Paddock, with the sessions you drove in them (by time, car and track: the game does not say which part of the weekend a session was).</p>
+  box.innerHTML = `<h2>Race weekends</h2>${ws.length ? `<p class="muted s" style="margin:-4px 0 10px">Race weekends started from Curb & Apex, with the sessions you drove in them (by time, car and track: the game does not say which part of the weekend a session was).</p>
     <ul class="wk-list">${ws.map((w) => `<li><div class="row"><b>${esc(w.summary || 'Race weekend')}</b><span class="spacer"></span><span class="muted s">${esc(when(w.at))}</span></div>
       ${w.goal ? `<div class="muted s">for the goal: ${esc(w.goal)}</div>` : ''}
       ${w.sessions.length ? `<table class="wk-table"><thead><tr><th>Session</th><th>Started</th><th>Laps</th><th>Best lap</th><th></th></tr></thead><tbody>${w.sessions.map((s, i) => `<tr>

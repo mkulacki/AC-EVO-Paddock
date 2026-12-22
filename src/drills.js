@@ -1,4 +1,4 @@
-// Practice drills (PL7): the driver turns one finding of the lap analysis (src/opportunities.js) into a drill, Paddock
+// Practice drills (PL7): the driver turns one finding of the lap analysis (src/opportunities.js) into a drill, Curb & Apex
 // checks it on the passes driven afterwards. Built on the P9 goals: a drill is a goals row of kind 'drill' (its
 // prescription in goals.extra, met_* the first time it is met), with its later history in drill_events (src/db.js v3).
 // Deterministic and local: no AI is involved anywhere in the loop, so it works with AI switched off.
@@ -173,7 +173,7 @@ export function create(body, now = Date.now()) {
     const drill = { ...r.drill, baselineIds: base.passes.map((x) => x.lapId) };
     drill.evidence.leftOut = left;
     const id = db.addGoal({ combo, kind: 'drill', target: drill.criterion.target, extra: drill, origin: 'analysis', createdAt: now, dueAt: null });
-    // goals ids can be reused (no AUTOINCREMENT): events an older Paddock left for a deleted goal with this id go (review fix 2)
+    // goals ids can be reused (no AUTOINCREMENT): events an older Curb & Apex left for a deleted goal with this id go (review fix 2)
     db.clearDrillEvents(id);
     if (active) db.addDrillEvent(active.id, 'replaced', { by: id }, now);
     return evaluateOne(db.getGoal(id), db.drillEvents(), { inSerial: true });

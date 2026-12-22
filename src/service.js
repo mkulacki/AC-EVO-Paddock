@@ -434,7 +434,7 @@ function* analysisSteps(combo, info, { window, match }) {
   // the newest lap is the anchor: a lap that cannot be compared with it is left out and listed (PL4 classes)
   const anchor = valid.length ? prov(valid[valid.length - 1]) : null;
   const notes0 = [];
-  // the automatic gearbox per lap (laps.aids.assists, from the Paddock HUD): 'auto' laps are left out of gear
+  // the automatic gearbox per lap (laps.aids.assists, from the Curb & Apex HUD): 'auto' laps are left out of gear
   // comparisons, 'unknown' ones are labelled; assist readings marked as wrong count as unknown (review fix 2)
   const assistsWrong = channels.status('assists', { car: combo.car }) === 'mismatch';
   const gearboxOf = (l) => gearboxOfLap(l, assistsWrong);
@@ -451,7 +451,7 @@ function* analysisSteps(combo, info, { window, match }) {
   if (match !== 'any') {
     const key = match === 'game' ? (p) => p.game : (p) => (probe === 'mismatch' ? null : p.setup?.id ?? null);
     const want = key(anchor);
-    if (want == null) notes0.push(match === 'setup' && probe === 'mismatch' ? 'Setup recognition is marked as not matching the game, so Paddock cannot tell setups apart: the "same setup" filter is not applied and every lap is used.'
+    if (want == null) notes0.push(match === 'setup' && probe === 'mismatch' ? 'Setup recognition is marked as not matching the game, so Curb & Apex cannot tell setups apart: the "same setup" filter is not applied and every lap is used.'
       : `Your newest lap has no recorded ${match === 'game' ? 'game version' : 'setup'}: the filter is not applied and every lap is used.`);
     else if (match === 'setup' && probe !== 'verified') notes0.push('"Same setup" rests on setup recognition, which is not checked against the game yet (Setups → Setup recognition): laps on another setup may be among them.');
     if (want != null) set = set.filter((l) => { const ok = key(prov(l)) === want; if (!ok) excluded.push({ id: l.id, reason: match === 'game' ? 'another game version' : 'another setup' }); return ok; });
@@ -788,7 +788,7 @@ export function nextStep(last, records) {
   return { kind: 'progress', ...where, text: 'Look at your trend on this car and track',
     // only what is known is claimed (review): best = ideal needs both values
     evidence: rec?.bestMs == null ? 'No valid lap here yet: the Progress page shows your laps as they come.'
-      : rec.idealMs == null ? 'Paddock has no ideal lap for this car and track yet, so there is nothing to compare your best lap with: the Progress page shows your best lap per driving day.'
+      : rec.idealMs == null ? 'Curb & Apex has no ideal lap for this car and track yet, so there is nothing to compare your best lap with: the Progress page shows your best lap per driving day.'
         : 'Your best lap matches your ideal lap here: the trend shows whether your typical laps are catching up.',
     href: `#/progress?combo=${key}`, label: 'Progress' };
 }

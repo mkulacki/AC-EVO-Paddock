@@ -300,7 +300,7 @@ export class LiveHud {
   trackFuel(f, lap) {
     const F = this.fuel;
     if (F.lap !== lap) {
-      if (F.lap && F.full && F.start != null && !F.pit) { // whole laps only (not the one Paddock joined mid-way)
+      if (F.lap && F.full && F.start != null && !F.pit) { // whole laps only (not the one Curb & Apex joined mid-way)
         const used = F.start - f.fuel;
         if (used > 0.05 && used < 30) { F.used.push(used); if (F.used.length > FUEL_LAPS) F.used.shift(); }
       }
@@ -311,7 +311,7 @@ export class LiveHud {
     if (f.fuel > F.start + 0.5) { F.start = f.fuel; F.pit = true; } // refuelled
   }
 
-  // the car's redline from Paddock's car catalogue, else the highest rpm seen this session
+  // the car's redline from Curb & Apex's car catalogue, else the highest rpm seen this session
   redlineFor(car) {
     const r = this.redline;
     if (r.key !== car) {

@@ -1,4 +1,4 @@
-// Builds the Paddock dash Android app (android/) into public/dash/paddock-dash.apk, where the tablet dash serves it
+// Builds the Curb & Apex dash Android app (android/) into public/dash/paddock-dash.apk, where the tablet dash serves it
 // (src/dash.js). No Gradle: aapt2, javac, d8, zipalign and apksigner straight from the Android SDK.
 //
 //   npm run android
@@ -36,7 +36,7 @@ const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: ['ignore'
 const files = (dir, ext) => fs.readdirSync(dir, { recursive: true }).filter((f) => f.endsWith(ext)).map((f) => path.join(dir, f));
 
 const v = JSON.parse(fs.readFileSync(path.join(HERE, 'version.json'), 'utf8'));
-console.log(`Paddock dash ${v.versionName} (${v.versionCode})`);
+console.log(`Curb & Apex dash ${v.versionName} (${v.versionCode})`);
 fs.rmSync(OUT, { recursive: true, force: true });
 for (const d of ['gen', 'classes', 'dex']) fs.mkdirSync(path.join(OUT, d), { recursive: true });
 
@@ -61,7 +61,7 @@ if (!fs.existsSync(KEYSTORE)) {
   const pass = crypto.randomBytes(24).toString('base64url');
   fs.writeFileSync(passFile, pass, { mode: 0o600 });
   run(keytool, ['-genkeypair', '-keystore', KEYSTORE, '-storetype', 'PKCS12', '-alias', ALIAS, '-keyalg', 'RSA', '-keysize', '3072', '-validity', '36500',
-    '-dname', 'CN=AC EVO Paddock dash', '-storepass:file', passFile, '-keypass:file', passFile]); // never on a command line
+    '-dname', 'CN=Curb & Apex dash', '-storepass:file', passFile, '-keypass:file', passFile]); // never on a command line
   console.log(`New signing key: ${KEYSTORE}\nBack it up with ${path.basename(passFile)}: updates of the app must be signed with this same key.`);
 }
 fs.mkdirSync(DEST, { recursive: true });

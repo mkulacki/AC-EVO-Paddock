@@ -112,8 +112,8 @@ ${targets ? `<h2>Next practice targets</h2><ul>${targets}</ul>` : ''}
 ${prev ? `<h2>Last session's targets</h2><ul>${prev}</ul>` : ''}
 ${setups || condText || limits ? `<h2>Setup and conditions</h2>${setups ? `<p>${setups}</p>` : ''}${condText ? `<p>Conditions: ${condText}</p>` : ''}${limits ? `<p>Invalid laps by corner: ${limits}</p>` : ''}` : ''}
 ${notes}${ai}
-<footer>Made with AC EVO Paddock${opts.appVersion ? ` ${esc(opts.appVersion)}` : ''} on ${day(Date.now())} from laps recorded on the driver's PC. A self-contained file: no scripts, nothing is loaded from the internet.
-Lap times are the game's; corner times and targets are Paddock's own analysis. Unofficial, not affiliated with Kunos Simulazioni or 505 Games.</footer>
+<footer>Made with Curb & Apex${opts.appVersion ? ` ${esc(opts.appVersion)}` : ''} on ${day(Date.now())} from laps recorded on the driver's PC. A self-contained file: no scripts, nothing is loaded from the internet.
+Lap times are the game's; corner times and targets are Curb & Apex's own analysis. Unofficial, not affiliated with Kunos Simulazioni or 505 Games.</footer>
 </main></body></html>
 `;
 }

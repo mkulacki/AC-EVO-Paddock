@@ -50,7 +50,7 @@ export function telHeader(bytes) {
   return h;
 }
 
-/** Decodes encoded telemetry into Paddock's lap data {t[], d[], spd[], ...} plus {n, step, lapMs}; null when broken. */
+/** Decodes encoded telemetry into Curb & Apex's lap data {t[], d[], spd[], ...} plus {n, step, lapMs}; null when broken. */
 export function decodeTel(bytes) {
   const h = telHeader(bytes);
   if (!h || bytes.length !== telBytes(h.n)) return null;

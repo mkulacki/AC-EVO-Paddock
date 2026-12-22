@@ -1,6 +1,6 @@
-// Game tab + Race tab launches: is AC EVO running, which version, are the loader / Paddock HUD installed,
+// Game tab + Race tab launches: is AC EVO running, which version, are the loader / Curb & Apex HUD installed,
 // and starting the game with an order (scan the catalogue, a Solo session, or joining a server) that the
-// Paddock HUD carries out in game on the menu / Solo / multiplayer pages.
+// Curb & Apex HUD carries out in game on the menu / Solo / multiplayer pages.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile, execFileSync, spawn } from 'node:child_process';
@@ -50,16 +50,16 @@ export function onLaunchEvent(e) {
   // finished: the order must not be carried out again (e.g. when the player is back on the menu)
   if (e.step === 'started' || e.step === 'scandone' || e.step === 'probed') launch.done = launch.order?.issued ?? null;
   if (e.step === 'started' && launch.order?.conditions) launch.started = { at: Date.now(), conditions: launch.order.conditions };
-  // once per order: the race weekend history keeps the sessions Paddock started (src/weekends.js)
+  // once per order: the race weekend history keeps the sessions Curb & Apex started (src/weekends.js)
   if (e.step === 'started' && launch.order && launch.reported !== launch.order.issued) {
     launch.reported = launch.order.issued;
     for (const fn of startedListeners) { try { fn(launch.order); } catch (err) { console.log(`[launch] ${err.message}`); } }
   }
 }
 const startedListeners = [];
-/** Called with the order each time the game confirms a session Paddock asked for has started. */
+/** Called with the order each time the game confirms a session Curb & Apex asked for has started. */
 export function onStarted(fn) { startedListeners.push(fn); }
-/** The weather / grip / time of day of a session Paddock just started (Race tab), once, for the session report. */
+/** The weather / grip / time of day of a session Curb & Apex just started (Race tab), once, for the session report. */
 export function launchConditions() {
   const s = launch.started;
   if (!s || Date.now() - s.at > 30 * 60 * 1000) return null;
@@ -73,7 +73,7 @@ const live = () => (launch.order && Date.now() - launch.order.issued < ORDER_TTL
 export const currentOrder = () => { const o = live(); return o && !o.viaSeason ? o : null; };
 
 const DRIVE_MS = 10 * 60 * 1000;
-/** The HUD presses Drive once on the pit screen after a start from Paddock that asked for it: {issued} or null. */
+/** The HUD presses Drive once on the pit screen after a start from Curb & Apex that asked for it: {issued} or null. */
 export function driveRequest() {
   const o = launch.order;
   return o?.drive && Date.now() - o.issued < DRIVE_MS ? { issued: o.issued } : null;
@@ -81,7 +81,7 @@ export function driveRequest() {
 
 /**
  * Lines of the game log about season files (src/gamebridge.js): 'loaded' when the game starts from one, 'saved' when
- * it writes last_season. A direct start counts as started once the game has loaded Paddock's file.
+ * it writes last_season. A direct start counts as started once the game has loaded Curb & Apex's file.
  */
 export function onSeasonLine(kind, file) {
   const o = launch.order;
@@ -122,7 +122,7 @@ function runningNow() {
 }
 
 // order: null = just start the game; otherwise {kind: 'scan'|'probe'|'solo', ...} for the in-game launcher.
-// season: the name of a season file Paddock wrote (src/seasons.js): the game is started straight into it
+// season: the name of a season file Curb & Apex wrote (src/seasons.js): the game is started straight into it
 export function start(order, { season = null } = {}) {
   const isRunning = runningNow();
   if (order) {
@@ -144,7 +144,7 @@ export function start(order, { season = null } = {}) {
   }
   const what = !order ? '' : order.kind === 'scan' || order.kind === 'probe' ? 'the game check' : 'the session';
   if (isRunning) {
-    return { started: false, msg: order ? `AC EVO is already running: go to the main menu and the Paddock HUD starts ${what}.` : 'AC EVO is already running.' };
+    return { started: false, msg: order ? `AC EVO is already running: go to the main menu and the Curb & Apex HUD starts ${what}.` : 'AC EVO is already running.' };
   }
   // Steam starts the game (same as pressing Play in the library)
   spawn('cmd', ['/c', 'start', '', `steam://rungameid/${STEAM_APP_ID}`], { detached: true, stdio: 'ignore', windowsHide: true }).unref();

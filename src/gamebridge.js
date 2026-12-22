@@ -1,9 +1,9 @@
-// Bridge between Paddock and the in-game Paddock HUD.
+// Bridge between Curb & Apex and the in-game Curb & Apex HUD.
 // AC EVO's UI (Coherent Gameface) cannot make HTTP or WebSocket requests: http:// URLs fail inside the
 // engine. It can (1) read files under mods\uiresources afresh on every request (outside js/, which the
 // game caches at start) and (2) write to the game log. So:
-//   Paddock -> game: liveN.json files in the app folder (fixed size, padded with spaces)
-//   game -> Paddock: the HUD logs "[TrainerHUD-cmd] {json}" lines; we tail the newest game log.
+//   Curb & Apex -> game: liveN.json files in the app folder (fixed size, padded with spaces)
+//   game -> Curb & Apex: the HUD logs "[TrainerHUD-cmd] {json}" lines; we tail the newest game log.
 //
 // CRASH SAFETY: if the game's resource loader fails to open a file ("Failed to open file for reading",
 // e.g. a sharing violation while we write it), the C++ exception CRASHES AC EVO. Writing in place or
@@ -11,7 +11,7 @@
 // file at the same time, by time-slotting on the shared system clock:
 //   time is cut into WINDOW_MS windows w = floor(now / WINDOW_MS);
 //   in window w the HUD reads only slot w % SLOTS, and only in the first READ_PHASE_MS of the window;
-//   in window w Paddock writes only slot (w + AHEAD) % SLOTS.
+//   in window w Curb & Apex writes only slot (w + AHEAD) % SLOTS.
 // A slot is therefore last written ~150 ms before its read window and next written ~180 ms after it.
 //
 // PL9 audit (docs/platform/HUD_BRIDGE.md): the protocol above is unchanged. What the writer adds:
@@ -35,7 +35,7 @@ import * as settings from './settings.js';
 export const LIVE_SIZE = 16384;
 export const SLOTS = 8;
 export const WINDOW_MS = 50;
-export const AHEAD = 4;        // Paddock writes the slot AHEAD windows ahead
+export const AHEAD = 4;        // Curb & Apex writes the slot AHEAD windows ahead
 export const READ_PHASE_MS = 20; // the HUD only starts a read in the first 20 ms of a window
 export const SLOW_WRITE_MS = 60; // counted as slow (a slot write is normally well under 5 ms); not paused for by itself
 export const GUARD_MS = 30;      // a write that ends closer than this to its slot's read window starts the back-off
@@ -122,7 +122,7 @@ export class GameBridge {
   }
   stop() { clearInterval(this.writeTimer); clearInterval(this.logTimer); }
 
-  /** What the writer and the log reader have seen since Paddock started (PL9; Integration health, Diagnostics). */
+  /** What the writer and the log reader have seen since Curb & Apex started (PL9; Integration health, Diagnostics). */
   stats() { return { ...this.st, pausedNow: this.mono() < this.pauseUntil, windowMs: WINDOW_MS, slots: SLOTS, ahead: AHEAD }; }
 
   // once per window: write the slot AHEAD windows ahead (never one the game may be reading around now)

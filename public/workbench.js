@@ -376,7 +376,7 @@ export async function viewWorkbench(view, params, cleanup) {
   const saveLib = async (next) => { lib = await post('/api/workbench/library', next); setMath(); };
   function chOptions(sel, multi) {
     const groups = new Map();
-    for (const c of allChannels()) { const g = c.math ? 'Math channels' : c.rate === 10 ? 'Car data (10 per second)' : c.group === 'calculated' ? 'Worked out by Paddock' : 'Driving'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(c); }
+    for (const c of allChannels()) { const g = c.math ? 'Math channels' : c.rate === 10 ? 'Car data (10 per second)' : c.group === 'calculated' ? 'Worked out by Curb & Apex' : 'Driving'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(c); }
     return `${multi ? '' : '<option value="">–</option>'}${[...groups].map(([g, list]) => `<optgroup label="${esc(g)}">${list.map((c) => `<option value="${c.id}" ${sel.includes(c.id) ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}</optgroup>`).join('')}`;
   }
   function drawEditor() {

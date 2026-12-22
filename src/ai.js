@@ -193,7 +193,7 @@ export async function setupEngineer({ setup, problem, telemetry }) {
   const s = settings.get();
   const { tipFor, snap, CORNER_LABEL } = await import('./carsetup.js');
   const usable = setup.values.filter((v) => !v.locked && !v.list && !NO_AI.has(v.name));
-  if (!usable.length) throw new Error('This setup has no values Paddock can change');
+  if (!usable.length) throw new Error('This setup has no values Curb & Apex can change');
   const values = usable.map((v) => ({
     name: v.name, setting: v.label + (v.corner ? ` (${CORNER_LABEL[v.corner]})` : ''), value: shown(v, v.value),
     min: shown(v, v.min), max: shown(v, v.max), step: shown(v, v.step), unit: v.unit || undefined, help: tipFor(v) || undefined,

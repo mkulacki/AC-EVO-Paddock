@@ -1,4 +1,4 @@
-// Backup and restore of Paddock's data (Settings → Backup and restore).
+// Backup and restore of Curb & Apex's data (Settings → Backup and restore).
 // A backup is a zip in data\backups: manifest.json, a consistent copy of telemetry.db (laps, sessions, reports, brake
 // points, AI answers) and the driver's own small files (settings, Race tab presets and servers, setup notes). The
 // driver picks which of these parts (PARTS) go in; a restore brings back only the parts the backup holds.
@@ -23,7 +23,7 @@ export const FORMAT = 'acevo-paddock-backup';
 const FORMAT_VERSION = 1;
 export const JSON_FILES = RESTORABLE.filter((f) => f !== 'telemetry.db');
 const MAX_DB = 3.9 * 1024 ** 3; // the zip has no Zip64: a bigger database cannot be backed up this way
-// an uploaded backup can be at most this big (the largest backup Paddock makes, plus room for the small files)
+// an uploaded backup can be at most this big (the largest backup Curb & Apex makes, plus room for the small files)
 export const MAX_UPLOAD = Math.ceil(MAX_DB + 256 * 1024 ** 2);
 
 const p2 = (n) => String(n).padStart(2, '0');
@@ -95,7 +95,7 @@ async function createNow({ includeSecrets = false, reason = 'manual', appVersion
   if (!pick.size) throw err('Choose at least one thing to back up');
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
   const dbFile = path.join(db.DATA_DIR, 'telemetry.db');
-  if (pick.has('telemetry.db') && fs.existsSync(dbFile) && fs.statSync(dbFile).size > MAX_DB) throw err('The laps database is over 3.9 GB, too big for a backup zip. Copy the data folder by hand while Paddock is closed.', 413);
+  if (pick.has('telemetry.db') && fs.existsSync(dbFile) && fs.statSync(dbFile).size > MAX_DB) throw err('The laps database is over 3.9 GB, too big for a backup zip. Copy the data folder by hand while Curb & Apex is closed.', 413);
   const now = new Date();
   let name = `paddock-backup-${stamp(now)}${reason === 'manual' ? '' : `-${reason}`}.zip`;
   for (let k = 2; fs.existsSync(path.join(BACKUP_DIR, name)); k++) name = name.replace(/(-\d+)?\.zip$/, `-${k}.zip`);
@@ -126,16 +126,16 @@ async function createNow({ includeSecrets = false, reason = 'manual', appVersion
   } finally { fs.rmSync(tmpDb, { force: true }); }
 }
 
-/** A backup's manifest, checked: throws if the file is not a Paddock backup. */
+/** A backup's manifest, checked: throws if the file is not a Curb & Apex backup. */
 export function inspect(file) {
   let raw;
   try { raw = readEntry(file, 'manifest.json'); } catch (e) { throw err(`Not a backup file: ${e.message}`); }
-  if (!raw) throw err('Not a Paddock backup: there is no manifest.json in it');
-  let m; try { m = JSON.parse(raw.toString('utf8')); } catch { throw err('Not a Paddock backup: its manifest.json cannot be read'); }
-  if (!m || m.format !== FORMAT) throw err('Not a Paddock backup (unknown format)');
-  if (!(m.version <= FORMAT_VERSION)) throw err('This backup was made by a newer Paddock: update Paddock first');
-  // a backup may hold only some parts (chosen when it was made), but at least one Paddock knows
-  if (!Array.isArray(m.files) || !m.files.some((f) => RESTORABLE.includes(f))) throw err('This backup holds nothing Paddock can restore');
+  if (!raw) throw err('Not a Curb & Apex backup: there is no manifest.json in it');
+  let m; try { m = JSON.parse(raw.toString('utf8')); } catch { throw err('Not a Curb & Apex backup: its manifest.json cannot be read'); }
+  if (!m || m.format !== FORMAT) throw err('Not a Curb & Apex backup (unknown format)');
+  if (!(m.version <= FORMAT_VERSION)) throw err('This backup was made by a newer Curb & Apex: update Curb & Apex first');
+  // a backup may hold only some parts (chosen when it was made), but at least one Curb & Apex knows
+  if (!Array.isArray(m.files) || !m.files.some((f) => RESTORABLE.includes(f))) throw err('This backup holds nothing Curb & Apex can restore');
   const inZip = new Set(list(file).map((e) => e.name));
   const missing = m.files.filter((f) => RESTORABLE.includes(f) && !inZip.has(f));
   if (missing.length) throw err(`This backup is damaged: ${missing.includes('telemetry.db') ? 'the laps database is' : `${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'}`} missing`);
@@ -193,7 +193,7 @@ export const pending = () => fs.existsSync(path.join(db.DATA_DIR, PENDING, 'mani
  * -> {before: name of the safety backup, manifest}
  */
 export async function stageRestore(name, { appVersion = null, stillIdle = () => true } = {}) {
-  // the newer database would be replaced without a copy (none can be made of it here): update Paddock instead
+  // the newer database would be replaced without a copy (none can be made of it here): update Curb & Apex instead
   if (db.blocked) throw err(`No restore: ${db.blocked.message}`, 409);
   const file = fileOf(name);
   const manifest = inspect(file);
@@ -207,21 +207,21 @@ export async function stageRestore(name, { appVersion = null, stillIdle = () => 
       await extract(file, e, path.join(dir, e.name)); // streamed: the database can be large
       files.push(e.name);
     }
-    // the laps database (when the backup has one) must open and look like Paddock's, and not come from a newer Paddock;
+    // the laps database (when the backup has one) must open and look like Curb & Apex's, and not come from a newer Curb & Apex;
     // a backup without it restores only its other parts and keeps the current laps
     if (files.includes('telemetry.db')) {
       const t = new DatabaseSync(path.join(dir, 'telemetry.db'), { readOnly: true });
       try {
         const tables = new Set(t.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name));
-        if (!tables.has('laps') || !tables.has('sessions')) throw err('The database in this backup is not a Paddock laps database');
-        // Paddock never makes triggers, views or virtual tables: one in a backup would run code on Paddock's own queries
+        if (!tables.has('laps') || !tables.has('sessions')) throw err('The database in this backup is not a Curb & Apex laps database');
+        // Curb & Apex never makes triggers, views or virtual tables: one in a backup would run code on Curb & Apex's own queries
         const odd = t.prepare("SELECT type, name FROM sqlite_master WHERE type IN ('trigger', 'view') OR (type = 'table' AND sql LIKE 'CREATE VIRTUAL%') LIMIT 1").get();
-        if (odd) throw err(`The database in this backup contains a ${odd.type === 'table' ? 'virtual table' : odd.type} Paddock never makes (${String(odd.name).slice(0, 40)}): not restored`);
+        if (odd) throw err(`The database in this backup contains a ${odd.type === 'table' ? 'virtual table' : odd.type} Curb & Apex never makes (${String(odd.name).slice(0, 40)}): not restored`);
         if (t.prepare('PRAGMA quick_check').get().quick_check !== 'ok') throw err('The database in this backup is damaged');
-        if (t.prepare('PRAGMA user_version').get().user_version > db.SCHEMA_VERSION) throw err('This backup was made by a newer Paddock: update Paddock first');
+        if (t.prepare('PRAGMA user_version').get().user_version > db.SCHEMA_VERSION) throw err('This backup was made by a newer Curb & Apex: update Curb & Apex first');
       } finally { t.close(); }
     }
-    if (!files.length) throw err('This backup holds nothing Paddock can restore');
+    if (!files.length) throw err('This backup holds nothing Curb & Apex can restore');
     // no secrets in it (OD-PL-4): restoring it later keeps the install's own key, passwords and sign-in
     const before = await create({ includeSecrets: false, reason: 'before-restore', appVersion });
     if (!stillIdle()) throw err('You went on track meanwhile: restore when you are in the menus or AC EVO is closed.', 409);

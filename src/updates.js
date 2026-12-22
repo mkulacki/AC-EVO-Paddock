@@ -1,12 +1,12 @@
 // Update check (user's choice, 2026-11-17: check and notify; nothing is downloaded or installed).
-// Once a day Paddock asks GitHub for the project's releases: one anonymous request, no data about the user sent.
+// Once a day Curb & Apex asks GitHub for the project's releases: one anonymous request, no data about the user sent.
 // If a newer version is out, Settings and the nav say so, with a link to the release. Off in Settings (updateCheck).
 import fs from 'node:fs';
 import path from 'node:path';
 import * as settings from './settings.js';
 import { DATA_DIR } from './db.js';
 
-export const REPO = 'mkulacki/AC-EVO-Paddock';
+export const REPO = 'mkulacki/curb-and-apex';
 const API = `https://api.github.com/repos/${REPO}/releases?per_page=30`;
 const STATE_FILE = path.join(DATA_DIR, 'update-check.json');
 const DAY = 24 * 3600e3;
@@ -59,7 +59,7 @@ export const status = () => ({
 /** Ask GitHub now. fetchFn is replaceable for tests. */
 export async function check({ fetchFn = fetch } = {}) {
   try {
-    const res = await fetchFn(API, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'AC-EVO-Paddock-update-check' }, signal: AbortSignal.timeout(15000) });
+    const res = await fetchFn(API, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'curb-and-apex-update-check' }, signal: AbortSignal.timeout(15000) });
     if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
     state = { checkedAt: Date.now(), latest: newest(await res.json(), current), error: null };
   } catch (e) {

@@ -1,4 +1,4 @@
-// Free Roam (AC EVO 0.10, the Eifel area): Paddock stays out of it, by the user's choice (2026-12-14). While the
+// Free Roam (AC EVO 0.10, the Eifel area): Curb & Apex stays out of it, by the user's choice (2026-12-14). While the
 // player is in Free Roam nothing is recorded, and the in-game HUD, the desktop overlay, the spotter and brake marks
 // stay quiet. Free Roam has no lap timing, so there would be nothing to compare anyway.
 //
@@ -34,11 +34,11 @@ export function isFreeRoamFolder(folder, pkg = undefined) {
 function enter(area, via) {
   if (state.active) return;
   state = { active: true, since: Date.now(), area, via };
-  console.log(`[freeroam] Free Roam (${area}, from ${via}): Paddock does not record and the HUD and cues stay off`);
+  console.log(`[freeroam] Free Roam (${area}, from ${via}): Curb & Apex does not record and the HUD and cues stay off`);
 }
 function leave(why) {
   if (!state.active) return;
-  console.log(`[freeroam] left Free Roam (${why}): Paddock is back on`);
+  console.log(`[freeroam] left Free Roam (${why}): Curb & Apex is back on`);
   state = { active: false, since: Date.now(), area: null, via: null };
 }
 

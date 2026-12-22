@@ -1,4 +1,4 @@
-// AC EVO Paddock online leaderboard: a Cloudflare Worker over a D1 database (schema.sql + migrations/).
+// Curb & Apex online leaderboard: a Cloudflare Worker over a D1 database (schema.sql + migrations/).
 // The same file runs locally under Node (local.mjs), which hands it a D1-shaped wrapper around node:sqlite.
 //
 //   POST /v1/laps                  submit a lap (JSON, see checkLap); needs "Authorization: Bearer <token>"
@@ -16,7 +16,7 @@
 //   GET  /v1/admin/lap?id=<id>     one lap's evidence: the lap, flags, reports, the trail, the driver's suspension
 //   GET  /v1/admin/log[?lap][&before][&limit]      the moderation trail, newest first
 //   POST /v1/admin/moderate {lapId, action: hide|show|review|unreview, reason}
-//   POST /v1/admin/hide {lapId, hidden[, reason]}  (older Paddock versions: hide / show)
+//   POST /v1/admin/hide {lapId, hidden[, reason]}  (older Curb & Apex versions: hide / show)
 //   POST /v1/admin/suspend {driver, suspended, reason[, hideLaps]}
 //   GET  /v1/health
 // TL8 (migration 0005):
@@ -419,7 +419,7 @@ async function telemetry(url, env) {
   const r = await env.DB.prepare(`SELECT t.data, l.lap_ms, l.track, l.layout, l.car, l.player_id, p.name FROM telemetry t JOIN laps l ON l.id = t.lap_id
     LEFT JOIN players p ON p.steam_id = l.player_id WHERE t.lap_id = ? AND l.hidden = 0`).bind(id).first();
   if (!r) return bad('no telemetry for this lap', 404);
-  // a lap never changes: browsers and Paddock may keep it a day
+  // a lap never changes: browsers and Curb & Apex may keep it a day
   return json({ ok: true, lapId: id, lapMs: r.lap_ms, track: r.track, layout: r.layout, car: r.car, driver: r.player_id, name: r.name, tel: r.data }, 200,
     { 'cache-control': 'public, max-age=86400' });
 }
@@ -599,7 +599,7 @@ async function adminModerate(req, env, now) {
   return moderateLap(env, now, m.who, lapId, b.action, cleanReason(b.reason));
 }
 
-/** Older Paddock versions: {lapId, hidden}; the same as moderate hide / show (written to the trail). */
+/** Older Curb & Apex versions: {lapId, hidden}; the same as moderate hide / show (written to the trail). */
 async function adminHide(req, env, now) {
   const m = await moderator(req, env, now);
   if (m.error) return m.error;
@@ -739,8 +739,8 @@ export const page = (title, text, status = 200) => new Response(`<!doctype html>
 async function authCallback(url, env, now, req) {
   const q = url.searchParams, fetchFn = env.FETCH || fetch;
   const ret = q.get('ret'), state = q.get('state') || '';
-  if (!appReturnOk(ret) || !STATE_RE.test(state)) return page('Sign-in failed', 'The link is not complete. Start again from Paddock.', 400);
-  if (q.get('openid.mode') !== 'id_res') return page('Sign-in cancelled', 'Steam did not sign you in. Start again from Paddock.', 400);
+  if (!appReturnOk(ret) || !STATE_RE.test(state)) return page('Sign-in failed', 'The link is not complete. Start again from Curb & Apex.', 400);
+  if (q.get('openid.mode') !== 'id_res') return page('Sign-in cancelled', 'Steam did not sign you in. Start again from Curb & Apex.', 400);
   // Steam signed the address it sent the answer to: it must be this very address (with our ret and state)
   const here = new URL(url.toString());
   for (const k of [...here.searchParams.keys()]) if (k.startsWith('openid.')) here.searchParams.delete(k);

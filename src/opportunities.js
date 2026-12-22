@@ -240,7 +240,7 @@ function caveatsOf(r, findings) {
   if (findings.some((f) => f.kind === 'braking' || f.kind === 'release')) out.push(BRAKE_NOTE);
   if (findings.some((f) => f.kind === 'gear')) {
     const unk = r.gears?.unknownGearbox || 0;
-    out.push(`Gears from laps with the manual gearbox only${r.gears?.auto ? ` (${r.gears.auto} pass${r.gears.auto === 1 ? '' : 'es'} with the automatic gearbox left out)` : ''}${unk ? `; for ${unk} pass${unk === 1 ? '' : 'es'} the gearbox setting was not recorded (no Paddock HUD reading), so they may include automatic shifts` : ''}.`);
+    out.push(`Gears from laps with the manual gearbox only${r.gears?.auto ? ` (${r.gears.auto} pass${r.gears.auto === 1 ? '' : 'es'} with the automatic gearbox left out)` : ''}${unk ? `; for ${unk} pass${unk === 1 ? '' : 'es'} the gearbox setting was not recorded (no Curb & Apex HUD reading), so they may include automatic shifts` : ''}.`);
   }
   return out;
 }

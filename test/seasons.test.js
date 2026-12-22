@@ -110,7 +110,7 @@ test('the same choices give the same exact key', () => {
   assert.notEqual(seasons.exactKey(o), seasons.exactKey({ ...o, steps: [{ op: 'type', type: 'Y' }] }));
 });
 
-test("the game's lines about season files and its menu reach Paddock from the log", async () => {
+test("the game's lines about season files and its menu reach Curb & Apex from the log", async () => {
   const { GameBridge } = await import('../src/gamebridge.js');
   const logDir = path.join(ACE_DIR, 'Logs-seasons');
   fs.mkdirSync(logDir, { recursive: true });

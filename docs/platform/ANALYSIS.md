@@ -57,8 +57,8 @@ Per lap, `channelPresence` checks which channels hold data (a lap file without a
 - no gear data (gear 0 all lap): the lap is left out of every gear comparison (counted under "without gear data");
 - no brake data: left out of the braking and release medians; no throttle data: left out of the throttle medians.
 
-Limits said on the page: the brake channel is the **pedal position**, not brake pressure (Paddock has no checked
-pressure reading). The automatic gearbox setting comes with each lap from the Paddock HUD (`laps.aids.assists.gearbox`,
+Limits said on the page: the brake channel is the **pedal position**, not brake pressure (Curb & Apex has no checked
+pressure reading). The automatic gearbox setting comes with each lap from the Curb & Apex HUD (`laps.aids.assists.gearbox`,
 `src/aids.js`): laps driven with it are left out of every gear comparison; laps without a recorded setting (no HUD
 reading, or assist readings marked as wrong) are used and labelled, since they may include automatic shifts. A top card
 with a braking or gear finding carries the matching caveat. G-forces and slip (unverified) are not used.

@@ -1,4 +1,4 @@
-// Race weekend history (P9): sessions Paddock started in the game are recorded as launches, and the sessions driven
+// Race weekend history (P9): sessions Curb & Apex started in the game are recorded as launches, and the sessions driven
 // after a race weekend launch are grouped under it. The game reports no "practice / qualifying / race" part, so a
 // session belongs to a weekend by time and car + track:
 //   - it started after the launch (1 min of slack) and before the next launch of any kind,
@@ -15,7 +15,7 @@ const norm = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').tr
 /** Keep a launch the game confirmed as started (order from src/race.js buildOrder, with its meta). */
 export function recordStart(order, at = Date.now()) {
   const m = order?.meta;
-  if (!m?.mode) return null; // scans, probes and online joins are not sessions Paddock planned
+  if (!m?.mode) return null; // scans, probes and online joins are not sessions Curb & Apex planned
   return db.addLaunch({ at, mode: m.mode, trackId: m.trackId, layoutKey: m.layoutKey, car: m.car, summary: order.summary, plannedMin: m.plannedMin, goalId: m.goalId ?? null });
 }
 

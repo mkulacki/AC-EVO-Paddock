@@ -4,7 +4,7 @@
 import { $, esc, api, post, askText, aiConfidence } from './util.js';
 import { openTrackPicker } from './garage.js';
 
-export const FROM = { shared: 'Shared', paddock: 'Edited in Paddock', ai: 'AI engineer', copy: 'Copied' };
+export const FROM = { shared: 'Shared', paddock: 'Edited in Curb & Apex', ai: 'AI engineer', copy: 'Copied' };
 export const ago = (t) => { const s = (Date.now() - t) / 1000; return s < 90 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} d ago`; };
 
 // ---------------------------------------------------------------- values as the game shows them (stored * scale)

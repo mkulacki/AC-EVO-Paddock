@@ -1,5 +1,5 @@
 // Comparison compatibility (PL4.2): can two laps be compared, and what should the driver keep in mind when they are?
-// Built only from what Paddock recorded with each lap (laps.cond, laps.setup_info, laps.aids, the session) and from
+// Built only from what Curb & Apex recorded with each lap (laps.cond, laps.setup_info, laps.aids, the session) and from
 // what each reading is worth (src/channels.js). Nothing is guessed: a value not recorded for one of the laps never
 // counts as a match, it becomes a caveat of its own.
 //
@@ -140,7 +140,7 @@ export function classify(a, b, { statusOf } = {}) {
       'If the readings are wrong, the conditions may differ more than shown. Check them once in Setups → Setup recognition.', 'temperatures');
   }
 
-  // driving aids (through the Paddock HUD)
+  // driving aids (through the Curb & Apex HUD)
   const aid = st('aids');
   if (aid === 'mismatch') unknown.push('driving aids (marked as wrong)');
   else if (b.aids === MIXED) add('aids', 'caveat', 'The ideal lap mixes driving aids', 'Its corners come from laps driven with different aid settings.', 'TC and ABS change braking and corner exits: some corners may be faster because of the aids.');
@@ -158,8 +158,8 @@ export function classify(a, b, { statusOf } = {}) {
   else matched.push('session type');
 
   const unk = [...new Set(unknown.filter(Boolean))];
-  if (unk.length) add('unknown', 'caveat', 'Not recorded for one of the laps', `Paddock cannot tell whether these match: ${unk.join(', ')}.`,
-    'Unknown is not the same: part of the gap may come from a difference Paddock could not see. Laps from older Paddock versions, imports and online laps often lack these.');
+  if (unk.length) add('unknown', 'caveat', 'Not recorded for one of the laps', `Curb & Apex cannot tell whether these match: ${unk.join(', ')}.`,
+    'Unknown is not the same: part of the gap may come from a difference Curb & Apex could not see. Laps from older Curb & Apex versions, imports and online laps often lack these.');
   const level = items.some((i) => i.level === 'incompatible') ? 'incompatible' : items.length ? 'caveats' : 'compatible';
   return { level, items, matched, unknown: unk };
 }

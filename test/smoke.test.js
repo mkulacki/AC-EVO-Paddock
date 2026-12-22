@@ -58,7 +58,7 @@ const get = async (p) => {
 const json = async (p) => JSON.parse(await get(p));
 
 test('the page loads with its title', async () => {
-  assert.match(await get('/'), /<title>AC EVO Paddock<\/title>/);
+  assert.match(await get('/'), /<title>Curb & Apex<\/title>/);
   for (const m of ['app', 'palette', 'sessions', 'compare', 'game', 'settingspage', 'system', 'util', 'setups', 'setupeditor', 'carsetup']) await get(`/${m}.js`);
   await get('/style.css');
   await get('/vendor/uplot/uPlot.iife.min.js');
@@ -238,7 +238,7 @@ test('lap import route (PL1.2): duplicate refused with the existing lap named, b
   const imp = (body) => fetch(base + '/api/laps/import', { method: 'POST', body, headers: { 'content-type': 'application/octet-stream' } });
   const dup = await imp(file);
   assert.equal(dup.status, 409);
-  assert.match((await dup.json()).error, new RegExp(`already in Paddock \\(lap #${id}`));
+  assert.match((await dup.json()).error, new RegExp(`already in Curb & Apex \\(lap #${id}`));
   const obj = JSON.parse(zlib.gunzipSync(file));
   const fresh = await imp(zlib.gzipSync(JSON.stringify({ ...obj, meta: { ...obj.meta, recorded_at: obj.meta.recorded_at + 1 } })));
   assert.equal(fresh.status, 200);
@@ -256,7 +256,7 @@ test('lap import route (PL1.2): duplicate refused with the existing lap named, b
   assert.ok(big instanceof Error || big.status === 413, `setup import of 200 kB: ${big.status}`);
 });
 
-test('only Paddock pages may use the API: foreign origins, cross-site requests and other host names are refused', async () => {
+test('only Curb & Apex pages may use the API: foreign origins, cross-site requests and other host names are refused', async () => {
   const send = (headers, method = 'POST', p = '/api/backup/restore') => new Promise((resolve, reject) => {
     const r = http.request({ host: '127.0.0.1', port, path: p, method, headers: { 'content-type': 'text/plain', ...headers } }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
     r.on('error', reject); r.end(method === 'POST' ? '{"name":"x.zip"}' : undefined);
@@ -277,8 +277,8 @@ test('only Paddock pages may use the API: foreign origins, cross-site requests a
   assert.equal(await send({ 'sec-fetch-site': 'same-origin' }, 'GET', '/api/diagnostics'), 200);
   assert.equal(await send({ 'sec-fetch-site': 'none' }, 'GET', '/api/export/laps.csv'), 200);
   assert.equal(await send({}, 'GET', '/api/export/laps.csv'), 200);
-  assert.equal(await send({ 'sec-fetch-site': 'cross-site' }, 'GET', '/'), 200, 'opening Paddock from a link still works');
-  // Paddock's own page: allowed (the restore itself then fails: on track / no such backup)
+  assert.equal(await send({ 'sec-fetch-site': 'cross-site' }, 'GET', '/'), 200, 'opening Curb & Apex from a link still works');
+  // Curb & Apex's own page: allowed (the restore itself then fails: on track / no such backup)
   assert.notEqual(await send({ origin: `http://127.0.0.1:${port}` }), 403);
   assert.notEqual(await send({ origin: `http://localhost:${port}`, host: `localhost:${port}` }), 403);
 });
@@ -424,7 +424,7 @@ test('Leaderboards → Race: game names resolve to catalogue ids (unknown ones t
   assert.ok(Number.isFinite(st.startedAt) && st.startedAt <= Date.now());
 });
 
-test('the live HUD feed is readable by Paddock\'s own pages only (no open CORS)', async () => {
+test('the live HUD feed is readable by Curb & Apex\'s own pages only (no open CORS)', async () => {
   const allowed = async (origin) => (await fetch(`${base}/api/hud`, { headers: { origin } })).headers.get('access-control-allow-origin');
   const own = base.replace('127.0.0.1', 'localhost'); // hud.html opened as localhost reads 127.0.0.1
   assert.equal(await allowed(own), own);

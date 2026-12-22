@@ -32,7 +32,7 @@ export class Recorder extends EventEmitter {
 
   /**
    * Sidebar "Pause recording": while paused, finished laps are thrown away (a friend driving, a warm-up). The live HUD
-   * and the spotter keep working. Not saved: every start of Paddock records again, so a forgotten pause never lasts.
+   * and the spotter keep working. Not saved: every start of Curb & Apex records again, so a forgotten pause never lasts.
    */
   setPaused(on) {
     this.state.paused = !!on;
@@ -132,7 +132,7 @@ export class Recorder extends EventEmitter {
       this.emit('discarded', { reason: !lap.full ? 'out lap' : lap.pit ? 'pit' : 'incomplete' });
       return;
     }
-    if (db.blocked) { lap.done = 'discarded'; return; } // recording off: a newer Paddock's database (D-PL5-19)
+    if (db.blocked) { lap.done = 'discarded'; return; } // recording off: a newer Curb & Apex's database (D-PL5-19)
     if (this.state.paused) { lap.done = 'discarded'; this.emit('discarded', { reason: 'paused' }); return; } // sidebar switch
     lap.done = 'saved';
     if (!this.session.id) this.session.id = db.createSession(this.session);

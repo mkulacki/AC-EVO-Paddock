@@ -3,12 +3,12 @@
 // 25-30 s after launch, against 45-65 s through the menus. The "=" form is needed; "-startup_season <name>" makes the
 // game quit at once.
 //
-// The game writes that same JSON (last_season.seasondefinition.json) each time a session starts. Paddock keeps parts of
+// The game writes that same JSON (last_season.seasondefinition.json) each time a session starts. Curb & Apex keeps parts of
 // those files (data/seasons) and builds new ones from them:
 //  - Practice: the session of a captured practice at that track and layout, the car of any captured single-car session
 //    with that car, and the conditions (weather, grip) of a captured session with the same ones. The time of day,
 //    the time speed and the length are then written in.
-//  - Race / Race weekend: only an exact repeat of a setup Paddock started before, kept as the game saved it.
+//  - Race / Race weekend: only an exact repeat of a setup Curb & Apex started before, kept as the game saved it.
 //    The AI grid, rules and sessions are too many parts to put together safely.
 // Anything else (the first time at a track or with a car, the game already running) goes through the menus as before.
 // The game saves that session too, so the next start of it is direct.
@@ -19,7 +19,7 @@ import { DATA_DIR } from './db.js';
 import { ACE } from './gamebridge.js';
 import { writeJsonAtomic } from './jsonfile.js';
 
-export const SEASON_NAME = 'paddock_start'; // the file Paddock starts from: <ACE>\paddock_start.seasondefinition.json
+export const SEASON_NAME = 'paddock_start'; // the file Curb & Apex starts from: <ACE>\paddock_start.seasondefinition.json
 export const LAST_SEASON = 'last_season.seasondefinition.json';
 const DIR = path.join(DATA_DIR, 'seasons');
 const PART = { tracks: 'tracks', cars: 'cars', conditions: 'conditions', exact: 'exact' };
@@ -39,7 +39,7 @@ export const trackKey = (track, layout) => `${slug(track)}__${slug(layout)}`;
 export const carKey = (id, mech, visual) => `${slug(id)}__${slug(mech)}__${slug(visual)}`;
 export const condKey = (weatherType, dynamic, grip) => `${slug(weatherType)}__${dynamic ? 'dynamic' : 'static'}__${slug(grip)}`;
 
-/** What a season file holds, as far as Paddock needs it (null when it is not one the game wrote for a solo session). */
+/** What a season file holds, as far as Curb & Apex needs it (null when it is not one the game wrote for a solo session). */
 export function describe(j) {
   const ev = j?.event_map?.['0'];
   const s = ev?.session_map?.['0'];
@@ -69,9 +69,9 @@ const singlePractice = (d) => d.mode === 'GameModeType_PRACTICE' && d.cars === 1
 
 // ---------------------------------------------------------------- keeping what the game wrote
 
-let pending = null; // a race / weekend Paddock started through the menus: {key, track, layout, carId, at}
+let pending = null; // a race / weekend Curb & Apex started through the menus: {key, track, layout, carId, at}
 
-/** A session Paddock started through the menus: its season file is kept for an exact repeat (races and weekends). */
+/** A session Curb & Apex started through the menus: its season file is kept for an exact repeat (races and weekends). */
 export function expect(direct) {
   if (!direct?.exactKey || direct.mode === 'practice') return;
   pending = { key: direct.exactKey, track: direct.track, layout: direct.layout, carId: direct.car?.id || null, at: Date.now() };

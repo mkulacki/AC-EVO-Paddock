@@ -23,7 +23,7 @@ export async function mountCarSetup(box, sessionId) {
   try { r = await api(`/api/carreport?session=${sessionId}`); } catch (e) { box.innerHTML = `<div class="card error">${esc(e.message)}</div>`; return; }
   if (!r.available) {
     box.innerHTML = `<div class="card empty"><h2>No car data for this session</h2>
-      <p>Paddock records tyre temperatures and pressures, brakes, suspension travel and balance with every lap since this version. Sessions driven before that have none.</p>
+      <p>Curb & Apex records tyre temperatures and pressures, brakes, suspension travel and balance with every lap since this version. Sessions driven before that have none.</p>
       <p class="muted">Drive a few laps and open the session again.</p></div>`;
     return;
   }
@@ -69,7 +69,7 @@ export async function mountCarSetup(box, sessionId) {
 
   box.innerHTML = `
     ${anyUnconfirmed ? `<div class="card plain note-warn">Readings marked ${prov('unverified')} come from the game's shared memory but have not been checked against what the game shows.
-      Paddock keeps the hints based on them apart and does not present them as facts. Check them in <a href="#/setups">Setups → Setup recognition</a>.
+      Curb & Apex keeps the hints based on them apart and does not present them as facts. Check them in <a href="#/setups">Setups → Setup recognition</a>.
       Slip angles (balance, wheelspin) cannot be checked: the game does not show them.</div>` : ''}
     <div class="card">
       <div class="row" style="margin-bottom:6px"><h2 style="margin:0">Setup suggestions</h2><span class="spacer"></span>
@@ -134,7 +134,7 @@ async function openEngineer(box, links, sessionId) {
     trackName = race?.catalogue.tracks.find((t) => t.id === links.track)?.name || trackName;
     first = (links.setup && choices.some((c) => c.id === links.setup) && links.setup) || d.list.find((s) => s.forTrack)?.id || d.game?.[0]?.id;
   } catch (e) { el.innerHTML = `<div class="card error">${esc(e.message)}</div>`; return; }
-  if (!first) { el.innerHTML = '<div class="card empty"><h2>No setup to work on</h2><p class="muted">Paddock found no saved setup for this car and track, and the game files have no default setup for it. Save one in the game\'s setup screen first.</p></div>'; return; }
+  if (!first) { el.innerHTML = '<div class="card empty"><h2>No setup to work on</h2><p class="muted">Curb & Apex found no saved setup for this car and track, and the game files have no default setup for it. Save one in the game\'s setup screen first.</p></div>'; return; }
   const ed = mountSetupEditor(el, {
     compact: true,
     track: () => (links.track ? { id: links.track, layout: links.layout, name: trackName } : null),

@@ -135,7 +135,7 @@ export async function viewCoach(view, params, cleanup) {
           <td style="min-width:28ch;max-width:60ch">${esc(s.reason)}</td><td>${confBadge(s.confidence)}</td></tr>`).join('')}</tbody></table></div>
         <div class="row" style="margin-top:8px;gap:8px"><button class="primary" id="bkApply" disabled>Apply ticked points to my brake marks</button><span class="muted" id="bkMsg" style="font-size:12px">Each ticked point replaces your mark in that corner; other corners keep theirs.</span></div>`
         : '<p class="muted">No changes suggested.</p>'}
-      ${r.rejected.length ? `<p class="muted" style="font-size:12px;margin:8px 0 0">Left out by Paddock's checks: ${r.rejected.map((x) => `${esc(x.corner)}${x.brakeM != null ? ` ${x.brakeM} m` : ''} (${esc(x.why)})`).join('; ')}.</p>` : ''}
+      ${r.rejected.length ? `<p class="muted" style="font-size:12px;margin:8px 0 0">Left out by Curb & Apex's checks: ${r.rejected.map((x) => `${esc(x.corner)}${x.brakeM != null ? ` ${x.brakeM} m` : ''} (${esc(x.why)})`).join('; ')}.</p>` : ''}
       <p class="muted" style="font-size:12px;margin:6px 0 0">${esc(r.model)}, from ${r.lapsUsed} recent valid laps. Distances are metres from the start/finish line.</p>`;
     const boxes = [...out.querySelectorAll('input[data-i]')];
     const apply = out.querySelector('#bkApply');

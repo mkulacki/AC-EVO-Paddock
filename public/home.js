@@ -1,4 +1,4 @@
-// Home (#/home, where Paddock opens): your driving at a glance, built only from your own laps and reports
+// Home (#/home, where Curb & Apex opens): your driving at a glance, built only from your own laps and reports
 // (src/service.js dashboard): what needs attention, totals, recent sessions, open practice targets, the best lap per
 // driving day for your most driven cars and tracks, and your records. Every number links to where it comes from.
 import { mountOneThing } from './simple.js';
@@ -8,7 +8,7 @@ import { thumbUrl } from './garage.js';
 
 const when = (t) => new Date(t).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const dayTxt = (d) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-// calendar days, like the rest of Paddock (a lap at 23:00 yesterday is "yesterday" at 08:00)
+// calendar days, like the rest of Curb & Apex (a lap at 23:00 yesterday is "yesterday" at 08:00)
 const ago = (t) => {
   const midnight = (x) => { const m = new Date(x); m.setHours(0, 0, 0, 0); return m.getTime(); };
   const d = Math.round((midnight(Date.now()) - midnight(t)) / 86400e3);
@@ -26,7 +26,7 @@ function boardCard(b) {
   if (!b) return '';
   if (!b.signedIn) return `<div class="card">${head}<p class="muted" style="margin:8px 0 0">Sign in with Steam on the <a href="#/leaderboard">Leaderboards</a> page and your places on each board show here: who went past you, and where your new laps put you.</p></div>`;
   const n = (b.notices || []).slice(0, 6);
-  if (!n.length) return `<div class="card">${head}<p class="muted" style="margin:8px 0 0">No changes yet. Paddock checks your places when it starts, after each lap it sends and every 2 hours.</p></div>`;
+  if (!n.length) return `<div class="card">${head}<p class="muted" style="margin:8px 0 0">No changes yet. Curb & Apex checks your places when it starts, after each lap it sends and every 2 hours.</p></div>`;
   return `<div class="card">${head}<ul class="home-list">${n.map((x) => {
     const kind = x.kind || 'lost'; // notices from before gains were kept are all places lost
     const move = kind === 'new' ? `<span class="badge best">New · P${x.to}</span>` : `<b class="${kind === 'gained' ? 'neg' : 'pos'}">P${x.from} → P${x.to}</b>`;
@@ -47,7 +47,7 @@ export async function viewHome(view, cleanup) {
 
   if (!T.laps) {
     view.innerHTML = `<div class="race-head"><div><h1>Home</h1><div class="sub">Your driving at a glance, from your own laps.</div></div></div>${warnings}
-      ${emptyHtml('Welcome to AC EVO Paddock', `Paddock records every lap you drive in Assetto Corsa EVO, then shows where the time goes, keeps your records and writes a report after each session.
+      ${emptyHtml('Welcome to Curb & Apex', `Curb & Apex records every lap you drive in Assetto Corsa EVO, then shows where the time goes, keeps your records and writes a report after each session.
         <br><br><b>1.</b> Start AC EVO, from Steam or from the <a href="#/race">Race</a> tab. <b>2.</b> Drive: laps are saved when you cross the line. <b>3.</b> Come back here for your records and trends.`,
         '<a href="#/welcome"><button class="primary">Open the setup guide</button></a><a href="#/race"><button>Set up a session</button></a><a href="#/tracks"><button>Look at the tracks</button></a>')}`;
     return;

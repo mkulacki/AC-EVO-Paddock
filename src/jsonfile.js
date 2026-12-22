@@ -96,4 +96,4 @@ function load(file, dflt, { accept = (v) => !!v && typeof v === 'object' && !Arr
 export const readJsonSafe = (file, dflt, opts) => loadJson(file, dflt, opts).value;
 
 /** The error a module throws instead of saving over a file it could not read. */
-export const notSaved = (file) => Object.assign(new Error(`${path.basename(file)} could not be read when Paddock started, so it is not saved over (your data in it is kept). Close programs that may hold it (antivirus, OneDrive) and restart Paddock.`), { code: 503 });
+export const notSaved = (file) => Object.assign(new Error(`${path.basename(file)} could not be read when Curb & Apex started, so it is not saved over (your data in it is kept). Close programs that may hold it (antivirus, OneDrive) and restart Curb & Apex.`), { code: 503 });

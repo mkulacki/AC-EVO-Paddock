@@ -1,4 +1,4 @@
-// PL9 kill switch: one switch that turns the Paddock HUD and every cue off at once, and on again.
+// PL9 kill switch: one switch that turns the Curb & Apex HUD and every cue off at once, and on again.
 // Reached from the header bar, the command palette (Ctrl+K), the page shortcut Alt+Q, Settings, the tray menu and an
 // optional global shortcut of the desktop app (settings.assistKey, empty by default).
 //
@@ -7,7 +7,7 @@
 // confirmation beeps still play: they answer a button the driver pressed, they are not cues (D-PL9-3).
 //
 // The switch acts at once in memory; saving it (so it survives a restart, OD-PL-57) may fail (settings.json locked):
-// then it still holds until Paddock quits, and the answer says it was not saved.
+// then it still holds until Curb & Apex quits, and the answer says it was not saved.
 import * as settings from './settings.js';
 
 let off = settings.get().assistOff === true;

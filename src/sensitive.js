@@ -1,4 +1,4 @@
-// The one list of private values Paddock keeps (PL1): which settings and saved-server fields are secrets or sign-in
+// The one list of private values Curb & Apex keeps (PL1): which settings and saved-server fields are secrets or sign-in
 // data, and how each kind of output treats them. Used by backups (src/backup.js), restores (src/restore-apply.js),
 // diagnostics (src/diagnostics.js), the page's view of the settings (src/settings.js) and the settings route
 // (src/server.js). No imports: src/restore-apply.js runs before the database is opened and cannot load app modules.

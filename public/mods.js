@@ -29,36 +29,36 @@ export async function viewMods(view, cleanup) {
     render();
   }
 
-  // the Paddock HUD that ships with this Paddock: install it, or update the installed one
+  // the Curb & Apex HUD that ships with this Curb & Apex: install it, or update the installed one
   function hudCard() {
     const h = state.hud, box = $('#mHud');
     if (!h || !box) return;
-    // the community ACE UI App Loader the HUD runs in: Paddock installs it too, this only explains when it could not
+    // the community ACE UI App Loader the HUD runs in: Curb & Apex installs it too, this only explains when it could not
     const L = h.loaderInfo || {}, link = `<a href="${esc(h.loaderUrl)}" target="_blank">ACE UI App Loader</a>`;
-    const loaderMsg = L.gameMatch === false ? `The ${link} in this Paddock (${esc(L.bundled)}) is built for AC EVO ${esc(L.builtFor)}, but the game is ${esc(L.game)}. ${L.gameBehind ? 'Update AC EVO in Steam: Paddock puts the new loader in once the game has run on the new version and is closed.' : `Update Paddock${L.installed ? '' : ', or install the loader release for this game version yourself'}.`}`
+    const loaderMsg = L.gameMatch === false ? `The ${link} in this Curb & Apex (${esc(L.bundled)}) is built for AC EVO ${esc(L.builtFor)}, but the game is ${esc(L.game)}. ${L.gameBehind ? 'Update AC EVO in Steam: Curb & Apex puts the new loader in once the game has run on the new version and is closed.' : `Update Curb & Apex${L.installed ? '' : ', or install the loader release for this game version yourself'}.`}`
       : L.state === 'current' || L.state === 'no-game' ? ''
-      : L.removed ? `The ${link} was disabled or deleted in this tab, so Paddock does not put it back by itself. The HUD needs it${L.installed ? '' : ': the button installs it again'}.`
+      : L.removed ? `The ${link} was disabled or deleted in this tab, so Curb & Apex does not put it back by itself. The HUD needs it${L.installed ? '' : ': the button installs it again'}.`
       : L.autoError ? `<span class="error">Installing the ${link} failed: ${esc(L.autoError)}</span>`
-      : `The HUD runs in the community ${link}. Paddock installs it (${esc(L.bundled)}) as soon as AC EVO is closed.`;
+      : `The HUD runs in the community ${link}. Curb & Apex installs it (${esc(L.bundled)}) as soon as AC EVO is closed.`;
     const loader = loaderMsg ? `<div class="muted" style="font-size:13px;margin-top:6px">${loaderMsg}</div>` : '';
     const btn = (label) => `<button class="primary" id="hudGo" ${state.running ? 'disabled title="Close AC EVO first"' : ''}>${label}</button>`;
-    // Paddock installs / updates the HUD by itself while the game is closed; this card only shows when it could not yet
-    const when = state.running ? '<div class="muted" style="font-size:13px;margin-top:6px">Paddock does this by itself as soon as AC EVO is closed (changing the HUD files while the game runs can crash it).</div>' : '';
+    // Curb & Apex installs / updates the HUD by itself while the game is closed; this card only shows when it could not yet
+    const when = state.running ? '<div class="muted" style="font-size:13px;margin-top:6px">Curb & Apex does this by itself as soon as AC EVO is closed (changing the HUD files while the game runs can crash it).</div>' : '';
     const failed = h.autoError ? `<div class="error" style="font-size:13px;margin-top:6px">Automatic install failed: ${esc(h.autoError)}</div>` : '';
     let html = '';
-    if (h.state === 'missing' && h.removed) html = `<div class="card hud-prompt"><div class="row"><div><b>The Paddock HUD was removed.</b> <span class="muted">Paddock does not put it back by itself. It shows the live delta and the corner cues in game, and it carries out the Race tab's starts.</span></div><span class="spacer"></span>${btn(`Install HUD ${esc(h.bundled)}`)}</div>${loader}</div>`;
-    else if (h.state === 'missing') html = `<div class="card hud-prompt"><div class="row"><div><b>The Paddock HUD is not installed yet.</b> <span class="muted">It shows the live delta and the corner cues in game, and it carries out the Race tab's starts.</span></div><span class="spacer"></span>${btn(`Install HUD ${esc(h.bundled)}`)}</div>${when}${failed}${loader}</div>`;
-    else if (h.state === 'outdated') html = `<div class="card hud-prompt"><div class="row"><div><b>Paddock HUD update waiting:</b> ${esc(h.installed)} → <b>${esc(h.bundled)}</b></div><span class="spacer"></span>${btn('Update HUD')}</div>${when}${failed}${loader}</div>`;
-    else if (h.state === 'newer') html = `<div class="card" style="padding:10px 16px"><span class="muted">The installed Paddock HUD (${esc(h.installed)}) is newer than the one in this Paddock (${esc(h.bundled)}). Update Paddock to match it.</span></div>`;
+    if (h.state === 'missing' && h.removed) html = `<div class="card hud-prompt"><div class="row"><div><b>The Curb & Apex HUD was removed.</b> <span class="muted">Curb & Apex does not put it back by itself. It shows the live delta and the corner cues in game, and it carries out the Race tab's starts.</span></div><span class="spacer"></span>${btn(`Install HUD ${esc(h.bundled)}`)}</div>${loader}</div>`;
+    else if (h.state === 'missing') html = `<div class="card hud-prompt"><div class="row"><div><b>The Curb & Apex HUD is not installed yet.</b> <span class="muted">It shows the live delta and the corner cues in game, and it carries out the Race tab's starts.</span></div><span class="spacer"></span>${btn(`Install HUD ${esc(h.bundled)}`)}</div>${when}${failed}${loader}</div>`;
+    else if (h.state === 'outdated') html = `<div class="card hud-prompt"><div class="row"><div><b>Curb & Apex HUD update waiting:</b> ${esc(h.installed)} → <b>${esc(h.bundled)}</b></div><span class="spacer"></span>${btn('Update HUD')}</div>${when}${failed}${loader}</div>`;
+    else if (h.state === 'newer') html = `<div class="card" style="padding:10px 16px"><span class="muted">The installed Curb & Apex HUD (${esc(h.installed)}) is newer than the one in this Curb & Apex (${esc(h.bundled)}). Update Curb & Apex to match it.</span></div>`;
     else if (h.state === 'current' && loader) html = L.removed && !L.installed
-      ? `<div class="card hud-prompt"><div class="row"><div>Paddock HUD ${esc(h.installed)} is installed.</div><span class="spacer"></span>${btn(`Install loader ${esc(L.bundled)}`)}</div>${loader}</div>`
-      : `<div class="card hud-prompt">Paddock HUD ${esc(h.installed)} is installed.${loader}</div>`;
+      ? `<div class="card hud-prompt"><div class="row"><div>Curb & Apex HUD ${esc(h.installed)} is installed.</div><span class="spacer"></span>${btn(`Install loader ${esc(L.bundled)}`)}</div>${loader}</div>`
+      : `<div class="card hud-prompt">Curb & Apex HUD ${esc(h.installed)} is installed.${loader}</div>`;
     box.innerHTML = html;
     $('#hudGo')?.addEventListener('click', async () => {
       const b = $('#hudGo'); b.disabled = true; b.textContent = 'Installing…';
       try {
         state.hud = await post('/api/mods/hud', {});
-        setMsg(`Paddock HUD ${esc(state.hud.installed)} installed. It shows in game the next time AC EVO starts.`);
+        setMsg(`Curb & Apex HUD ${esc(state.hud.installed)} installed. It shows in game the next time AC EVO starts.`);
         window.dispatchEvent(new Event('paddock:hud'));
         await load();
       } catch (e) { setMsg(esc(e.message), 'error'); hudCard(); }
@@ -79,9 +79,9 @@ export async function viewMods(view, cleanup) {
         <tr class="${m.enabled ? '' : 'off'}" data-id="${esc(m.id)}">
           <td><button class="ghost small tog" data-open="${esc(m.id)}" title="Show files">${state.open.has(m.id) ? '▾' : '▸'}</button>
             <b>${esc(m.name)}</b>
-            ${m.protected ? '<span class="badge accent" title="Paddock needs this mod for the in-game HUD">Required by Paddock</span>' : ''}
+            ${m.protected ? '<span class="badge accent" title="Curb & Apex needs this mod for the in-game HUD">Required by Curb & Apex</span>' : ''}
             ${m.enabled ? '' : '<span class="badge bad">Off</span>'}
-            ${m.managed ? '' : '<span class="badge" title="Installed outside Paddock; files grouped by name">Detected</span>'}</td>
+            ${m.managed ? '' : '<span class="badge" title="Installed outside Curb & Apex; files grouped by name">Detected</span>'}</td>
           <td class="secondary">${esc(m.kind)}</td>
           <td>${m.files.length}</td>
           <td>${fmtSize(m.size)}</td>
@@ -99,7 +99,7 @@ export async function viewMods(view, cleanup) {
             ${m.file ? `<span class="spacer"></span><span class="muted">from ${esc(m.file)}</span>` : ''}
           </div>
           <ul class="mod-files">${m.files.map((f) => `<li><code>${esc(f.path)}</code> <span class="muted">${fmtSize(f.size)}</span></li>`).join('') || '<li class="muted">no files</li>'}</ul>
-          ${m.enabled ? '' : '<p class="muted" style="margin:6px 0 0;font-size:12px">Disabled: the files are kept in Paddock\'s data\\mods-disabled folder until you enable or delete the mod.</p>'}
+          ${m.enabled ? '' : '<p class="muted" style="margin:6px 0 0;font-size:12px">Disabled: the files are kept in Curb & Apex\'s data\\mods-disabled folder until you enable or delete the mod.</p>'}
         </td></tr>` : ''}`).join('')}
       </tbody></table>
       ${list.length ? '' : '<p class="muted">No mod matches the filter.</p>'}`;
@@ -126,7 +126,7 @@ export async function viewMods(view, cleanup) {
     }
     if (op === 'delete' && !confirm(`Delete “${m.name}” permanently?\n\n${m.files.length} file(s), ${fmtSize(m.size)}. This cannot be undone. Use Disable to keep the files.`)) return;
     if (m.protected && (op === 'delete' || op === 'disable')) {
-      if (!confirm(`“${m.name}” is required by Paddock: without it the in-game HUD${m.name.includes('Loader') ? ' and the Race tab launcher' : ''} stop working.\n\n${op === 'delete' ? 'Delete' : 'Disable'} it anyway?`)) return;
+      if (!confirm(`“${m.name}” is required by Curb & Apex: without it the in-game HUD${m.name.includes('Loader') ? ' and the Race tab launcher' : ''} stop working.\n\n${op === 'delete' ? 'Delete' : 'Disable'} it anyway?`)) return;
       body.force = true;
     }
     try {
@@ -146,7 +146,7 @@ export async function viewMods(view, cleanup) {
       x.upload.onprogress = (e) => { if (e.lengthComputable) $('#mProg').innerHTML = `<div class="mod-prog"><span style="width:${(e.loaded / e.total * 100).toFixed(1)}%"></span></div><span class="muted">${esc(file.name)}: ${fmtSize(e.loaded)} of ${fmtSize(e.total)}</span>`; };
       x.upload.onload = () => { $('#mProg').innerHTML = `<span class="spinner"></span> <span class="muted">Installing ${esc(file.name)}…</span>`; };
       x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch { /* not json */ } resolve({ status: x.status, body: j }); };
-      x.onerror = () => resolve({ status: 0, body: { error: 'Upload failed (is Paddock still running?)' } });
+      x.onerror = () => resolve({ status: 0, body: { error: 'Upload failed (is Curb & Apex still running?)' } });
       x.send(file);
     });
   }

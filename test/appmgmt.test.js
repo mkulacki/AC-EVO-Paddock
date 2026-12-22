@@ -64,7 +64,7 @@ test('backup names are checked: no paths, only .zip', () => {
   for (const bad of ['../settings.json', '..\\x.zip', 'a/b.zip', 'x.txt', '']) assert.throws(() => backup.fileOf(bad), /Unknown backup/);
 });
 
-test('inspect / import refuse files that are not Paddock backups', async () => {
+test('inspect / import refuse files that are not Curb & Apex backups', async () => {
   const notZip = path.join(dir, 'x.zip'); fs.writeFileSync(notZip, 'hello');
   assert.throws(() => backup.inspect(notZip), /Not a backup file/);
   const other = path.join(dir, 'other.zip');
@@ -72,7 +72,7 @@ test('inspect / import refuse files that are not Paddock backups', async () => {
   assert.throws(() => backup.importUpload(other), /unknown format/);
   const newer = path.join(dir, 'newer.zip');
   await zip.writeZip(newer, [{ name: 'manifest.json', data: JSON.stringify({ format: backup.FORMAT, version: 99, files: ['telemetry.db'] }) }, { name: 'telemetry.db', data: 'x' }]);
-  assert.throws(() => backup.inspect(newer), /newer Paddock/);
+  assert.throws(() => backup.inspect(newer), /newer Curb & Apex/);
   const imported = backup.importUpload(backup.fileOf(plain.name));
   assert.match(imported.name, /imported/);
 });
@@ -87,19 +87,19 @@ test('restore: staged with a safety backup first; refused for a damaged database
   assert.equal(safety.includesSecrets, false, 'the safety copy holds no secrets (OD-PL-4)');
   backup.cancelRestore();
   assert.ok(!backup.pending());
-  // a backup whose database is not Paddock's
+  // a backup whose database is not Curb & Apex's
   const bad = path.join(backup.BACKUP_DIR, 'paddock-backup-bad.zip');
   const junk = path.join(dir, 'junk.db'); const j = new DatabaseSync(junk); j.exec('CREATE TABLE x (a)'); j.close();
   await zip.writeZip(bad, [{ name: 'manifest.json', data: JSON.stringify({ format: backup.FORMAT, version: 1, files: ['telemetry.db'] }) }, { name: 'telemetry.db', file: junk }]);
-  await assert.rejects(backup.stageRestore('paddock-backup-bad.zip'), /not a Paddock laps database/);
+  await assert.rejects(backup.stageRestore('paddock-backup-bad.zip'), /not a Curb & Apex laps database/);
   assert.ok(!backup.pending(), 'nothing left staged after a refusal');
-  // PL1 (PL0 1.3-l): a database with a trigger or view (Paddock never makes one) is refused
+  // PL1 (PL0 1.3-l): a database with a trigger or view (Curb & Apex never makes one) is refused
   for (const [n, sql] of [['trig', "CREATE TRIGGER t AFTER INSERT ON laps BEGIN DELETE FROM sessions; END"], ['view', 'CREATE VIEW v AS SELECT * FROM laps']]) {
     const f = path.join(dir, `${n}.db`); const t = new DatabaseSync(f);
     t.exec(`CREATE TABLE laps (id); CREATE TABLE sessions (id); ${sql}`); t.close();
     const z = `paddock-backup-${n}.zip`;
     await zip.writeZip(path.join(backup.BACKUP_DIR, z), [{ name: 'manifest.json', data: JSON.stringify({ format: backup.FORMAT, version: 1, files: ['telemetry.db'] }) }, { name: 'telemetry.db', file: f }]);
-    await assert.rejects(backup.stageRestore(z), new RegExp(`contains a ${n === 'trig' ? 'trigger' : 'view'} Paddock never makes`));
+    await assert.rejects(backup.stageRestore(z), new RegExp(`contains a ${n === 'trig' ? 'trigger' : 'view'} Curb & Apex never makes`));
     assert.ok(!backup.pending());
     backup.remove(z);
   }
@@ -285,7 +285,7 @@ test('version order: pre-releases before the release, numeric parts numerically'
   assert.throws(() => updates.compare('x', '1.0.0'), /Not a version/);
 });
 
-const rel = (tag, pre = false, draft = false) => ({ tag_name: tag, name: `AC EVO Paddock ${tag}`, html_url: `https://example.invalid/${tag}`, published_at: '2026-11-20T10:00:00Z', prerelease: pre, draft });
+const rel = (tag, pre = false, draft = false) => ({ tag_name: tag, name: `Curb & Apex ${tag}`, html_url: `https://example.invalid/${tag}`, published_at: '2026-11-20T10:00:00Z', prerelease: pre, draft });
 test('newest: betas offered to beta users only; drafts and odd tags ignored; nothing older', () => {
   const list = [rel('v0.5.0-beta.1', true), rel('v0.6.0-beta.1', true), rel('v0.5.1'), rel('v9.0.0', false, true), rel('nightly')];
   assert.equal(updates.newest(list, '0.5.0-beta.1').version, '0.6.0-beta.1');
@@ -298,8 +298,8 @@ test('check: stubbed GitHub; failures are recorded, never thrown', async () => {
   updates.setCurrent('0.5.0-beta.1');
   let asked;
   const s = await updates.check({ fetchFn: async (url, init) => { asked = { url, init }; return { ok: true, json: async () => [rel('v0.6.0-beta.1', true)] }; } });
-  assert.match(asked.url, /api\.github\.com\/repos\/mkulacki\/AC-EVO-Paddock\/releases/);
-  assert.equal(asked.init.headers['user-agent'], 'AC-EVO-Paddock-update-check', 'a generic client name, nothing about the user');
+  assert.match(asked.url, /api\.github\.com\/repos\/mkulacki\/curb-and-apex\/releases/);
+  assert.equal(asked.init.headers['user-agent'], 'curb-and-apex-update-check', 'a generic client name, nothing about the user');
   assert.equal(s.latest.version, '0.6.0-beta.1');
   assert.equal(s.error, null);
   const f = await updates.check({ fetchFn: async () => ({ ok: false, status: 403 }) });

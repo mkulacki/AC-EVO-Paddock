@@ -6,7 +6,7 @@
 //
 // Lifecycle: planned (created: title, hypothesis, expected outcome, A and B, the stint plan) -> running (a stint was
 // started) -> reviewed (the result saved with the driver's decision) -> archived (out of the way, restorable).
-// A stint is a time window the driver starts and ends in Paddock, or a past session of this car + track.
+// A stint is a time window the driver starts and ends in Curb & Apex, or a past session of this car + track.
 import * as db from './db.js';
 import * as X from './experimentstats.js';
 import * as setuphistory from './setuphistory.js';
@@ -122,7 +122,7 @@ export function create(body, now = Date.now()) {
   const diff = va && vb ? setuphistory.compareValues(va, vb) : null;
   db.addExperimentEntry(id, 'event', { text: `Created${parentId ? ` as a follow-up of experiment ${parentId}` : ''}${game ? ` on AC EVO ${game}` : ' (game version not known yet: the first counted lap sets it)'}.`,
     changes: diff ? diff.changed.slice(0, 40).map((c) => ({ label: c.label, corner: c.corner, unit: c.unit, a: c.a, b: c.b })) : null,
-    same: diff ? diff.same : null, noValues: diff ? null : 'The values of A and B are not both known (Standard, or a file Paddock cannot read), so the change is not listed.' }, now);
+    same: diff ? diff.same : null, noValues: diff ? null : 'The values of A and B are not both known (Standard, or a file Curb & Apex cannot read), so the change is not listed.' }, now);
   return detail(id);
 }
 
@@ -147,7 +147,7 @@ function warnings(e, ev) {
     const v = e.variants[k];
     if (!v.rel) continue;
     const cur = setupmatch.valuesOfRel(v.rel);
-    if (!cur) out.push({ key: `file-${k}`, text: `${k} (${v.label}): the setup file is gone or Paddock can't read its values (renamed, deleted, or the car's limits are not known). Laps recognised as another file are left out.` });
+    if (!cur) out.push({ key: `file-${k}`, text: `${k} (${v.label}): the setup file is gone or Curb & Apex can't read its values (renamed, deleted, or the car's limits are not known). Laps recognised as another file are left out.` });
     else if (v.snap && setuphistory.snapOf(cur) !== v.snap) out.push({ key: `values-${k}`, text: `${k} (${v.label}): the file's values changed after the experiment was set up. Laps driven on the new values are left out; start a follow-up experiment to test them.` });
   }
   const now = gameVersion(); // (a saved result keeps the version it had; the update is judged against the game now)
@@ -219,7 +219,7 @@ export const startStint = (id, variant, now = Date.now()) => serial(() => {
   e.stints.push({ id: nextStintId(e), variant, startAt: now, endAt: null });
   e.status = 'running';
   db.saveExperiment(e);
-  event(e, `Stint ${e.stints.length} started on ${variant} (${e.variants[variant].label}). Load this setup in the game's setup screen yourself: Paddock never changes the game's setup.`, now);
+  event(e, `Stint ${e.stints.length} started on ${variant} (${e.variants[variant].label}). Load this setup in the game's setup screen yourself: Curb & Apex never changes the game's setup.`, now);
   return detail(e.id, now);
 });
 /** End the running stint. */

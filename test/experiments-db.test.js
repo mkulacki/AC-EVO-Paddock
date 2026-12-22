@@ -37,7 +37,7 @@ test('v3 -> v4: one copy first, data kept, schema version 4, only the two experi
   assert.equal(db.listDrills().length, 1);
   assert.equal(db.drillEvents().get(1).length, 1, 'drill events kept');
   const after = tableInfo(db.raw);
-  for (const [t, cols] of Object.entries(before)) assert.equal(after[t], cols, `table ${t} unchanged (an older Paddock still reads it)`);
+  for (const [t, cols] of Object.entries(before)) assert.equal(after[t], cols, `table ${t} unchanged (an older Curb & Apex still reads it)`);
   assert.deepEqual(Object.keys(after).filter((t) => !(t in before)).sort(), ['corner_names', 'experiment_entries', 'setup_experiments']);
   assert.equal(db.blocked, null);
 });
@@ -75,7 +75,7 @@ fs.mkdirSync(SETUPS, { recursive: true });
 fs.writeFileSync(path.join(SETUPS, 'Base.carsetup'), carsetup(0));
 fs.writeFileSync(path.join(SETUPS, 'Wing.carsetup'), carsetup(1));
 const REL = { A: 'Fixture GT/Fixture Ring/Base.carsetup', B: 'Fixture GT/Fixture Ring/Wing.carsetup' };
-// Wing was saved in Paddock from Base (PL8 ancestry in data/setup-meta.json)
+// Wing was saved in Curb & Apex from Base (PL8 ancestry in data/setup-meta.json)
 fs.writeFileSync(path.join(ACEVO_DATA, 'setup-meta.json'), JSON.stringify({ v: 1, files: { [REL.B]: { from: 'paddock', basedOn: 'Base', basedOnRel: REL.A } } }));
 const allSetupFiles = () => {
   const out = {};

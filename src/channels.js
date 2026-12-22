@@ -1,6 +1,6 @@
 // Where each telemetry reading comes from and how far it can be trusted (docs/DECISIONS.md, "Provenance before more
 // analysis"). AC EVO's shared-memory layout is community-sourced; some of it has been checked against the game,
-// some not. Anything Paddock concludes from a reading that is not checked is shown as unconfirmed, never as fact.
+// some not. Anything Curb & Apex concludes from a reading that is not checked is shown as unconfirmed, never as fact.
 //
 // status: 'verified'   the readings were checked against the game, on this game version and with this reader
 //         'unverified' read from the game, not checked yet, or checked on another game version / reader / car
@@ -9,7 +9,7 @@
 // (A reading the game leaves empty in a given session is "missing"; that is decided per session, see carreport.js.)
 //
 // PL4.1: a check is a record {ok, game, adapter, at, method, car}: the game version it was made on (from the game's
-// log, as laps.cond.game), the reader it was made with (shared-memory layout revision, or the Paddock HUD version for
+// log, as laps.cond.game), the reader it was made with (shared-memory layout revision, or the Curb & Apex HUD version for
 // readings that come through the HUD), when, how, and the car for groups whose meaning depends on the car. A record
 // counts only while the game version and the reader are the same as now; anything not known counts as not checked.
 // A "does not match" stays until the driver undoes it (it is the cautious state), on any version.
@@ -22,15 +22,15 @@ import * as settings from './settings.js';
 export const PARSER_REV = 1;
 export const OFFSETS_HASH = 'f682022fa5b1bc29';
 export const METHOD = 'in-game comparison';
-/** Checks Paddock made by itself (the Tests page's test drive, removed in 2026-12) start with this; they still count. */
+/** Checks Curb & Apex made by itself (the Tests page's test drive, removed in 2026-12) start with this; they still count. */
 export const AUTO_PREFIX = 'automatic: ';
 export const isAutoMethod = (m) => typeof m === 'string' && m.startsWith(AUTO_PREFIX);
-export const LEGACY_METHOD = 'in-game comparison, before Paddock recorded the game version';
+export const LEGACY_METHOD = 'in-game comparison, before Curb & Apex recorded the game version';
 
 /**
  * confirmable: the driver can check the readings against something the game shows (Setups → Setup recognition).
  * Built-in 'verified' groups were checked in game during development (laps, lap times and the driven line match).
- * via: where the readings come from: 'shm' (shared memory, src/shm.js) or 'hud' (the in-game Paddock HUD).
+ * via: where the readings come from: 'shm' (shared memory, src/shm.js) or 'hud' (the in-game Curb & Apex HUD).
  * perCar: what the readings mean depends on the car (a check made with one car says nothing about another).
  */
 export const GROUPS = {
@@ -39,7 +39,7 @@ export const GROUPS = {
   trackLimits: { label: 'Track limits (lap valid flag, tyres off track)', builtIn: 'verified', via: 'shm',
     note: 'Checked in game: invalid laps match the game.' },
   gforce: { label: 'Lateral and longitudinal G', builtIn: 'unverified', via: 'shm',
-    note: 'The game shows no G values to compare with, so Paddock checks them by itself against G worked out from speed and the driven line (counted as checked after 10 agreeing laps of a game version).' },
+    note: 'The game shows no G values to compare with, so Curb & Apex checks them by itself against G worked out from speed and the driven line (counted as checked after 10 agreeing laps of a game version).' },
   setupProbe: { label: 'Pit-box readings: tyre pressures, camber, brake bias, fuel', confirmable: true, via: 'shm',
     note: 'Used to recognise the setup of every lap.', check: 'Load a saved setup, stand in the pit box and compare the values with that setup.' },
   conditions: { label: 'Air and track temperature', confirmable: true, via: 'shm',
@@ -51,7 +51,7 @@ export const GROUPS = {
   suspension: { label: 'Suspension travel and ride height', confirmable: true, via: 'shm', perCar: true,
     note: 'Used for bump stop and ride height hints.', check: "Compare with the game's suspension readings, if your car's display shows them." },
   aids: { label: 'Driving aids: TC, TC cut, ABS and ESC levels, and when they act', confirmable: true, via: 'hud', perCar: true,
-    note: "From the game's own car display, through the Paddock HUD. Used to compare online lap times and for PRO challenges.",
+    note: "From the game's own car display, through the Curb & Apex HUD. Used to compare online lap times and for PRO challenges.",
     check: 'Change TC and ABS with your wheel buttons or the car menu: the levels here should follow. Then drive hard: TC and ABS should show up as acted.' },
   assists: { label: 'Assists: automatic gearbox, auto-clutch, stability control, ideal line', confirmable: true, via: 'hud',
     note: "From the game's assist settings, read on the game's menu screens.", check: "Compare with the game's Assists screen (open it once from the main menu)." },
@@ -65,7 +65,7 @@ export const CONFIRMABLE = Object.keys(GROUPS).filter((k) => GROUPS[k].confirmab
 // ---------------------------------------------------------------- what "now" is: set by the server (src/server.js)
 let ctx = { game: () => null, hud: () => null };
 let gameCache = { at: 0, v: null };
-/** gameVersion(): the game version now (null = not known); hudVersion(): the Paddock HUD version Paddock ships. */
+/** gameVersion(): the game version now (null = not known); hudVersion(): the Curb & Apex HUD version Curb & Apex ships. */
 export function configure({ gameVersion, hudVersion } = {}) {
   ctx = { game: gameVersion || (() => null), hud: hudVersion || (() => null) };
   gameCache = { at: 0, v: null };
@@ -110,7 +110,7 @@ export function migrate() {
   return true;
 }
 
-/** What to write: the records, plus entries for groups this Paddock does not know, as they were (a newer one wrote them). */
+/** What to write: the records, plus entries for groups this Curb & Apex does not know, as they were (a newer one wrote them). */
 function toSave(recs) {
   const out = {};
   for (const [k, v] of Object.entries(rawChecks())) if (!GROUPS[k]) out[k] = v;
@@ -119,7 +119,7 @@ function toSave(recs) {
 /** Why "matches the game" cannot be recorded now (null = it can): a check needs the game version and the reader. */
 export function confirmBlock(id) {
   if (!currentGame()) return "The game version is not known yet (it is read from AC EVO's log): start AC EVO once, then check again.";
-  if (!adapterOf(id)) return 'The Paddock HUD is not installed, so these readings are not read: wait until Paddock has installed it (with AC EVO closed), then check again.';
+  if (!adapterOf(id)) return 'The Curb & Apex HUD is not installed, so these readings are not read: wait until Curb & Apex has installed it (with AC EVO closed), then check again.';
   return null;
 }
 
@@ -129,7 +129,7 @@ const fmtWhen = (at) => (at ? new Date(at).toISOString().slice(0, 10) : 'an unkn
  * (only matters for perCar groups); without one, a perCar check counts for the car it was made with.
  */
 const autoChecks = new Map(); // TL1: id -> () => {ok, reason} | null (the G group, checked by calculation)
-/** A check Paddock makes by itself for a group the game shows nowhere (kept 60 s: evaluate runs often). */
+/** A check Curb & Apex makes by itself for a group the game shows nowhere (kept 60 s: evaluate runs often). */
 const autoResets = new Map();
 export function setAutoCheck(id, fn) { let at = 0, v = null; autoResets.set(id, () => { at = 0; }); autoChecks.set(id, () => { if (Date.now() - at > 60e3) { at = Date.now(); try { v = fn(); } catch { v = null; } } return v; }); }
 /** Work the automatic checks out again at the next look (after a lap, or when earlier laps were checked). */
@@ -147,11 +147,11 @@ export function evaluate(id, { car = null } = {}) {
   const game = currentGame(), adapter = adapterOf(id);
   const made = `${r.game ? `on AC EVO ${r.game}` : 'on an unknown game version'}${r.at ? `, ${fmtWhen(r.at)}` : ''}`;
   // what would make an old check no longer count (the same for "matches" and "does not match")
-  const stale = r.legacy ? 'It was checked before Paddock recorded the game version: check it again.'
+  const stale = r.legacy ? 'It was checked before Curb & Apex recorded the game version: check it again.'
     : !r.game ? 'It was checked while the game version was not known: check it again.'
     : !game ? `Checked ${made}, but the game version now is not known (AC EVO's log not found): it counts once the version is known again.`
       : r.game !== game ? `Checked ${made}; the game is now ${game}: check it again.`
-        : !r.adapter || r.adapter !== adapter ? `Checked ${made} with ${r.adapter || 'an unknown reader'}; Paddock now reads it with ${adapter || 'an unknown reader'}: check it again.`
+        : !r.adapter || r.adapter !== adapter ? `Checked ${made} with ${r.adapter || 'an unknown reader'}; Curb & Apex now reads it with ${adapter || 'an unknown reader'}: check it again.`
           : g.perCar && car && r.car !== car ? `Checked with ${r.car || 'no car'}; these readings are about ${car}, and their meaning depends on the car: check it with this car.`
             : null;
   if (!r.ok) return out('mismatch', `Found not to match the game ${made}.${stale ? ' Undo it if a newer version reads it right.' : ''}`, { record: r, needsRecheck: !!stale });
@@ -189,7 +189,7 @@ export function confirm(id, ok, { car = null } = {}) {
   if (ok === null) delete c[id];
   else c[id] = { ok, game: currentGame(), adapter: adapterOf(id), at: Date.now(), method: METHOD, car: GROUPS[id].perCar ? str(car, 120) : null };
   const patch = { channelChecks: toSave(c) };
-  // keep the 0.5 switch in step for the pit-box readings. Going back to Paddock 0.7 or older: it reads these records as
+  // keep the 0.5 switch in step for the pit-box readings. Going back to Curb & Apex 0.7 or older: it reads these records as
   // "not checked" (it only knows true / false), so a "does not match" is shown there as unconfirmed, not left out.
   if (id === 'setupProbe') patch.probeConfirmed = ok === true;
   settings.update(patch);

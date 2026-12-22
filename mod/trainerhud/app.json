@@ -1,6 +1,6 @@
 {
-  "version": "0.19.0",
-  "title": "Paddock HUD",
+  "version": "0.19.1",
+  "title": "Curb & Apex HUD",
   "pages": ["hud.html", "menu.html", "singleplayer.html", "multiplayer.html", "ingame.html"],
   "styles": ["trainerhud.css"],
   "scripts": ["trainerhud.js"],

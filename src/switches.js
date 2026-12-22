@@ -1,6 +1,6 @@
 // Sidebar "Live" switches: the things a driver turns on and off between sessions, in one place. Each switch is a view
 // of a setting or state that lives elsewhere (nothing is stored twice):
-//   hud            in-game Paddock HUD shown            settings.hudGameOff (the bridge sends {off: true} while hidden)
+//   hud            in-game Curb & Apex HUD shown            settings.hudGameOff (the bridge sends {off: true} while hidden)
 //   overlay        desktop overlay window               the desktop app (globalThis.__paddockOverlay); null in a browser run
 //   spotter        audio brake spotter                  settings.spotter.on
 //   spotterPoints  what it counts down to               settings.spotter.points: 'best' | 'mine'

@@ -1,6 +1,6 @@
 // Session notes, tags and corner bookmarks (PL5) on the session page: what you noticed, short labels to find the
 // session again (Sessions page filter, Ctrl+K), and corners to come back to on this track and car.
-// Stored only in Paddock's own database on this computer (src/notes.js): never uploaded, not in lap files.
+// Stored only in Curb & Apex's own database on this computer (src/notes.js): never uploaded, not in lap files.
 // Saved by itself a moment after you stop typing, when a tag is added or removed, and with Save (or Ctrl+Enter).
 import { esc, api, post, prettyName } from './util.js';
 

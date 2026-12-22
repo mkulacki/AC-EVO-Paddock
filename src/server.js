@@ -99,7 +99,7 @@ const hud = new LiveHud(recorder);
 // TC / ABS / ESC levels and assists per lap, reported by the in-game HUD (src/aids.js)
 const aidsTracker = createAidsTracker({ recorder });
 // live data + the HUD's look (parts, size, opacity); with the kill switch on, no live data at all (src/assist.js)
-// Free Roam (src/freeroam.js): Paddock stays out of it, so the HUD and the overlay are off there too
+// Free Roam (src/freeroam.js): Curb & Apex stays out of it, so the HUD and the overlay are off there too
 const hudSnapshot = () => assist.gate({ ...hud.snapshot(), cfg: settings.hudConfig() }, assist.isOff() || freeroam.active());
 // the in-game HUD also hides with the sidebar's "In-game HUD" switch (settings.hudGameOff); the overlay does not
 const gameHudSnapshot = () => assist.gate({ ...hud.snapshot(), cfg: settings.hudConfig() }, assist.isOff() || freeroam.active() || settings.get().hudGameOff === true);
@@ -108,7 +108,7 @@ const runCommand = (c) => {
   try {
     if (c.cmd === 'ref' && !assist.isOff()) hud.setMode(c.arg || 'cycle');
     if (c.cmd === 'aids') aidsTracker.onCommand(c.arg); // a few per lap at most
-    // a part / size / opacity changed in the in-game settings window: Paddock keeps the one copy
+    // a part / size / opacity changed in the in-game settings window: Curb & Apex keeps the one copy
     if (c.cmd === 'hud' && c.arg && typeof c.arg === 'object') {
       const cur = settings.hudConfig();
       settings.update({ hud: { ...cur, ...c.arg, parts: { ...cur.parts, ...(c.arg.parts || {}) } } });
@@ -135,7 +135,7 @@ function onSeasonLine(kind, file) {
 }
 // a race or weekend started through the menus: the game's file of it is kept, so the same setup starts directly next time
 game.onStarted((order) => { if (!order.viaSeason && order.direct) seasons.expect(order.direct); });
-// this Paddock's version, and the daily update check (never in mock runs or tests, unless PADDOCK_UPDATE_CHECK is set)
+// this Curb & Apex's version, and the daily update check (never in mock runs or tests, unless PADDOCK_UPDATE_CHECK is set)
 const STARTED_AT = Date.now();
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 // online leaderboard: each lap's own conditions, and the best laps sent when sharing is on (src/leaderboard.js)
@@ -154,7 +154,7 @@ try { if (channels.migrate()) console.log('[channels] earlier telemetry checks k
 if (mockIdx < 0 || process.env.PADDOCK_UPDATE_CHECK) updates.schedule(VERSION);
 if (db.restoreResult) console.log(`[backup] restore at start: ${db.restoreResult.ok ? `done (${db.restoreResult.files.join(', ')})` : `FAILED: ${db.restoreResult.error}`}`);
 // every start of the game goes through here: the HUD is brought up to date first (the game is still closed)
-// With the game closed, a session Paddock can build a season file for starts without the menus (src/seasons.js)
+// With the game closed, a session Curb & Apex can build a season file for starts without the menus (src/seasons.js)
 function startGame(order) {
   const closed = !game.isRunningNow();
   if ((mockIdx < 0 || process.env.ACE_BRIDGE) && closed) hudInstall.autoUpdate('before starting the game');
@@ -268,14 +268,14 @@ autobackup.schedule({ isIdle: () => !inSession(), appVersion: VERSION });
 // desktop app quitting (tray → Quit): the session ends as if the game had closed, so a lap waiting for its official
 // time is saved; its report is made at the next start (the journal stays until then)
 globalThis.__paddockBeforeQuit = () => {
-  try { keys.releaseAll(); } catch { /* nothing held */ } // a tablet button held down never stays down after Paddock
+  try { keys.releaseAll(); } catch { /* nothing held */ } // a tablet button held down never stays down after Curb & Apex
   try { recorder.endSession(); } catch (e) { console.log(`[recovery] ${e.message}`); }
 };
 // the car on track now (checks of readings whose meaning depends on the car are made with it), or null
 const liveCar = () => (inSession() ? recorder.session?.car || source.lastRaw?.frame?.car || null : null);
 const clients = new Set();
 const broadcast = (type, data) => { const msg = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`; for (const c of clients) c.write(msg); };
-// audio brake spotter: the open Paddock page plays what it says (sound and volume travel with each cue)
+// audio brake spotter: the open Curb & Apex page plays what it says (sound and volume travel with each cue)
 // PL9: nothing is said while the kill switch is on or the telemetry has stopped changing
 const spotter = createSpotter({ config: settings.spotterConfig, blocked: () => (assist.isOff() ? 'off' : freeroam.active() ? 'freeroam' : hud.telemetryStale() ? 'stale' : null),
   emit: (cue) => { const c = settings.spotterConfig(); broadcast('spotter', { ...cue, sound: c.sound, volume: c.volume }); } });
@@ -321,7 +321,7 @@ const switches = createSwitches({ assist, marker, recorder, hudLayouts, board,
 settings.onUpdate(switchesChanged);
 assist.onChange(switchesChanged);
 // tablet dash (src/dash.js, docs/platform/TABLET_DASH.md): a dashboard and button box on a tablet, over the home
-// network on its own port, off until switched on in Paddock. Its buttons press AC EVO's own keyboard bindings
+// network on its own port, off until switched on in Curb & Apex. Its buttons press AC EVO's own keyboard bindings
 // (src/evoinput.js), sent as key presses (src/keys.js) only while the game is the window in front.
 let lastFrame = null; // the latest telemetry frame (the tablet shows what the car's dash shows)
 const keys = createKeys({ onlyGame: () => dash?.onlyGame() ?? true });
@@ -365,7 +365,7 @@ recorder.on('session', (s) => setImmediate(() => {
 // a new lap: only its track + car is worked out again (service.js invalidate)
 // TL1: a lap's G check counts at once (channels.refreshAutoChecks)
 recorder.on('lap', (l) => { svc.invalidate(l); setTimeout(() => channels.refreshAutoChecks(), 2000); broadcast('lap', l); afterLap(l); setImmediate(() => recovery.opened({ ...l, startedAt: recorder.session?.id === l.sessionId ? recorder.session.startedAt : null })); console.log(`[lap] ${l.track}/${l.car} ${(l.lapTimeMs / 1000).toFixed(3)}s ${l.valid ? 'valid' : 'INVALID'} -> #${l.id}`); });
-// driver development (P9): goals met by this lap, achievements reached, sessions Paddock started (race weekends)
+// driver development (P9): goals met by this lap, achievements reached, sessions Curb & Apex started (race weekends)
 game.onStarted((order) => { try { weekends.recordStart(order); devChanged(); } catch (e) { console.log(`[weekends] ${e.message}`); } });
 // a goal met for the first time, wherever it was noticed (after a lap, at the end of a session, on a page load)
 goals.setOnMet((g) => {
@@ -513,7 +513,7 @@ setInterval(() => {
       return;
     }
     recorder.state.packetAt = lastPacketChange; // the HUD labels telemetry that stopped changing (PL9, src/live.js freshness)
-    // recording off (D-PL5-19): telemetry.db was made by a newer Paddock; the game is seen, nothing is recorded or worked on
+    // recording off (D-PL5-19): telemetry.db was made by a newer Curb & Apex; the game is seen, nothing is recorded or worked on
     if (db.blocked) { Object.assign(recorder.state, { connected: true, lastFrameAt: Date.now(), status: 'recording off' }); return; }
     // Free Roam (src/freeroam.js): nothing is recorded or worked on there; a session that was open is closed
     if (freeroam.check(f)) {
@@ -564,13 +564,13 @@ function serveStatic(res, file) {
 const safeName = (s) => String(s).replace(/[^a-z0-9_.-]+/gi, '_');
 
 // ---------------------------------------------------------------- routes
-// Only Paddock's own pages may use the API. The server listens on 127.0.0.1 only, but a web page open in the
+// Only Curb & Apex's own pages may use the API. The server listens on 127.0.0.1 only, but a web page open in the
 // browser could still send requests to it (cross-site requests, DNS rebinding): those are refused here.
 const OWN_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 // GETs that hand out private data (backups with the key, laps, exports, diagnostics, setups): refused when another
-// site asks, like writes (a page on another local port is "same-site" but not Paddock). Navigations typed or opened
+// site asks, like writes (a page on another local port is "same-site" but not Curb & Apex). Navigations typed or opened
 // from outside the browser have no Sec-Fetch-Site or "none" and stay allowed.
-const PRIVATE_GET = /^\/api\/(backup\/file|report\/export|laps\/\d+\/export|export\/|diagnostics|setups\/export|health|notes|onboarding|overview|dashboard|analysis|practice|workbench|timeline|dataquality|capability|benchmarks|experiments|hudlayouts|assist|switches|tabletdash|board\/admin)/; // tabletdash: the pairing PIN, devices and network addresses; switches: Paddock's pages only, like assist; overview + dashboard carry tags and note lines (PL5); analysis carries bookmark counts and lap ids (PL6 review); practice: drills and lap ids (PL7); experiments: setup names, journal and lap ids (PL8); hudlayouts, assist: Paddock's pages only (PL9 review); board/admin: moderation evidence with reporters' SteamIDs (PL10)
+const PRIVATE_GET = /^\/api\/(backup\/file|report\/export|laps\/\d+\/export|export\/|diagnostics|setups\/export|health|notes|onboarding|overview|dashboard|analysis|practice|workbench|timeline|dataquality|capability|benchmarks|experiments|hudlayouts|assist|switches|tabletdash|board\/admin)/; // tabletdash: the pairing PIN, devices and network addresses; switches: Curb & Apex's pages only, like assist; overview + dashboard carry tags and note lines (PL5); analysis carries bookmark counts and lap ids (PL6 review); practice: drills and lap ids (PL7); experiments: setup names, journal and lap ids (PL8); hudlayouts, assist: Curb & Apex's pages only (PL9 review); board/admin: moderation evidence with reporters' SteamIDs (PL10)
 function foreignRequest(req, p = '') {
   const host = String(req.headers.host || '').toLowerCase();
   const name = host.replace(/:\d+$/, '');
@@ -622,7 +622,7 @@ async function route(req, res) {
   if (db.DEMO && m !== 'GET' && m !== 'HEAD' && demo.BLOCKED.test(p)) return send(res, 409, { error: demo.BLOCKED_TEXT });
   if (p === '/api/demo' && m === 'POST') {
     const { on } = await readJson(req);
-    if (typeof globalThis.__paddockDemo !== 'function') return send(res, 409, { error: on ? 'The demo opens from the desktop app. In a source checkout, run: npm run demo' : 'Stop this run and start Paddock normally (npm start).' });
+    if (typeof globalThis.__paddockDemo !== 'function') return send(res, 409, { error: on ? 'The demo opens from the desktop app. In a source checkout, run: npm run demo' : 'Stop this run and start Curb & Apex normally (npm start).' });
     send(res, 200, { restarting: true });
     setTimeout(() => globalThis.__paddockDemo(!!on), 300);
     return;
@@ -636,9 +636,9 @@ async function route(req, res) {
     return;
   }
   // ---- in-game HUD app (ACE UI App Loader) and desktop overlay: cross-origin, small payloads
-  // only the HUD's own routes (/api/hudlayouts is Paddock's pages only: PL9 review)
+  // only the HUD's own routes (/api/hudlayouts is Curb & Apex's pages only: PL9 review)
   if (p === '/api/hud' || p.startsWith('/api/hud/')) {
-    // only Paddock's own pages (hud.html opened as localhost reads 127.0.0.1): with '*' any website could read the live HUD
+    // only Curb & Apex's own pages (hud.html opened as localhost reads 127.0.0.1): with '*' any website could read the live HUD
     // (foreignRequest has already refused a foreign Origin on writes; a GET without one gets no header and stays same-origin)
     const o = req.headers.origin;
     if (o && o !== 'null' && !foreignRequest({ method: 'POST', headers: { host: req.headers.host, origin: o } })) { res.setHeader('access-control-allow-origin', o); res.setHeader('vary', 'origin'); }
@@ -653,7 +653,7 @@ async function route(req, res) {
     return send(res, 200, hudSnapshot());
   }
 
-  // ---- PL9 kill switch (HUD and cues) and HUD layouts: Paddock's own pages only (not under /api/hud, which is open
+  // ---- PL9 kill switch (HUD and cues) and HUD layouts: Curb & Apex's own pages only (not under /api/hud, which is open
   // to the overlay and the in-game app)
   if (p === '/api/assist') {
     if (m === 'POST') {
@@ -663,7 +663,7 @@ async function route(req, res) {
     }
     return send(res, 200, { off: assist.isOff() });
   }
-  // sidebar "Live" switches (src/switches.js): Paddock's own pages only, like the kill switch
+  // sidebar "Live" switches (src/switches.js): Curb & Apex's own pages only, like the kill switch
   if (p === '/api/switches') {
     if (m === 'POST') {
       const { key, value } = await readJson(req, 1024);
@@ -676,7 +676,7 @@ async function route(req, res) {
     }
     return send(res, 200, switches.view());
   }
-  // tablet dash (src/dash.js): Paddock's own pages only. The PIN is only ever shown here.
+  // tablet dash (src/dash.js): Curb & Apex's own pages only. The PIN is only ever shown here.
   if (p === '/api/tabletdash') {
     const view = () => {
       let evo;
@@ -772,7 +772,7 @@ async function route(req, res) {
   }
   // ---- Game tab
   if (p === '/api/game' && m === 'GET') return send(res, 200, { ...game.status(), loaderInfo: loaderInstall.status(), telemetry: { ...recorder.state, live: recorder.live() } });
-  // integration health (PL4.3, Game page): from what Paddock already knows; no network request, nothing new read from the game
+  // integration health (PL4.3, Game page): from what Curb & Apex already knows; no network request, nothing new read from the game
   if (p === '/api/health' && m === 'GET') {
     const safe = (fn) => { try { return fn(); } catch (e) { return { error: e.message }; } };
     const g = safe(() => game.status());
@@ -909,7 +909,7 @@ async function route(req, res) {
 
   // ---- Mods tab
   if (p === '/api/mods' && m === 'GET') return send(res, 200, { mods: mods.list(), running: game.isRunningNow(), hud: hudInstall.status() });
-  // the Paddock HUD shipped with this Paddock: installed / outdated? (Mods tab prompt, nav badge)
+  // the Curb & Apex HUD shipped with this Curb & Apex: installed / outdated? (Mods tab prompt, nav badge)
   if (p === '/api/mods/hud' && m === 'GET') return send(res, 200, hudInstall.status());
   // Settings → In-game HUD: the automatic install on or off (the existing hud-removed / loader-removed flags)
   if (p === '/api/mods/hud/auto' && m === 'POST') { const { on } = await readJson(req, 1024); if (typeof on !== 'boolean') return send(res, 400, { error: 'on must be true or false' }); return send(res, 200, hudInstall.setAutoInstall(on)); }
@@ -1076,7 +1076,7 @@ async function route(req, res) {
   }
   if (p === '/api/setupcheck/confirm' && m === 'POST') {
     // {group, ok}: ok true = the readings match the game, false = they do not, null = forget the check.
-    // Without a group (Paddock before 0.6): the pit-box readings and the temperatures.
+    // Without a group (Curb & Apex before 0.6): the pit-box readings and the temperatures.
     const { group, ok = null } = await readJson(req);
     try {
       for (const g of group ? [group] : ['setupProbe', 'conditions']) channels.confirm(g, ok, { car: liveCar() });
@@ -1118,7 +1118,7 @@ async function route(req, res) {
       if (p === '/api/backup/upload' && m === 'POST') { // streamed: a backup can be big
         fs.mkdirSync(backup.BACKUP_DIR, { recursive: true });
         const tmp = path.join(backup.BACKUP_DIR, `.upload-${Date.now()}-${process.pid}`);
-        // capped: nothing bigger than the largest backup Paddock makes (the disk is not filled by a stray upload)
+        // capped: nothing bigger than the largest backup Curb & Apex makes (the disk is not filled by a stray upload)
         try { await pipeline(req, limitBytes(backup.MAX_UPLOAD, 'The uploaded backup'), fs.createWriteStream(tmp)); return send(res, 200, backup.importUpload(tmp)); } finally { fs.rmSync(tmp, { force: true }); }
       }
       if (p === '/api/backup/restore' && m === 'POST') {
@@ -1164,25 +1164,25 @@ async function route(req, res) {
     const add = (level, text, href, label) => warnings.push({ level, text, href, label });
     const safe = (fn) => { try { return fn(); } catch { return null; } };
     if (db.blocked) add('warning', db.blocked.message, '#/game', 'Game → Integration health');
-    if (backup.pending()) add('warning', 'A restore is waiting for Paddock to restart.', '#/settings', 'Settings → Backup and restore');
+    if (backup.pending()) add('warning', 'A restore is waiting for Curb & Apex to restart.', '#/settings', 'Settings → Backup and restore');
     const rec = recovery.lastRecovery(); // PL11: a session the last run did not end
-    if (rec) add('info', `Paddock was closed during a session last time (${rec.track} · ${rec.car}): its ${rec.laps} saved lap${rec.laps === 1 ? ' is' : 's are'} kept and the session was closed${rec.report ? ', with its report' : ''}. The lap being driven at that moment could not be kept.`, `#/report?session=${rec.sessionId}`, 'Open the session');
+    if (rec) add('info', `Curb & Apex was closed during a session last time (${rec.track} · ${rec.car}): its ${rec.laps} saved lap${rec.laps === 1 ? ' is' : 's are'} kept and the session was closed${rec.report ? ', with its report' : ''}. The lap being driven at that moment could not be kept.`, `#/report?session=${rec.sessionId}`, 'Open the session');
     const bkSkip = safe(() => autobackup.notice()); // PL11: a scheduled backup that could not be made (disk space, synced folder, failed check)
     if (bkSkip) add('warning', bkSkip.text, '#/settings', 'Settings → Backup and restore');
     if (db.restoreResult && !db.restoreResult.ok) add('warning', `The last restore did not complete: ${db.restoreResult.error}`, '#/settings', 'Settings → Backup and restore');
     if (!fs.existsSync(ACE)) add('warning', "AC EVO's game files folder was not found, so the HUD, mods and setups are not available.", '#/settings', 'Settings → Game files folder');
     const hud = safe(() => hudInstall.status({ quick: true })); // quick: no tasklist call (this runs after every lap)
-    if (hud?.state === 'outdated') add('warning', `A Paddock HUD update (${hud.installed} → ${hud.bundled}) is waiting for AC EVO to close.`, '#/mods', 'Mods');
-    else if (hud?.state === 'missing' && !hud.removed && fs.existsSync(ACE)) add('warning', hud.autoError ? `The Paddock HUD could not be installed: ${hud.autoError}` : 'The Paddock HUD is not installed yet; Paddock installs it when AC EVO is closed.', '#/mods', 'Mods');
+    if (hud?.state === 'outdated') add('warning', `A Curb & Apex HUD update (${hud.installed} → ${hud.bundled}) is waiting for AC EVO to close.`, '#/mods', 'Mods');
+    else if (hud?.state === 'missing' && !hud.removed && fs.existsSync(ACE)) add('warning', hud.autoError ? `The Curb & Apex HUD could not be installed: ${hud.autoError}` : 'The Curb & Apex HUD is not installed yet; Curb & Apex installs it when AC EVO is closed.', '#/mods', 'Mods');
     const loader = hud?.loaderInfo ?? safe(() => loaderInstall.status());
-    if (loader?.gameMatch === false) add('warning', loader.gameBehind ? `This Paddock's ACE UI App Loader is for AC EVO ${loader.builtFor}; the game is still ${loader.game}. Update AC EVO in Steam.` : `AC EVO was updated (${loader.game}); the bundled ACE UI App Loader is for ${loader.builtFor}. Update Paddock when a new version is out.`, '#/game', 'Game');
+    if (loader?.gameMatch === false) add('warning', loader.gameBehind ? `This Curb & Apex's ACE UI App Loader is for AC EVO ${loader.builtFor}; the game is still ${loader.game}. Update AC EVO in Steam.` : `AC EVO was updated (${loader.game}); the bundled ACE UI App Loader is for ${loader.builtFor}. Update Curb & Apex when a new version is out.`, '#/game', 'Game');
     const unchecked = channels.list().filter((g) => g.confirmable && g.status !== 'verified');
     const wrong = unchecked.filter((g) => g.status === 'mismatch');
     const again = unchecked.filter((g) => g.status === 'unverified' && g.needsRecheck);
     if (wrong.length) add('warning', `${wrong.length} telemetry reading group${wrong.length === 1 ? '' : 's'} marked as not matching the game: their hints are left out.`, '#/setups', 'Setups → Setup recognition');
     else if (again.length) add('info', `${again.length} telemetry reading group${again.length === 1 ? ' was' : 's were'} checked on another game version or with an older reader: check ${again.length === 1 ? 'it' : 'them'} again. Until then their hints are shown as unconfirmed.`, '#/setups', 'Setups → Setup recognition');
     const up = updates.status();
-    if (up.enabled && up.latest) add('info', `AC EVO Paddock ${up.latest.version} is out.`, '#/settings', 'Settings → Updates');
+    if (up.enabled && up.latest) add('info', `Curb & Apex ${up.latest.version} is out.`, '#/settings', 'Settings → Updates');
     if (!settings.get().geminiApiKey) add('info', 'The AI coach, debrief and setup engineer need a free Gemini API key.', '#/settings', 'Settings');
     const dev = safe(() => {
       const { goals: list, achievements: all } = development();
@@ -1214,7 +1214,7 @@ async function route(req, res) {
     if (d.hero && last) d.hero.carId = safe(() => cars.match(last.car)?.id) ?? null; // the Home hero shows the car's render
     return send(res, 200, { ...d, warnings, recording: recorder.state.status === 'live', development: dev, objective, lastNotes });
   }
-  // startedAt: when this Paddock started (the Steam banner's Dismiss lasts until the next start)
+  // startedAt: when this Curb & Apex started (the Steam banner's Dismiss lasts until the next start)
   if (p === '/api/status') return send(res, 200, { source: source.name, state: recorder.state, settings: settings.publicView(), demo: db.DEMO, demoInApp: typeof globalThis.__paddockDemo === 'function', startedAt: STARTED_AT });
   // the Sessions page: laps, sessions, and from each saved report what the session strip shows
   if (p === '/api/overview') {
@@ -1309,7 +1309,7 @@ async function route(req, res) {
     try {
       const { lap, recordedAtGiven } = lapfile.parseLapFile(await readBody(req, lapfile.LIMITS.fileBytes));
       const same = recordedAtGiven ? db.findSameLap(lap) : null;
-      if (same) return send(res, 409, { error: `This lap is already in Paddock (lap #${same.id}, ${same.driver}, ${(same.lap_time_ms / 1000).toFixed(3)} s)`, existing: same.id });
+      if (same) return send(res, 409, { error: `This lap is already in Curb & Apex (lap #${same.id}, ${same.driver}, ${(same.lap_time_ms / 1000).toFixed(3)} s)`, existing: same.id });
       const id = db.insertLap({ ...lap, sessionId: null, source: 'import' });
       svc.invalidate();
       return send(res, 200, { ok: true, id });
@@ -1378,8 +1378,8 @@ async function route(req, res) {
     const r = await board.finishLogin({ code: url.searchParams.get('code') || '', state: url.searchParams.get('state') || '' });
     if (r.ok) broadcast('board', { signedIn: true });
     const e = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    return send(res, r.ok ? 200 : 400, `<!doctype html><meta charset="utf-8"><title>AC EVO Paddock</title><body style="font:16px system-ui,sans-serif;background:#15181c;color:#e8eaed;display:grid;place-items:center;height:90vh;margin:0"><div style="max-width:440px;padding:16px">${r.ok
-      ? `<h2>Signed in as ${e(r.name)}</h2><p>You can close this tab and go back to Paddock.</p>`
+    return send(res, r.ok ? 200 : 400, `<!doctype html><meta charset="utf-8"><title>Curb & Apex</title><body style="font:16px system-ui,sans-serif;background:#15181c;color:#e8eaed;display:grid;place-items:center;height:90vh;margin:0"><div style="max-width:440px;padding:16px">${r.ok
+      ? `<h2>Signed in as ${e(r.name)}</h2><p>You can close this tab and go back to Curb & Apex.</p>`
       : `<h2>Sign-in failed</h2><p>${e(r.error)}</p>`}</div></body>`, 'text/html; charset=utf-8');
   }
   if (p === '/api/board/profile') { const r = await board.checkRanks().catch(() => null); return send(res, 200, { profile: r, status: board.status() }); }
@@ -1612,7 +1612,7 @@ const port = Number(process.env.PORT) || settings.get().port || 8080;
 export const ready = new Promise((resolve, reject) => {
   server.once('error', reject);
   server.listen(port, '127.0.0.1', () => {
-    console.log(`AC EVO Paddock running: http://localhost:${port}   (source: ${source.name})`);
+    console.log(`Curb & Apex running: http://localhost:${port}   (source: ${source.name})`);
     if (dash.isOn()) dash.start(); // the tablet dash, when it was left on (its own port, on the home network)
     setTimeout(() => cars.warmThumbnails().catch(() => {}), 3000); // car pictures for the Race tab, in a worker
     // the game's track list (~0.5 s, once): read now rather than in the first session (PL3)
@@ -1636,7 +1636,7 @@ function restartApp() {
     import('node:child_process').then(({ spawn }) => {
       const args = [...process.execArgv, ...process.argv.slice(1)];
       const child = process.platform === 'win32'
-        ? spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'start', 'AC EVO Paddock', process.execPath, ...args], { detached: true, stdio: 'ignore', cwd: process.cwd(), env: process.env })
+        ? spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'start', 'Curb and Apex', process.execPath, ...args], { detached: true, stdio: 'ignore', cwd: process.cwd(), env: process.env })
         : spawn(process.execPath, args, { detached: true, stdio: 'ignore', cwd: process.cwd(), env: process.env });
       child.unref();
       process.exit(0);

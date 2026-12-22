@@ -23,9 +23,9 @@ const JUNK_RE = /(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i;
 // folder / file-name parts that say nothing about which mod a loose file belongs to
 const GENERIC = new Set(('mods uiresources js css html images img icons branding oem fonts textures content cars tracks data assets audio ' +
   'sounds ui components pages lib libs vendor common shared media system config index main style styles app live readme localization loc en').split(' '));
-const NAMES = { aceuiapploader: 'ACE UI App Loader', 'app:trainerhud': 'Paddock HUD' };
+const NAMES = { aceuiapploader: 'ACE UI App Loader', 'app:trainerhud': 'Curb & Apex HUD' };
 const PROTECTED = new Set(['aceuiapploader', 'app:trainerhud']);
-// Paddock installs the loader by itself; one the player disabled or deleted here is not put back automatically
+// Curb & Apex installs the loader by itself; one the player disabled or deleted here is not put back automatically
 const hasLoader = (files) => files.some((f) => String(f.path ?? f).toLowerCase() === 'mods/aceuiapploader.kspkg');
 
 // file moves of an install, replaceable by tests (to simulate a rename that Windows refuses midway)
@@ -184,7 +184,7 @@ function prune(rels, base = ACE, stops = [MODS, VIDEO]) {
   }
 }
 const needForce = (cur, force) => {
-  if (cur.protected && !force) throw new ModError(`${cur.name} is required by Paddock. Confirm to continue.`, 409, { needsConfirm: true });
+  if (cur.protected && !force) throw new ModError(`${cur.name} is required by Curb & Apex. Confirm to continue.`, 409, { needsConfirm: true });
 };
 
 export function disable(id, { force } = {}) {

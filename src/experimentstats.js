@@ -5,7 +5,7 @@
 // Principles (the plan's PL8 statistics rules):
 //   - never the best lap alone: the typical lap (median) of every counted lap, its spread (IQR) and the ~95 % interval
 //     of the median (src/stats.js summary().ci); the best lap is shown, labelled as not used
-//   - warm-up laps, invalid laps, slow laps (traffic, a mistake, an off: Paddock cannot tell which), laps on another or
+//   - warm-up laps, invalid laps, slow laps (traffic, a mistake, an off: Curb & Apex cannot tell which), laps on another or
 //     an unknown game version, laps recognised as another setup and laps in other conditions (PL4 compat.classify)
 //     are left out, each with its reason and count
 //   - "inconclusive" is a result: too few laps, a gap inside the noise, or one stint per setup
@@ -232,7 +232,7 @@ export function evaluate(exp, laps, ctx = {}) {
   } else if (A.noConditions > RULES.unknownShare * A.used || B.noConditions > RULES.unknownShare * B.used) {
     // OD-PL-46 refinement (review): a gap on laps whose conditions were not recorded is never a clean difference
     cmp.why = 'conditions';
-    cmp.text = `Inconclusive: ${quicker(cmp.lean)}'s typical lap was ${s3(cmp.deltaMs)} quicker, more than the noise, but the conditions were not recorded for most of the counted laps (A ${A.noConditions} of ${A.used}, B ${B.noConditions} of ${B.used}), so Paddock can't tell whether both setups were driven in the same conditions.`;
+    cmp.text = `Inconclusive: ${quicker(cmp.lean)}'s typical lap was ${s3(cmp.deltaMs)} quicker, more than the noise, but the conditions were not recorded for most of the counted laps (A ${A.noConditions} of ${A.used}, B ${B.noConditions} of ${B.used}), so Curb & Apex can't tell whether both setups were driven in the same conditions.`;
   } else {
     cmp.kind = 'difference'; cmp.faster = cmp.lean;
     cmp.text = `${quicker(cmp.faster)}'s typical lap was ${s3(cmp.deltaMs)} quicker (${A.used} and ${B.used} counted laps over ${A.stints} and ${B.stints} stints), more than the lap-to-lap noise. This is a difference in these laps; it suggests, but does not prove, that the setup caused it (see what else changed below).`;
@@ -253,9 +253,9 @@ export function evaluate(exp, laps, ctx = {}) {
     confounds.push({ key: 'learning', strong, text: `Learning: with the same setup your lap times ${slope < 0 ? 'came down' : 'went up'} by about ${s2(slope)} a lap (${s2(drift)} over the experiment)${strong ? ', which is of the size of the gap: part of the gap may be you, not the setup' : ''}.` });
   } else confounds.push({ key: 'learning', strong: false, text: 'Learning: not measurable yet (too few counted laps per setup).' });
   confounds.push({ key: 'tyres', strong: false, text: 'Tyres and fuel: tyre wear and fuel load per stint are not recorded. Start each stint on the same fuel and tyres where you can.' });
-  if (rows.some((r) => r.prov.sessionType === SESSION_RACE)) confounds.push({ key: 'traffic', strong: false, text: `Traffic: some laps are from race sessions. Paddock can't see traffic: laps over ${RULES.slowPct} % slow are left out, smaller losses stay in.` });
+  if (rows.some((r) => r.prov.sessionType === SESSION_RACE)) confounds.push({ key: 'traffic', strong: false, text: `Traffic: some laps are from race sessions. Curb & Apex can't see traffic: laps over ${RULES.slowPct} % slow are left out, smaller losses stay in.` });
   if (probe !== 'verified') confounds.push({ key: 'recognition', strong: false, text: probe === 'mismatch'
-    ? 'Setup recognition is marked as wrong, so laps count by your stints only: Paddock can\'t check you were on the right setup.'
+    ? 'Setup recognition is marked as wrong, so laps count by your stints only: Curb & Apex can\'t check you were on the right setup.'
     : 'Setup recognition is not checked against the game yet: laps count by your stints, and a lap recognised as the other setup is left out, but a wrong recognition can\'t be detected.' });
   if (!filter) confounds.push({ key: 'conditions', strong: false, text: 'Matched conditions are off: laps in other temperatures, weather, grip, aids or session types count too.' });
   else if (unknown.size) confounds.push({ key: 'conditions', strong: false, text: `Not recorded for some laps, so not matched: ${[...unknown].map(([k, n]) => `${k} (${plural(n, 'lap')})`).join(', ')}.` });
@@ -281,7 +281,7 @@ export function evaluate(exp, laps, ctx = {}) {
     expected.text = A.validity.of && B.validity.of ? `Valid laps B ${B.validity.valid} of ${B.validity.of} against A ${A.validity.valid} of ${A.validity.of}: ${leanWord(sh(B) > sh(A) ? true : sh(B) < sh(A) ? false : null)}. Descriptive only.` : 'No laps yet.';
   } else {
     expected.status = 'descriptive';
-    expected.text = 'Handling is judged from your own feedback by corner phase (below); Paddock does not measure it.';
+    expected.text = 'Handling is judged from your own feedback by corner phase (below); Curb & Apex does not measure it.';
   }
 
   const fb = feedbackSummary(ctx.feedback || []);

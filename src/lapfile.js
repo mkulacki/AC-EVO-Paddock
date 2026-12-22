@@ -33,7 +33,7 @@ const RANGE = {
   out: [0, 10], ok: [0, 1], kerb: [-10, 10],
   w0x: [-1e6, 1e6], w0z: [-1e6, 1e6], w1x: [-1e6, 1e6], w1z: [-1e6, 1e6], w2x: [-1e6, 1e6], w2z: [-1e6, 1e6], w3x: [-1e6, 1e6], w3z: [-1e6, 1e6],
 };
-const OTHER = [-1e9, 1e9]; // a channel this Paddock does not know (a newer one may add some): numbers, same length
+const OTHER = [-1e9, 1e9]; // a channel this Curb & Apex does not know (a newer one may add some): numbers, same length
 const WCH = ['i', 'm', 'o', 'c', 'p', 'b', 'nP', 'nC', 'nB', 's', 'a', 'r', 'l']; // car data per wheel (src/recorder.js)
 const BACKWARD_MS = 1000; // the lap clock never runs back; a value up to 1 s below the latest one is tolerated (frame timing)
 
@@ -81,10 +81,10 @@ export function parseLapFile(buf) {
   if (buf[0] === 0x1f && buf[1] === 0x8b) buf = gunzipLimited(buf, LIMITS.jsonBytes);
   else if (buf.length > LIMITS.jsonBytes) throw err('The file is too big', 413);
   let obj;
-  try { obj = JSON.parse(buf.toString('utf8').replace(/^﻿/, '')); } catch { throw err('Not a Paddock lap file (it is not readable JSON)'); }
-  if (!isObj(obj) || obj.format !== FORMAT) throw err('Not a Paddock lap file (.lap.gz exported from Paddock)');
+  try { obj = JSON.parse(buf.toString('utf8').replace(/^﻿/, '')); } catch { throw err('Not a Curb & Apex lap file (it is not readable JSON)'); }
+  if (!isObj(obj) || obj.format !== FORMAT) throw err('Not a Curb & Apex lap file (.lap.gz exported from Curb & Apex)');
   if (obj.version !== undefined && obj.version !== VERSION) {
-    throw err(typeof obj.version === 'number' && obj.version > VERSION ? 'This lap file was made by a newer Paddock: update Paddock first' : 'Unsupported lap file version');
+    throw err(typeof obj.version === 'number' && obj.version > VERSION ? 'This lap file was made by a newer Curb & Apex: update Curb & Apex first' : 'Unsupported lap file version');
   }
   const mt = obj.meta, data = obj.data;
   if (!isObj(mt)) throw err('The lap file has no lap details (meta)');

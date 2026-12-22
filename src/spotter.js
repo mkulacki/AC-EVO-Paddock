@@ -1,5 +1,5 @@
 // Audio brake spotter: counts down to the next brake (or lift) point of the HUD's reference lap,
-// "three, two, one, brake", and the open Paddock page plays it (voice clips or beeps).
+// "three, two, one, brake", and the open Curb & Apex page plays it (voice clips or beeps).
 // Timing is in seconds from the current speed, because metres go by too fast at racing speed.
 // Called from the 60 Hz telemetry loop with LiveHud.nextBrake().
 //

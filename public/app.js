@@ -1,4 +1,4 @@
-// AC EVO Paddock - browser app (no build step)
+// Curb & Apex - browser app (no build step)
 import { $, esc, api, post, fmt, prettyName, bindInfoTips } from './util.js';
 import { viewConsistency } from './consistency.js';
 import { viewSetupHistory } from './setuphistory.js';
@@ -116,7 +116,7 @@ async function restartPaddock(btn) {
       await fetch('/api/status', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(); });
       if (wentDown || Date.now() - t0 > 4000) return location.reload();
     } catch { wentDown = true; }
-    if (Date.now() - t0 > 60000) { btn.disabled = false; btn.textContent = label; alert('Paddock did not come back within a minute. Check its console or log.'); return; }
+    if (Date.now() - t0 > 60000) { btn.disabled = false; btn.textContent = label; alert('Curb & Apex did not come back within a minute. Check its console or log.'); return; }
     setTimeout(poll, 400);
   };
   setTimeout(poll, 600);
@@ -134,7 +134,7 @@ api('/api/status').then((s) => {
 });
 
 // A big red banner across every page while you are not signed in with Steam: laps don't reach the online leaderboards
-// until you are. "Sign in with Steam" starts the sign-in at once; "Dismiss" hides it only until Paddock starts again
+// until you are. "Sign in with Steam" starts the sign-in at once; "Dismiss" hides it only until Curb & Apex starts again
 // (kept against the server's start time, so it comes back at every start, also in a browser tab left open). It goes
 // away by itself once you sign in. Not in the demo.
 const STEAM_BAR_OFF = 'steamBar.dismissed';
@@ -151,7 +151,7 @@ async function steamBar() {
     <div class="steam-bar-txt"><b>You are not signed in with Steam</b>
       <span id="steamBarMsg">Your laps are NOT saved to the online leaderboards. Sign in once and your best laps count.</span></div>
     <button type="button" class="steam-bar-in" id="steamIn">Sign in with Steam</button>
-    <button type="button" class="steam-bar-x" id="steamDismiss" title="Hide this until Paddock starts again">Dismiss</button></div>`);
+    <button type="button" class="steam-bar-x" id="steamDismiss" title="Hide this until Curb & Apex starts again">Dismiss</button></div>`);
   document.getElementById('steamIn').addEventListener('click', async (e) => {
     const btn = e.currentTarget; btn.disabled = true;
     try {
@@ -172,23 +172,23 @@ window.addEventListener('hashchange', steamBar);
 window.addEventListener('focus', steamBar);
 setInterval(steamBar, 60e3);
 
-// a dot on the Mods tab while the Paddock HUD is missing or older than this Paddock's copy
+// a dot on the Mods tab while the Curb & Apex HUD is missing or older than this Curb & Apex's copy
 async function hudBadge() {
   let h; try { h = await api('/api/mods/hud'); } catch { return; }
   const a = document.querySelector('nav a[data-nav=mods]'); if (!a) return;
   a.querySelector('.nav-dot')?.remove();
-  if ((h.state === 'missing' && !h.removed) || h.state === 'outdated') a.insertAdjacentHTML('beforeend', `<span class="nav-dot" title="${h.state === 'missing' ? 'Paddock HUD not installed' : `Paddock HUD update: ${h.installed} → ${h.bundled}`}"></span>`);
+  if ((h.state === 'missing' && !h.removed) || h.state === 'outdated') a.insertAdjacentHTML('beforeend', `<span class="nav-dot" title="${h.state === 'missing' ? 'Curb & Apex HUD not installed' : `Curb & Apex HUD update: ${h.installed} → ${h.bundled}`}"></span>`);
 }
 hudBadge();
 setInterval(hudBadge, 60000);
 window.addEventListener('paddock:hud', hudBadge);
 
-// a dot on Settings while a newer Paddock is out (src/updates.js; checked once a day, if switched on)
+// a dot on Settings while a newer Curb & Apex is out (src/updates.js; checked once a day, if switched on)
 async function updateBadge() {
   let u; try { u = await api('/api/updates'); } catch { return; }
   const a = document.querySelector('nav a[data-nav=settings]'); if (!a) return;
   a.querySelector('.nav-dot')?.remove();
-  if (u.enabled && u.latest) a.insertAdjacentHTML('beforeend', `<span class="nav-dot" title="AC EVO Paddock ${esc(u.latest.version)} is out (Settings → Updates)"></span>`);
+  if (u.enabled && u.latest) a.insertAdjacentHTML('beforeend', `<span class="nav-dot" title="Curb & Apex ${esc(u.latest.version)} is out (Settings → Updates)"></span>`);
 }
 updateBadge();
 setInterval(updateBadge, 3600e3);
@@ -237,7 +237,7 @@ async function render() {
   const mine = cleanup; // this page's own list: if it finishes loading after you left, its timers and listeners are stopped below
   // loading: a thin bar along the top of the page while a page loads (shown only if it takes a moment)
   view.classList.add('busy');
-  const [path, query] = (location.hash.slice(1) || '/home').split('?'); // Paddock opens on Home; #/ is Sessions
+  const [path, query] = (location.hash.slice(1) || '/home').split('?'); // Curb & Apex opens on Home; #/ is Sessions
   view.classList.remove('sess-simple', 'more'); // the session page's Simple layout (public/reports.js)
   delete view.dataset.combo; // set by a page about one track + car (the combo bar below reads it)
   const params = new URLSearchParams(query || '');
@@ -290,7 +290,7 @@ async function render() {
   }
 }
 window.addEventListener('hashchange', render);
-// Paddock always opens on Home; the setup guide (#/welcome) never opens by itself (OD-PL-24 (c)): Home's empty state,
+// Curb & Apex always opens on Home; the setup guide (#/welcome) never opens by itself (OD-PL-24 (c)): Home's empty state,
 // Settings and Ctrl+K offer it.
 queueMicrotask(render); // after all module-level declarations are initialised
 

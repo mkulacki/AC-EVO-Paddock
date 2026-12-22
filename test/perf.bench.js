@@ -209,7 +209,7 @@ if (want('live')) {
   const end = Date.now() + LIVE_S * 1000;
   const pages = ['/api/overview', '/api/dashboard', '/api/development', '/api/status', '/api/hud'];
   let k = 0;
-  // a page load every 2 s (someone browsing Paddock while driving) plus the HUD's own reads
+  // a page load every 2 s (someone browsing Curb & Apex while driving) plus the HUD's own reads
   while (Date.now() < end) { await get(pages[k++ % pages.length]).catch(() => {}); await new Promise((r) => setTimeout(r, 2000)); }
   const perfNow = JSON.parse(await get('/api/diagnostics/perf'));
   server.kill();

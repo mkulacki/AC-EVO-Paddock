@@ -1,13 +1,13 @@
-// Installs the community ACE UI App Loader (github.com/dreasgrech/ACEUIAppLoader, MIT) that the Paddock HUD
-// runs in, so the player has nothing to download or copy. Its unmodified release zips ship with Paddock in
+// Installs the community ACE UI App Loader (github.com/dreasgrech/ACEUIAppLoader, MIT) that the Curb & Apex HUD
+// runs in, so the player has nothing to download or copy. Its unmodified release zips ship with Curb & Apex in
 // mod/ACEUIAppLoader (loader.json says which loader version and which game version they are).
 //
-// Paddock manages the loader: whenever the game is closed and the game version is the one the bundled loader
+// Curb & Apex manages the loader: whenever the game is closed and the game version is the one the bundled loader
 // was built for, a missing loader, or any loader that is not the bundled one (normal or alternate build), is
 // replaced with the bundled one, and stray copies ("ACEUIAppLoader (1).kspkg") that could win over it are
 // deleted. A loader the player disabled or deleted in the Mods tab is not put back automatically.
 // When the game version does not match, nothing is touched: the loader is built for one game version, and a
-// newer Paddock (with a newer loader) is needed. The Game and Mods tabs say so.
+// newer Curb & Apex (with a newer loader) is needed. The Game and Mods tabs say so.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -50,7 +50,7 @@ export function status() {
   else state = variant === 'other' ? 'other' : 'current';
   return { state, installed: present, variant, bundled: b?.version ?? null, builtFor: b?.game ?? null, game,
     gameMatch: game && b ? game === b.game : null,
-    // the game is older than the loader (Steam has not updated it yet): update the game, not Paddock
+    // the game is older than the loader (Steam has not updated it yet): update the game, not Curb & Apex
     gameBehind: !!(game && b && game !== b.game && game.localeCompare(b.game, 'en', { numeric: true }) < 0), strays: strays(), removed: fs.existsSync(REMOVED_FLAG), autoError: lastAuto.error, url: LOADER_URL };
 }
 
@@ -58,9 +58,9 @@ export function install({ force = false } = {}) {
   if (!fs.existsSync(ACE)) throw new LoaderError(`Not found: ${ACE}. Start AC EVO once so it creates its Saved Games folder.`, 404);
   if (!force && isRunningNow()) throw new LoaderError('AC EVO is running. Close the game first: replacing mod files while it runs can crash it.', 409);
   const b = bundle();
-  if (!b) throw new LoaderError(`The ACE UI App Loader is missing from this Paddock (${SRC}).`, 500);
+  if (!b) throw new LoaderError(`The ACE UI App Loader is missing from this Curb & Apex (${SRC}).`, 500);
   const game = gameVersion();
-  if (game && game !== b.game) throw new LoaderError(`The ACE UI App Loader in this Paddock (${b.version}) is built for AC EVO ${b.game}, but the game is ${game}. Update Paddock, or install the matching loader from ${LOADER_URL}.`, 409);
+  if (game && game !== b.game) throw new LoaderError(`The ACE UI App Loader in this Curb & Apex (${b.version}) is built for AC EVO ${b.game}, but the game is ${game}. Update Curb & Apex, or install the matching loader from ${LOADER_URL}.`, 409);
   const zipFile = path.join(SRC, b.variants.normal.zip);
   for (const e of zip.list(zipFile)) {
     if (e.dir) continue;
@@ -88,7 +88,7 @@ export function setRemoved(on) {
   try { if (on) fs.writeFileSync(REMOVED_FLAG, String(Date.now())); else fs.rmSync(REMOVED_FLAG, { force: true }); } catch { /* data folder not writable */ }
 }
 
-// called from hudinstall.autoUpdate: at start, every 15 s while Paddock runs, and right before it starts the game
+// called from hudinstall.autoUpdate: at start, every 15 s while Curb & Apex runs, and right before it starts the game
 export function autoUpdate(why = 'check') {
   let s;
   try {

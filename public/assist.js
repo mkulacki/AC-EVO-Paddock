@@ -1,4 +1,4 @@
-// PL9 kill switch, the page side: one switch for the Paddock HUD and every cue (src/assist.js).
+// PL9 kill switch, the page side: one switch for the Curb & Apex HUD and every cue (src/assist.js).
 // The sidebar button shows the state and flips it; Alt+Q and Ctrl+K → "HUD and cues" do the same; Settings has it too.
 // Every change, wherever it was made (tray menu, global shortcut, another tab), arrives as an "assist" event.
 import { api, post } from './util.js';
@@ -14,8 +14,8 @@ function show() {
   b.setAttribute('aria-pressed', String(off));
   // the sidebar's Live switches sit above it: this one holds the HUD, the overlay's data and every cue off at once
   b.querySelector('.lbl').textContent = off ? 'All OFF: switch on' : 'All off';
-  b.title = off ? 'The Paddock HUD (in game and overlay) and the spotter cues are all held off. Click (or Alt+Q) to bring back what the switches above say.'
-    : 'Switch the Paddock HUD (in game and overlay) and every spotter cue off at once, whatever the switches above say (Alt+Q)';
+  b.title = off ? 'The Curb & Apex HUD (in game and overlay) and the spotter cues are all held off. Click (or Alt+Q) to bring back what the switches above say.'
+    : 'Switch the Curb & Apex HUD (in game and overlay) and every spotter cue off at once, whatever the switches above say (Alt+Q)';
   window.dispatchEvent(new CustomEvent('paddock:assist', { detail: { off } }));
 }
 

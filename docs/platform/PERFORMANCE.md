@@ -1,11 +1,11 @@
 # Recording performance (PL3)
 
-How fast Paddock records and how long its bigger jobs take, measured on the mock telemetry source with seeded data.
+How fast Curb & Apex records and how long its bigger jobs take, measured on the mock telemetry source with seeded data.
 Numbers before and after the PL3 changes, the budgets they are held to, and how to measure again.
 
 > **Not verified here:** real shared-memory timing (the game's update rate, `koffi` read cost, Windows scheduling while
 > AC EVO runs), behaviour in game, and slower PCs. Everything below comes from `--mock` and synthetic laps on one
-> development PC. The mock produces frames on demand, so it cannot show frames the game publishes and Paddock misses
+> development PC. The mock produces frames on demand, so it cannot show frames the game publishes and Curb & Apex misses
 > for reasons outside its own event loop.
 
 ## Method
@@ -34,7 +34,7 @@ Numbers before and after the PL3 changes, the budgets they are held to, and how 
 - **Machine:** Windows 10 Pro 22H2, Node 22.23.4 (the Electron app ships Node 24.22.2). One run per table; two full runs of the
   baseline differed by under 5 % on the long times (e.g. Laps page cold at 5,000 laps 35.1 s vs 36.1 s) and up to
   ~20 % on single-digit milliseconds. The numbers are indicative, not a specification of the user's PC.
-- **In the app:** `src/perf.js` keeps the same kind of numbers while Paddock runs (Settings → Diagnostics, or
+- **In the app:** `src/perf.js` keeps the same kind of numbers while Curb & Apex runs (Settings → Diagnostics, or
   `GET /api/diagnostics/perf`): tick interval and tick work histograms, late ticks, an estimate of missed frames,
   stalls (> 250 ms), event-loop delay (`perf_hooks.monitorEventLoopDelay`, 10 ms resolution), lap save / lap events /
   HUD reference load times, failures of the HUD reference load, the 20 most recent slow requests (≥ 50 ms, by route,
@@ -134,7 +134,7 @@ unverified against real shared memory (whether the game's own update rate makes 
 
 ## Game update rate (TL1)
 
-Paddock reads shared memory 60 times a second. The game's physics `packetId` counts its own physics steps, so `src/rateprobe.js` works out the game's real update rate from the counter's climb per second (and the graphics block's from its own counter), plus the share of the game's steps a 60 Hz read sees. After 30 s of driving the measurement is shown in Integration health, the check drive and Diagnostics, and remembered in `settings.json` (`telemetryRates`, with the game version).
+Curb & Apex reads shared memory 60 times a second. The game's physics `packetId` counts its own physics steps, so `src/rateprobe.js` works out the game's real update rate from the counter's climb per second (and the graphics block's from its own counter), plus the share of the game's steps a 60 Hz read sees. After 30 s of driving the measurement is shown in Integration health, the check drive and Diagnostics, and remembered in `settings.json` (`telemetryRates`, with the game version).
 
 - **Measured:** not yet on a real AC EVO run (needs a drive). The mock car counts 1 step per read × its speed-up.
 - **Decision TD1:** record faster than 60 Hz only if the probe shows ≥ 100 Hz and a 60 Hz read sees under 80 % of the steps; then only pedals, steering, speed and G (TL1b). Until it is measured, recording stays at 60 Hz.
