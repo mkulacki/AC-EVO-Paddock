@@ -2,7 +2,7 @@
  * Curb & Apex HUD -- stylesheet (0.19.0: look A, the delta panel at the top centre, slanted). Linked after the stock HUD CSS in
  * game, so --font-family-main is the game's (Rajdhani). Cohtml-safe: flex/block only, no grid, no gap, no var()
  * fallbacks; per-frame changes are transforms, text and classes.
- * Green #2fd36b = time gained, red #ff2b2e = time lost, amber = the corner cue, purple = all-time best, lime = Curb & Apex.
+ * Green #2fd36b = time gained, red #ff2b2e = time lost, amber = the corner cue, purple = all-time best, cyan = Curb & Apex.
  * Size (font-size) and panel background (background-color) are set inline from Curb & Apex's settings; every size here
  * is in em so the whole HUD scales with it. The mode gives the root th-mode-push | learn | race | focus.
  */
@@ -252,13 +252,13 @@ body.hide-hud .ace-trainerhud {
     margin-top: 0.2em;
 }
 
-/* lap number: the lime block */
+/* lap number: the cyan block */
 .ace-trainerhud .th-lapbox {
     align-items: center;
     min-width: 2.2em;
     padding: 0 0.7em;
-    background-color: #c8ff1e;
-    color: #0b0e05;
+    background-color: #00e5ff;
+    color: #0c0f14;
     border-right: 0;
 }
 
@@ -865,15 +865,15 @@ body.hide-hud .ace-trainerhud-board {
     text-align: right;
 }
 
-/* you: lime, like Curb & Apex */
+/* you: cyan, like Curb & Apex */
 .ace-trainerhud-board .tb-row.tb-me {
-    background-color: rgba(200, 255, 30, 0.14);
-    border-left-color: #c8ff1e;
+    background-color: rgba(0, 229, 255, 0.14);
+    border-left-color: #00e5ff;
 }
 
 .ace-trainerhud-board .tb-row.tb-me .tb-pos,
 .ace-trainerhud-board .tb-row.tb-me .tb-name {
-    color: #d4ff4a;
+    color: #5ceeff;
 }
 
 /* the drivers next to you: faster (red, still to beat) and slower (green, beaten) */
@@ -932,7 +932,7 @@ body.hide-hud .ace-trainerhud-board {
 
 .ace-trainerhud .th-main {
     transform: skewX(-12deg);
-    border-left: 0.4em solid #c8ff1e;
+    border-left: 0.4em solid #00e5ff;
     border-right: 0.4em solid #ff2b2e;
     border-radius: 0.45em;
     overflow: hidden;
@@ -953,7 +953,7 @@ body.hide-hud .ace-trainerhud-board {
 }
 
 .ace-trainerhud .th-label {
-    color: #c8ff1e;
+    color: #00e5ff;
 }
 
 .ace-trainerhud .th-chip {

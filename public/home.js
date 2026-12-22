@@ -155,7 +155,7 @@ function heroHtml(d) {
   </section>`;
 }
 
-// the track from your best lap's positions: a dark road, the lime line drawing itself in, a dot lapping it
+// the track from your best lap's positions: a dark road, the cyan line drawing itself in, a dot lapping it
 function outlineSvg(o) {
   if (!o?.points?.length) return '';
   const [sx, sy] = o.points[0], [ex, ey] = o.points.at(-1);

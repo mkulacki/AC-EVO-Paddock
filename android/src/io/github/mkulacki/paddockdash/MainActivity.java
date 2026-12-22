@@ -61,7 +61,7 @@ public class MainActivity extends Activity implements Discovery.Listener {
     static final int DEFAULT_PORT = 8090;
     private static final Pattern HOST = Pattern.compile("^[0-9A-Za-z.-]{1,253}(:[0-9]{1,5})?$");
     private static final Pattern CODE = Pattern.compile("^[A-Za-z0-9_-]{16,64}$");
-    private static final int BG = 0xff0b0d10, CELL = 0xff1d2128, TEXT = 0xffeceeea, MUTED = 0xff8a918e, LIME = 0xffc8ff1e, INK = 0xff0b0e05;
+    private static final int BG = 0xff0b0d10, CELL = 0xff1d2128, TEXT = 0xffeceeea, MUTED = 0xff8a918e, ACCENT = 0xff00e5ff, INK = 0xff0c0f14;
     private static final long CHECK_MS = 5000, RETRY_MS = 4000;
 
     private SharedPreferences prefs;
@@ -356,7 +356,7 @@ public class MainActivity extends Activity implements Discovery.Listener {
         box.setOrientation(LinearLayout.VERTICAL);
         col.addView(box, new LinearLayout.LayoutParams(Math.min(dp(560), getResources().getDisplayMetrics().widthPixels - 2 * pad), ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView title = text("Curb & Apex dash", 28, LIME);
+        TextView title = text("Curb & Apex dash", 28, ACCENT);
         title.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC));
         box.addView(title);
         status = text("", 18, TEXT);
@@ -458,7 +458,7 @@ public class MainActivity extends Activity implements Discovery.Listener {
         b.setTextColor(primary ? INK : TEXT);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(12));
-        bg.setColor(primary ? LIME : CELL);
+        bg.setColor(primary ? ACCENT : CELL);
         b.setBackground(bg);
         b.setPadding(dp(18), dp(12), dp(18), dp(12));
         b.setStateListAnimator(null);

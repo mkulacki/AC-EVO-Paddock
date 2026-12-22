@@ -610,7 +610,7 @@ test('Home: the last session as the hero, one "Your next session" card with the 
   assert.match(await js("document.querySelector('.nx-step .info').getAttribute('aria-label')"), /^Why: \S/);
   const href = await js('document.querySelector(\'.nx-step a[href^="#/"]\').getAttribute(\'href\')');
   assert.match(href, /^#\/(compare|race|progress|report)/);
-  // only one main (lime) action on Home above the records table
+  // only one main (cyan) action on Home above the records table
   assert.equal(await js("document.querySelectorAll('.hero button.primary, .nx button.primary').length"), 1);
   // the (i) opens its explanation on keyboard focus, and Escape closes it
   await js("document.querySelector('.nx-step .info').focus(); 1");

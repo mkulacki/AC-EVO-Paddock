@@ -2,7 +2,7 @@
 <resources>
     <style name="Dash" parent="android:Theme.Material.NoActionBar.Fullscreen">
         <item name="android:windowBackground">@color/bg</item>
-        <item name="android:colorAccent">@color/lime</item>
+        <item name="android:colorAccent">@color/accent</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
     </style>

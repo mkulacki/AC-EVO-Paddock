@@ -258,7 +258,7 @@ let padActs = new Map();
 function drawPaddock() {
   const tiles = padTiles();
   padActs = new Map(tiles.map((x) => [x.id, x.act]));
-  // switches: dark keys with a status light; one-shot actions: Curb & Apex's lime
+  // switches: dark keys with a status light; one-shot actions: Curb & Apex's cyan
   $('#padGrid').innerHTML = tiles.map((x) => {
     const sw = 'on' in x;
     const cls = sw ? `t-key sw${x.on ? ' on' : ''}${x.warn ? ' warn' : ''}` : 't-paddock';

@@ -6,7 +6,8 @@ All notable changes to Curb & Apex (AC EVO Paddock until 0.13). Newest first.
 
 ### New name: Curb & Apex
 - **AC EVO Paddock is now Curb & Apex.** Only the name changed: your laps, settings, setups, sign-in and paired tablets stay as they are. The program is now `Curb and Apex.exe`. To update, put the new files next to your existing `data\` folder and delete the old `AC EVO Paddock.exe`.
-- The in-game HUD (0.19.1) and the tablet app (1.0.2) carry the new name.
+- **New logo and colours:** a curb "C", an apex "A" and a telemetry line. Cyan replaces lime everywhere: app, in-game HUD, tablet dash and icons. Mod badges are pink now, so they don't look like the new main colour.
+- The in-game HUD (0.19.2) and the tablet app (1.0.3) carry the new name and look.
 
 ## 0.13.0-beta.1
 

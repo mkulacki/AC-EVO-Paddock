@@ -7,7 +7,7 @@
 
 :root {
   --bg: #0b0d10; --cell: #15181d; --cell-2: #1d2128; --line: rgba(255, 255, 255, 0.08);
-  --text: #eceeea; --muted: #8a918e; --accent: #c8ff1e; --on-accent: #0b0e05;
+  --text: #eceeea; --muted: #8a918e; --accent: #00e5ff; --on-accent: #0c0f14;
   --good: #2bd27a; --bad: #ff505f; --warn: #f5c518; --best: #b072ff; --blue: #4c9bff;
   --gap: max(6px, 1.1vmin); --r: max(8px, 1.4vmin);
 }
