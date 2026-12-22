@@ -46,6 +46,7 @@ export async function viewTrack(view, params, cleanup) {
       <div><h1 style="margin:0">${esc(t.name)} <span class="muted">${esc(l.name)}</span></h1>
         <div class="muted">${esc([t.countryName || t.country, t.region].filter(Boolean).join(', '))}</div></div>
       <span class="spacer"></span>
+      <a href="#/guide?track=${encodeURIComponent(t.id)}&layout=${encodeURIComponent(l.key)}"><button title="Braking points, gears and speeds for a car you have not driven here yet">Track guide</button></a>
       ${t.layouts.length > 1 ? `<select id="tlayout">${t.layouts.map((x) => `<option value="${esc(x.key)}" ${x.key === l.key ? 'selected' : ''}>${esc(x.name)}, ${km(x.lengthM)}</option>`).join('')}</select>` : ''}</div>
     <div class="track-detail">
       <div class="card"><div class="row"><h2 style="margin:0">Track map</h2><span class="spacer"></span>

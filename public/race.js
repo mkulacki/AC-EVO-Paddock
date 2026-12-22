@@ -308,6 +308,7 @@ export async function viewRace(view, cleanup, params = new URLSearchParams()) {
     if (seq !== recSeq || !$('#rRecord')) return;
     const tile = (k, v, hi) => `<div class="spec${hi ? ' hi' : ''}"><div class="k">${k}</div><div class="v">${v}</div></div>`;
     $('#rRecord').innerHTML = !r.laps ? '<div class="row"><span class="badge accent">New combo</span><span class="muted" style="font-size:13px">You have not driven this car here yet.</span></div>'
+        + `<p style="margin:8px 0 0"><a href="#/guide?${new URLSearchParams({ track: st.track.id, layout: st.track.layout || '', car: st.car.id || '' })}">Track guide</a> <span class="muted">braking points, gears and speeds to start with</span></p>`
       : `<div class="record">${tile('Your best', fmt(r.bestMs), true)}${tile('Ideal', fmt(r.idealMs))}${tile('Laps', r.laps)}${tile('Last driven', `<span style="font-size:14px">${ago(r.lastAt)}</span>`)}</div>
         ${r.bestMs && r.idealMs ? `<div class="muted" style="font-size:12px">${((r.bestMs - r.idealMs) / 1000).toFixed(3)} s on the table: your best corners put together.${r.comboKey ? ` <a href="#/progress?combo=${encodeURIComponent(r.comboKey)}">Progress</a>` : ''}</div>` : ''}`;
   }

@@ -45,7 +45,7 @@ test('v2 -> v3 (and on to v4, PL8): one copy first, data kept, only the drill_ev
   assert.equal(db.coachMessages({ track: 'trk', layout: 'gp', car: 'car' }).length, 1);
   const after = tableInfo(db.raw);
   for (const [t, cols] of Object.entries(before)) assert.equal(after[t], cols, `table ${t} unchanged`);
-  assert.deepEqual(Object.keys(after).filter((t) => !(t in before)).sort(), ['corner_names', 'drill_events', 'experiment_entries', 'setup_experiments']);
+  assert.deepEqual(Object.keys(after).filter((t) => !(t in before)).sort(), ['corner_names', 'drill_events', 'experiment_entries', 'lap_incidents', 'setup_experiments']);
   assert.equal(db.blocked, null);
 });
 

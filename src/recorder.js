@@ -4,6 +4,7 @@ import * as db from './db.js';
 import { STATUS } from './shm.js';
 import { perf } from './perf.js';
 import { checkLap } from './gcalc.js';
+import { lapError } from './errormap.js';
 
 const CH = ['t', 'd', 'spd', 'thr', 'brk', 'str', 'gear', 'rpm', 'x', 'z', 'glat', 'glon',
   // track-limit data from EVO: tyres beyond limits, lap still valid, kerb vibration, tyre contact points (FL, FR, RL, RR)
@@ -150,6 +151,15 @@ export class Recorder extends EventEmitter {
     perf.time('lapEvents', () => this.emit('lap', { id, ...meta, data: undefined, timing, gcheck }));
   }
 
+  /**
+   * A lap that will not be finished: only the place and speed of its first error is kept, for the error map. When the
+   * driver leaves the session, coming to a stop is no error: they may just have parked.
+   */
+  cutShort(lap, f, leaving = false) {
+    if (!lap.full || lap.pit || this.state.paused || db.blocked) return;
+    try { const e = lapError(lap.buf); if (e && !(leaving && e.kind === 'stop')) db.addIncident(this.session, e, f.trackLength); } catch (err) { console.log(`[recorder] error of a cut lap not kept: ${err.message}`); }
+  }
+
   onFrame(f) {
     const now = Date.now();
     this.state.lastFrameAt = now;
@@ -193,6 +203,7 @@ export class Recorder extends EventEmitter {
         this.lap = this.newLap(f, true);
       } else {
         this.lap.done = 'discarded';
+        this.cutShort(this.lap, prev);
         this.emit('discarded', { reason: 'restart' });
         this.lap = this.newLap(f, f.lapTimeMs < 3000);
       }
@@ -204,6 +215,7 @@ export class Recorder extends EventEmitter {
 
   endSession() {
     if (this.pending && this.prev) this.finalize(this.pending.lap, this.pending.candidate, this.prev);
+    if (this.lap && this.prev) this.cutShort(this.lap, this.prev, true);
     this.pending = null; this.lap = null; this.prev = null;
     if (this.session) this.emit('sessionEnd', this.session);
     this.session = null;

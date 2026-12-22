@@ -225,6 +225,17 @@ export function setBrakeMarks(track, layout, car, marks) {
   } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 
+// ---------------------------------------------------------------- laps cut short (error map)
+// A lap ended by a restart or by leaving the session is not saved; only where and how it first went wrong is
+// (src/errormap.js lapError): kind 'limits' or 'stop', d = metres from the line, kmh = speed there.
+db.exec(`CREATE TABLE IF NOT EXISTS lap_incidents (
+  id INTEGER PRIMARY KEY, track TEXT, layout TEXT, car TEXT, at INTEGER, kind TEXT, d REAL, x REAL, z REAL, kmh INTEGER, track_length REAL
+);
+CREATE INDEX IF NOT EXISTS lap_incidents_combo ON lap_incidents(track, layout, car);`);
+export const addIncident = (c, e, trackLength) => db.prepare('INSERT INTO lap_incidents (track, layout, car, at, kind, d, x, z, kmh, track_length) VALUES (?,?,?,?,?,?,?,?,?,?)')
+  .run(c.track, c.layout, c.car, Date.now(), e.kind, e.d, e.x, e.z, e.kmh, trackLength ?? null);
+export const incidentsFor = (track, layout, car) => db.prepare('SELECT * FROM lap_incidents WHERE track = ? AND layout = ? AND car = ? ORDER BY at').all(track, layout, car);
+
 // ---------------------------------------------------------------- setups per lap, conditions, reports
 export function saveSnapshot(hash, values) { db.prepare('INSERT OR IGNORE INTO setup_snapshots (hash, data) VALUES (?, ?)').run(hash, JSON.stringify(values)); }
 export const getSnapshot = (hash) => { const r = db.prepare('SELECT data FROM setup_snapshots WHERE hash = ?').get(hash); return r ? JSON.parse(r.data) : null; };

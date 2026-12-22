@@ -1,6 +1,8 @@
 // Curb & Apex - browser app (no build step)
 import { $, esc, api, post, fmt, prettyName, bindInfoTips } from './util.js';
 import { viewConsistency } from './consistency.js';
+import { viewErrors } from './errors.js';
+import { viewGuide } from './guide.js';
 import { viewSetupHistory } from './setuphistory.js';
 import { viewExperiments, viewExperiment } from './experiments.js';
 import { viewCoach } from './coach.js';
@@ -210,8 +212,8 @@ drawMode();
 // One bar across the pages about one track + car: back to that card on Sessions, and the other pages of the same combo,
 // so you can go from Analysis to Consistency without going back. A page that picks its combo itself (Analysis and
 // Progress open the newest when none is given) says which in view.dataset.combo; otherwise the address's combo= is used.
-const COMBO_PAGES = [['analysis', 'Analysis'], ['consistency', 'Consistency'], ['progress', 'Progress'], ['setuphistory', 'Setup history'], ['coach', 'Coach']];
-const COMBO_TAB = { analysis: 'analysis', consistency: 'consistency', progress: 'progress', setuphistory: 'setuphistory', experiments: 'setuphistory', coach: 'coach' };
+const COMBO_PAGES = [['analysis', 'Analysis'], ['consistency', 'Consistency'], ['errors', 'Error map'], ['progress', 'Progress'], ['setuphistory', 'Setup history'], ['coach', 'Coach']];
+const COMBO_TAB = { analysis: 'analysis', consistency: 'consistency', errors: 'errors', progress: 'progress', setuphistory: 'setuphistory', experiments: 'setuphistory', coach: 'coach' };
 function comboBar(route, params) {
   const on = COMBO_TAB[route];
   const key = on && (view.dataset.combo || params.get('combo'));
@@ -242,8 +244,8 @@ async function render() {
   delete view.dataset.combo; // set by a page about one track + car (the combo bar below reads it)
   const params = new URLSearchParams(query || '');
   const prevRoute = currentRoute;
-  currentRoute = { '/home': 'home', '/compare': 'compare', '/settings': 'settings', '/consistency': 'consistency', '/setuphistory': 'setuphistory', '/experiments': 'experiments', '/experiment': 'experiment', '/coach': 'coach', '/development': 'development', '/progress': 'progress', '/analysis': 'analysis', '/game': 'game', '/mods': 'mods', '/race': 'race', '/setups': 'setups', '/tracks': 'tracks', '/track': 'track', '/cars': 'cars', '/car': 'car', '/report': 'report', '/leaderboard': 'leaderboard', '/welcome': 'welcome', '/tabletdash': 'tabletdash', '/workbench': 'workbench' }[path] || 'laps';
-  const navKey = currentRoute === 'track' ? 'tracks' : currentRoute === 'car' ? 'cars' : currentRoute === 'experiments' || currentRoute === 'experiment' ? 'setups' : ['home', 'settings', 'game', 'mods', 'tabletdash', 'race', 'setups', 'tracks', 'cars', 'development', 'leaderboard', 'welcome'].includes(currentRoute) ? currentRoute : 'laps';
+  currentRoute = { '/home': 'home', '/compare': 'compare', '/settings': 'settings', '/consistency': 'consistency', '/errors': 'errors', '/guide': 'guide', '/setuphistory': 'setuphistory', '/experiments': 'experiments', '/experiment': 'experiment', '/coach': 'coach', '/development': 'development', '/progress': 'progress', '/analysis': 'analysis', '/game': 'game', '/mods': 'mods', '/race': 'race', '/setups': 'setups', '/tracks': 'tracks', '/track': 'track', '/cars': 'cars', '/car': 'car', '/report': 'report', '/leaderboard': 'leaderboard', '/welcome': 'welcome', '/tabletdash': 'tabletdash', '/workbench': 'workbench' }[path] || 'laps';
+  const navKey = currentRoute === 'track' || currentRoute === 'guide' ? 'tracks' : currentRoute === 'car' ? 'cars' : currentRoute === 'experiments' || currentRoute === 'experiment' ? 'setups' : ['home', 'settings', 'game', 'mods', 'tabletdash', 'race', 'setups', 'tracks', 'cars', 'development', 'leaderboard', 'welcome'].includes(currentRoute) ? currentRoute : 'laps';
   if (navKey === 'laps') document.querySelector('nav a[data-nav=laps] .nav-dot')?.remove();
   if (navKey === 'development') document.querySelector('nav a[data-nav=development] .nav-dot')?.remove();
   document.querySelectorAll('nav a[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === navKey));
@@ -263,6 +265,8 @@ async function render() {
     else if (currentRoute === 'track') await viewTrack(view, params, mine);
     else if (currentRoute === 'compare') await viewCompare(view, params, mine, { hasKey: status.hasKey });
     else if (currentRoute === 'consistency') await viewConsistency(view, params, mine);
+    else if (currentRoute === 'errors') await viewErrors(view, params);
+    else if (currentRoute === 'guide') await viewGuide(view, params);
     else if (currentRoute === 'progress') await viewProgress(view, params, mine);
     else if (currentRoute === 'analysis') await viewAnalysis(view, params);
     else if (currentRoute === 'setuphistory') await viewSetupHistory(view, params, mine);

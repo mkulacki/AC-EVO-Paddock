@@ -59,7 +59,7 @@ const json = async (p) => JSON.parse(await get(p));
 
 test('the page loads with its title', async () => {
   assert.match(await get('/'), /<title>Curb & Apex<\/title>/);
-  for (const m of ['app', 'palette', 'sessions', 'compare', 'game', 'settingspage', 'system', 'util', 'setups', 'setupeditor', 'carsetup']) await get(`/${m}.js`);
+  for (const m of ['app', 'palette', 'sessions', 'compare', 'game', 'settingspage', 'system', 'util', 'setups', 'setupeditor', 'carsetup', 'errors', 'guide', 'trackmap']) await get(`/${m}.js`);
   await get('/style.css');
   await get('/vendor/uplot/uPlot.iife.min.js');
 });
@@ -71,7 +71,7 @@ test('read-only API routes answer', async () => {
   const q = new URLSearchParams({ track: c.track, layout: c.layout, car: c.car });
   const sid = o.sessions[0].id;
   for (const p of ['/api/status', '/api/settings', '/api/reports', '/api/game', '/api/race/status', '/api/hud', '/api/setups/meta',
-    `/api/consistency?${q}`, `/api/progress?${q}`, `/api/setuphistory?${q}`, `/api/compare?laps=${c.bestLapId}&ref=ideal`, `/api/report?session=${sid}`,
+    `/api/errormap?${q}`, `/api/guide?${q}`, `/api/consistency?${q}`, `/api/progress?${q}`, `/api/setuphistory?${q}`, `/api/compare?laps=${c.bestLapId}&ref=ideal`, `/api/report?session=${sid}`,
     `/api/carreport?session=${sid}`, `/api/ai/summary?lap=${c.bestLapId}&ref=ideal`]) await json(p);
   // setup history: the mock laps have no setup recorded, a diff of one entry with itself compares nothing,
   // and the mock car/track are not in the game's catalogue (no combos)

@@ -59,6 +59,7 @@ async function sources() {
     const key = encodeURIComponent(c.key);
     items.push({ kind: 'Progress', label: name, hint: `${c.laps} laps`, href: `#/progress?combo=${key}` });
     if (c.validLaps >= 2) items.push({ kind: 'Consistency', label: name, href: `#/consistency?combo=${key}` });
+    items.push({ kind: 'Error map', label: name, hint: 'Where your laps go wrong', href: `#/errors?combo=${key}` });
     if (c.validLaps >= 1) items.push({ kind: 'Analysis', label: name, hint: 'Where to gain time, corner by corner', href: `#/analysis?combo=${key}` });
     items.push({ kind: 'Setup history', label: name, href: `#/setuphistory?combo=${key}` });
     items.push({ kind: 'Setup experiments', label: name, hint: 'A/B stints of two setups', href: `#/experiments?combo=${key}` });

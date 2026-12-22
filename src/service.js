@@ -62,6 +62,26 @@ export function trackModel(track, layout) {
   }
   return modelCache.get(key);
 }
+// Where a layout's timing line is when the game's data does not say (src/trackdata.js startSource): the start of the
+// first timed lap seen there, kept in the database.
+const startKey = (id, layout) => `trackstart|${id}|${layout}`;
+trackdata.setStartSource((id, layout) => {
+  try { const kept = JSON.parse(db.getMeta(startKey(id, layout))); if (kept) return kept; } catch { /* look at the laps */ }
+  const l = db.listLaps().find((x) => { const h = trackdata.find(x.track, x.layout); return h?.track.id === id && h.layout.key === layout; });
+  const b = l && db.getLap(l.id)?.data;
+  if (!b?.d?.length) return null;
+  const start = { x: b.x[0], z: b.z[0], d: b.d[0] };
+  db.setMeta(startKey(id, layout), JSON.stringify(start));
+  return start;
+});
+/** A timed lap started here (x, z, d metres past the line): settles the start of a layout that has none. */
+export function learnStart({ track, layout }, start) {
+  const m = trackModel(track, layout);
+  if (!m || m.startKnown) return;
+  db.setMeta(startKey(m.trackId, trackdata.find(track, layout).layout.key), JSON.stringify(start));
+  trackdata.forget(m.trackId, trackdata.find(track, layout).layout.key);
+  invalidate();
+}
 function comboLength(meta) {
   // all laps of a combo share one grid; use the length of the best own lap (or the lap itself)
   const laps = db.lapsForCombo(meta.track, meta.layout, meta.car, false);

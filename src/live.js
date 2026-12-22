@@ -9,6 +9,8 @@ import { STATUS } from './shm.js';
 import * as cars from './cars.js';
 import * as settings from './settings.js';
 import * as marks from './brakemarks.js';
+import * as guide from './guide.js';
+import * as errormap from './errormap.js';
 import { perf } from './perf.js';
 import { summary as statSummary } from './stats.js';
 import { RULES as ANALYSIS_RULES } from './opportunities.js';
@@ -197,6 +199,7 @@ export class LiveHud {
 
     // new lap: close the corner that ended at the line, and the last sector
     if (!this.cur || this.cur.lap !== lap) {
+      if (this.rec.session) svc.learnStart(this.rec.session, { x: b.x[0], z: b.z[0], d: b.d[0] });
       if (this.cur && ref) this.closeCorner(this.cur, ref, this.cur.lastD, this.cur.lastT, true);
       if (this.cur) { this.closeSectors(this.cur, f); this.prevCorners = this.cur.corners; }
       this.cur = { lap, cross: new Map([[0, 0]]), lastD: null, lastT: null, k: 0, sk: 0, secs: [], secStart: 0, corners: [] };
@@ -340,7 +343,8 @@ export class LiveHud {
   nextBrake() {
     const f = this.frame, lap = this.rec.lap;
     if (this.rec.state.status !== 'live' || !f || !lap?.full || f.inPit || !this.rec.session) return null;
-    if (settings.spotterConfig().points === 'mine') return this.nextMark();
+    const list = this.markList();
+    if (list) return this.nextMark(list);
     if (!this.delta) return null;
     const refs = this.loadRefs(), ref = refs?.[this.mode];
     if (!ref || !refs.corners?.length) return null;
@@ -353,11 +357,34 @@ export class LiveHud {
       inM: bp - d, speedMs: (f.speed || 0) / 3.6, dropKmh: (m.entrySpeed ?? 0) - (m.minSpeed ?? 0) };
   }
 
-  // the next of the driver's own brake marks ahead of the car (no reference lap needed)
-  nextMark() {
+  // The marks to count down to instead of the reference lap's points: the driver's own (setting), or the track guide's
+  // while there is no best lap here yet (src/guide.js). null = the reference lap.
+  markList() {
+    const s = this.rec.session, mine = settings.spotterConfig().points === 'mine';
+    if (!s) return null;
+    const own = mine ? marks.marksFor(marks.comboOf(s)) : [];
+    if (own.length) return own;
+    const refs = this.loadRefs();
+    if (refs && !refs.best && (mine || !refs[this.mode])) { const g = guide.marksOf(s); if (g.length) return g; }
+    return mine ? own : null;
+  }
+
+  // error map: the next corner the driver asked to be warned about, once the corner before it is behind the car
+  nextWarn() {
+    const f = this.frame, s = this.rec.session, lap = this.rec.lap, n = lap?.buf.d.length;
+    if (this.rec.state.status !== 'live' || !n || !lap.full || f?.inPit || !s || !(f?.trackLength > 0)) return null;
+    const pos = (((lap.buf.d[n - 1] / f.trackLength) % 1) + 1) % 1, dist = (a, b) => (((b - a) % 1) + 1) % 1;
+    for (const w of errormap.warnings(s)) {
+      const ahead = dist(pos, w.pos);
+      if (ahead < dist(w.from, w.pos)) return { corner: w.name, lap: lap.lapNumber + (w.pos < pos ? 1 : 0), inM: ahead * f.trackLength, speedMs: (f.speed || 0) / 3.6 };
+    }
+    return null;
+  }
+
+  // the next of a list of brake marks ahead of the car (no reference lap needed)
+  nextMark(list) {
     const f = this.frame, s = this.rec.session, b = this.rec.lap?.buf, n = b?.d?.length;
     if (!n || !(f?.trackLength > 0)) return null;
-    const combo = marks.comboOf(s), list = marks.marksFor(combo);
     const pos = (((b.d[n - 1] / f.trackLength) % 1) + 1) % 1;
     const nm = marks.nextMark(list, pos);
     if (!nm) return null;
@@ -441,9 +468,10 @@ export class LiveHud {
       }
       out.ahead = ahead;
     }
-    // own brake marks: the HUD's "brake in N m" counts to the same points as the spotter
-    if (settings.spotterConfig().points === 'mine' && live && !stale && lap?.full && !f.inPit && s) {
-      const nb = this.nextMark();
+    // own or guide marks: the HUD's "brake in N m" counts to the same points as the spotter
+    const list = live && !stale && lap?.full && !f.inPit ? this.markList() : null;
+    if (list) {
+      const nb = this.nextMark(list);
       const inM = nb ? Math.round(nb.inM) : null;
       if (out.corner.next) Object.assign(out.corner.next, { brakeInM: nb && inM < out.corner.next.toApexM ? inM : null, brakeKind: nb?.kind ?? 'brake' });
       const next = nb ? { corner: nb.corner, kind: nb.kind, inM } : null;

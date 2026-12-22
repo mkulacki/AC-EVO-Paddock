@@ -1270,7 +1270,7 @@ test('UI cleanup: folded Live switches, the combo bar across a track + car, the 
   assert.equal(await js("document.querySelector('#statusStart').hidden === (document.querySelector('#status .txt').textContent !== \"AC EVO isn't running\")"), true);
   // combo bar: every page of one track + car has it, with the page marked and the others one click away
   const key = await js("fetch('/api/overview').then((r) => r.json()).then((o) => o.combos[0].key)");
-  for (const r of ['analysis', 'consistency', 'progress', 'setuphistory', 'coach']) {
+  for (const r of ['analysis', 'consistency', 'errors', 'progress', 'setuphistory', 'coach']) {
     await go(`#/${r}?combo=${encodeURIComponent(key)}`, "document.querySelector('.combo-bar')");
     assert.equal(await js("document.querySelector('.combo-bar a.on').getAttribute('href').split('?')[0]"), `#/${r}`, r);
     assert.equal(await js("document.querySelectorAll('.combo-bar').length"), 1, `${r}: one bar`);

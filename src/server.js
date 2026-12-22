@@ -64,6 +64,8 @@ import * as cornernames from './cornernames.js';
 import * as timeline from './timeline.js';
 import * as workbench from './workbench.js';
 import * as capability from './capability.js';
+import * as errormap from './errormap.js';
+import * as guide from './guide.js';
 import * as lapsim from './lapsim.js';
 import * as benchmarks from './benchmarks.js';
 import { createKeys, parse as parseKey } from './keys.js';
@@ -530,6 +532,7 @@ setInterval(() => {
     rememberRates(f);
     marker.onFrame(f);
     spotter.tick(hud.nextBrake());
+    spotter.warn(hud.nextWarn());
   } catch (e) { console.error('telemetry error', e); }
   finally { perf.tickEnd(t0); }
 }, 1000 / 60);
@@ -1227,6 +1230,29 @@ async function route(req, res) {
       c.carId = carIds.get(c.car);
     }
     return send(res, 200, { ...ov, reports, notes: Object.fromEntries(notes.summaries()) });
+  }
+  // error map (where laps go wrong) and the track guide (a track + car without laps); POST switches the warning / marks on
+  if (p === '/api/errormap' || p === '/api/guide') {
+    try {
+      const q = m === 'POST' ? await readJson(req) : Object.fromEntries(url.searchParams);
+      if (!q.track || q.layout == null || (!q.car && p === '/api/errormap')) return send(res, 400, { error: 'track, layout and car are needed' });
+      const combo = { track: String(q.track), layout: String(q.layout), car: String(q.car || '') };
+      if (p === '/api/errormap') {
+        if (m === 'POST') await errormap.setWarning(combo, q.corner, q.on === true);
+        return send(res, 200, { ...await errormap.view(combo), spotterOn: settings.spotterConfig().on });
+      }
+      // the car by its name in the laps or its catalogue id (Race page); none given: the one driven most
+      const counts = new Map();
+      for (const l of db.listLaps()) if (l.source === 'local' && l.valid) counts.set(l.car, (counts.get(l.car) || 0) + 1);
+      const own = [...counts].sort((a, b) => b[1] - a[1]).map(([car, laps]) => ({ car, laps }));
+      const idOf = (car) => { try { return cars.match(car)?.id; } catch { return null; } };
+      if (!combo.car) combo.car = own[0]?.car ?? '';
+      else if (!counts.has(combo.car)) combo.car = own.find((c) => idOf(c.car) === combo.car)?.car ?? combo.car;
+      if (m === 'POST') await guide.setActive(combo, q.on === true);
+      const at = trackdata.find(combo.track, combo.layout);
+      if (!counts.has(combo.car)) own.unshift({ car: combo.car, laps: 0 }); // shown as picked, with why there is no guide
+      return send(res, 200, { ...await guide.build(combo), car: combo.car, cars: own.filter((c) => c.car), trackName: at?.track.name ?? combo.track, layoutName: at?.layout.name ?? combo.layout, active: guide.isActive(combo), spotterOn: settings.spotterConfig().on });
+    } catch (e) { return send(res, e.code === 400 ? 400 : 500, { error: e.message }); }
   }
   if (p === '/api/consistency') {
     const q = url.searchParams;

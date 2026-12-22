@@ -1318,7 +1318,7 @@ button.primary::after {
 button.primary:hover:not(:disabled) { background: linear-gradient(180deg, #a3f6ff, #33ebff 55%, #00d4ee); filter: none; }
 button.primary:hover:not(:disabled)::after { transform: translateX(130%); transition: transform .7s var(--ease-out); }
 button.primary:disabled { background: var(--surface-3); }
-:root[data-theme="light"] button.primary { background: linear-gradient(180deg, #ccff3a, var(--accent) 55%, #a2dc00); }
+:root[data-theme="light"] button.primary { background: linear-gradient(180deg, #6cecff, var(--accent) 55%, #00b6cd); }
 button.ghost { background: transparent; border-color: transparent; box-shadow: none; }
 button.ghost:hover:not(:disabled) { background: var(--hover); }
 button.small { border-radius: var(--radius-sm); }
@@ -1859,3 +1859,24 @@ html.side-collapsed button.lsw-ico { flex: none; width: 36px; height: 30px; }
 .td-warn { color: var(--warning); font-size: var(--fs-sm); }
 .td-evo { display: flex; gap: 16px; align-items: center; justify-content: space-between; margin-top: 16px; padding: 12px 14px; border-radius: var(--radius-ctl); background: var(--surface-2); }
 .td-evo .muted { font-size: var(--fs-sm); margin-top: 2px; }
+/* ---- Error map and track guide (public/trackmap.js, errors.js, guide.js) */
+.tm { display: block; width: 100%; height: auto; }
+.tm-road { fill: var(--grid); fill-rule: evenodd; stroke: var(--grid); stroke-width: 7; stroke-linejoin: round; }
+.tm-road-line { fill: none; stroke: var(--grid); stroke-width: 12; stroke-linejoin: round; }
+.tm-line { fill: none; stroke: var(--racing-line); stroke-width: 1.5; opacity: .8; }
+.tm text { fill: var(--text-secondary); font-size: 14px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: var(--surface-1); stroke-width: 4px; }
+.tm text.on { fill: var(--text-primary); }
+.tm-err { fill: var(--slower); stroke: var(--page); stroke-width: 1.5; }
+.tm-err.stop { fill: var(--warning); }
+.tm-heat { fill: var(--slower); opacity: .16; }
+.tm-early, .tm-brake { fill: none; stroke: var(--warning); stroke-width: 7; stroke-linecap: round; }
+.tm-brake { stroke: var(--slower); }
+.tm-key { display: inline-block; width: 16px; height: 6px; border-radius: 3px; margin: 0 6px 2px 0; background: var(--slower); }
+.tm-key:not(:first-child) { margin-left: 14px; }
+.tm-key.early, .tm-key.stop { background: var(--warning); }
+.tm-warn { color: var(--warning); }
+.err-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; width: 100%; text-align: left; margin: 0 0 6px; padding: 8px 10px; background: transparent; border: 1px solid transparent; box-shadow: none; }
+.err-row.on { border-color: var(--sel-line); background: var(--sel-soft); }
+.err-row i { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: var(--slower); }
+.g-steps { margin: 0 0 12px; padding-left: 20px; }
+.g-steps li { margin: 6px 0; }

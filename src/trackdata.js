@@ -22,7 +22,7 @@ import { detectCornersGeo } from './track.js';
 import { DATA_DIR } from './db.js';
 import * as settings from './settings.js';
 
-const MODEL_VERSION = 4; // bump when the model format / algorithm changes (invalidates the disk cache)
+const MODEL_VERSION = 5; // bump when the model format / algorithm changes (invalidates the disk cache)
 const CACHE_DIR = path.join(DATA_DIR, 'trackcache');
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -142,7 +142,15 @@ function readGates(p, file) {
 }
 
 // ---------------------------------------------------------------- model
-const cacheFile = (stamp, trackId, layoutKey) => path.join(CACHE_DIR, `${trackId}__${slug(layoutKey)}__${stamp}__v${MODEL_VERSION}.json`);
+const cacheFile = (stamp, trackId, layoutKey, start) => path.join(CACHE_DIR, `${trackId}__${slug(layoutKey)}__${stamp}__v${MODEL_VERSION}${start ? `__at${Math.round(start.x)}_${Math.round(start.z)}` : ''}.json`);
+
+// Some layouts (Laguna Seca, Suzuka, COTA, Mount Panorama, ...) have no start/finish gate in the game's data, or a
+// placeholder at the world's origin: the model then starts anywhere on the lap (startKnown: false). The place where a
+// timed lap was seen to start settles it: startSource(trackId, layoutKey) -> {x, z, d (metres past the line)} or null.
+let startSource = () => null;
+export const setStartSource = (fn) => { startSource = fn; };
+/** Works a layout's model out again at the next use (its start was learnt). */
+export const forget = (trackId, layoutKey) => models.delete(`${trackId}|${layoutKey}`);
 
 export function model(trackName, layoutName) {
   const hit = find(trackName, layoutName);
@@ -158,21 +166,25 @@ export function modelById(trackId, layoutKey) {
   const l = t?.layouts.find((x) => x.key === layoutKey);
   let m = null;
   if (l) {
-    const file = cacheFile(p.stamp, trackId, layoutKey);
-    try { m = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* not cached */ }
-    if (!m) {
+    const load = (start) => {
+      const file = cacheFile(p.stamp, trackId, layoutKey, start);
+      try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* not cached */ }
       try {
-        m = build(p, t, l);
+        const made = build(p, t, l, start);
         fs.mkdirSync(CACHE_DIR, { recursive: true });
-        fs.writeFileSync(file, JSON.stringify(m));
-      } catch (e) { console.error(`[tracks] ${t.name} ${l.name}: ${e.message}`); m = null; }
-    }
+        fs.writeFileSync(file, JSON.stringify(made));
+        return made;
+      } catch (e) { console.error(`[tracks] ${t.name} ${l.name}: ${e.message}`); return null; }
+    };
+    m = load(null);
+    const start = m && !m.startKnown ? startSource(trackId, layoutKey) : null;
+    if (start) m = load(start) ?? m;
   }
   models.set(key, m);
   return m;
 }
 
-function build(p, t, l) {
+function build(p, t, l, start = null) {
   const sp = readSpline(p, l.ideal);
   if (!sp || sp.pts.length < 20) throw new Error('ideal line missing');
   const P = sp.pts, N = P.length;
@@ -193,7 +205,9 @@ function build(p, t, l) {
   // start/finish = last timing gate; the other gates are sector lines
   const gates = readGates(p, l.timelines).map((g) => ({ ...g, ...project(g.x, g.z) })).filter((g) => g.dist < 60);
   const sf = gates.length ? gates[gates.length - 1] : null;
-  const s0 = sf ? sf.s : 0;
+  const seen = start && project(start.x, start.z);
+  if (seen && seen.dist > 60) throw new Error('the lap start seen is not on this layout');
+  const s0 = seen ? seen.s - (start.d || 0) : sf ? sf.s : 0;
   const L = Lline;
   const step = gridStep(L), n = Math.floor(L / step) + 1;
   // sample the line at distance d from the start/finish line
@@ -262,7 +276,8 @@ function build(p, t, l) {
     left: R(left), right: R(right), centre: R(centre), ideal: R(ideal), pit,
     corners,
     sectors: gates.slice(0, -1).map((gt) => Math.round(((((gt.s - s0) % L) + L) % L))).sort((a, b) => a - b),
-    startFinish: sf ? { x: r2(sf.x), z: r2(sf.z), offLine: r2(sf.dist) } : null,
+    startKnown: !!seen || (!!sf && Math.hypot(sf.x, sf.z) > 30),
+    startFinish: seen ? { x: r2(start.x), z: r2(start.z), offLine: r2(seen.dist) } : sf ? { x: r2(sf.x), z: r2(sf.z), offLine: r2(sf.dist) } : null,
     width: { min: r1(sorted[0]), median: r1(sorted[sorted.length >> 1]), max: r1(sorted[sorted.length - 1]), known: widthKnown },
     sideVote: vote,
   };

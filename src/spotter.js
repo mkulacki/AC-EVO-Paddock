@@ -11,6 +11,7 @@
 const BASE_LEAD_S = 0.1;   // audio output and network latency: start the sound this much early
 const ROOM_S = 0.6;        // a number is only said if there is this much time left before the next one
 const BIG_STOP_KMH = 40;   // "big stops only": the reference lap slows by at least this much
+const WARN_S = 4.2;        // an error-map warning: before "three"
 const MIN_SPEED_MS = 15;   // ~55 km/h: no cues in slow traffic or the pit lane
 
 export function createSpotter({ config, emit, blocked = () => null, now = Date.now }) {
@@ -46,6 +47,17 @@ export function createSpotter({ config, emit, blocked = () => null, now = Date.n
     }
   }
 
+  // error map: one low tone before a corner the driver asked to be warned about, ahead of its countdown (once a lap)
+  let warned = null;
+  function warn(nw) {
+    const c = config();
+    if (!c.on || !nw || nw.speedMs < MIN_SPEED_MS || blocked()) return;
+    const k = `${nw.lap}:${nw.corner}`;
+    if (k === warned || nw.inM / nw.speedMs > WARN_S) return;
+    warned = k;
+    emit({ say: 'warn', corner: nw.corner });
+  }
+
   // "Test" button: the whole countdown one second apart, through the same path as on track (the kill switch and the
   // cooldown do not apply: the driver asked for it)
   function test() {
@@ -54,5 +66,5 @@ export function createSpotter({ config, emit, blocked = () => null, now = Date.n
     seq.forEach((say, i) => setTimeout(() => emit({ say, corner: 'Test', test: true }), i * 1000));
   }
 
-  return { tick, test, stats: () => ({ ...stats }) };
+  return { tick, warn, test, stats: () => ({ ...stats }) };
 }

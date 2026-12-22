@@ -9,6 +9,19 @@ All notable changes to Curb & Apex (AC EVO Paddock until 0.13). Newest first.
 - **New logo and colours:** a curb "C", an apex "A" and a telemetry line. Cyan replaces lime everywhere: app, in-game HUD, tablet dash and icons. Mod badges are pink now, so they don't look like the new main colour.
 - The in-game HUD (0.19.2) and the tablet app (1.0.3) carry the new name and look.
 
+### Error map
+- **See where your laps go wrong:** a map of every spot where a lap became invalid or ended in a spin or crash, counted per corner, with how those laps differ from your clean ones there (braking, slowest speed, full throttle). Open it from a track and car on Sessions.
+- **Warn me here:** a low tone about four seconds before you brake for that corner (needs the brake spotter on).
+- From now on, a lap you restart or leave also counts: only the place and speed of its first error is kept, not the lap.
+
+### Track guide
+- **Braking points, gears and corner speeds for a track you have not driven yet,** calculated from your laps with the same car on other tracks, with a plan for the first 10 laps. Open it from the Race page or a track's page.
+- **Drive with guide:** the HUD and the spotter count down to early braking marks until your first valid lap, then switch to your best lap. Your own brake points are not touched.
+- These are estimates. Checked on real laps, half of the braking points were more than 23 m off, so the first marks are 50 m early.
+
+### Fixed
+- **Corners were in the wrong place on tracks where the game's data has no start line** (Laguna Seca, Suzuka, Mount Panorama, COTA, some Paul Ricard layouts and Nürburgring Touristenfahrten). The app now takes the start from your first timed lap there. Corner numbers on these tracks change, so corner names, drills, bookmarks and brake points you placed on the map there may need a check.
+
 ## 0.13.0-beta.1
 
 ### New in-game HUD (Paddock HUD 0.19.0)
