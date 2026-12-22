@@ -11,10 +11,10 @@ directory = "./site"
 binding = "ASSETS"
 not_found_handling = "404-page"
 
-# Needs the domain as an active zone in the same Cloudflare account; uncomment to put the site on it.
-# [[routes]]
-# pattern = "curbandapex.com"
-# custom_domain = true
+# The domain is a zone in the same Cloudflare account; the deploy makes its DNS record and certificate.
+[[routes]]
+pattern = "curbandapex.com"
+custom_domain = true
 
 [[d1_databases]]
 binding = "DB"
