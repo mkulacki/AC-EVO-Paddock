@@ -22,6 +22,7 @@ import * as game from './game.js';
 import * as race from './race.js';
 import * as seasons from './seasons.js';
 import * as cars from './cars.js';
+import { shapeOf } from './carshape.js';
 import * as mods from './mods.js';
 import * as hudInstall from './hudinstall.js';
 import * as loaderInstall from './loaderinstall.js';
@@ -1294,7 +1295,9 @@ async function route(req, res) {
   if (p === '/api/compare') {
     const laps = (url.searchParams.get('laps') || '').split(',').map(Number).filter(Boolean);
     if (!laps.length) return send(res, 400, { error: 'no laps' });
-    return send(res, 200, svc.compare(laps, url.searchParams.get('ref') || 'best'));
+    const c = svc.compare(laps, url.searchParams.get('ref') || 'best');
+    const names = new Set([c.combo.car, c.ref.meta?.car, ...c.laps.map((l) => l.meta.car)].filter(Boolean));
+    return send(res, 200, { ...c, shapes: Object.fromEntries([...names].map((n) => [n, shapeOf(n)])) }); // each car from above, real size
   }
 
   // the driver's own session notes, tags and corner bookmarks (PL5, src/notes.js): local only; bodies capped (64 KB)

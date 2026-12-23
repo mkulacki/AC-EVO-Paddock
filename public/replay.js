@@ -1,8 +1,8 @@
 // Racing line replay: follow-camera track view, tick-by-tick stepping, compact telemetry panel.
 import { $, css, esc, fmt, fmtGap, idxAt, gearTxt, getMirror, setMirror, roadOf, drawKerbs, sideTxt, SERIES, prov, cName } from './util.js';
+import { drawCarTop } from './cartop.js';
 
 const TICK_MS = 1000 / 60;
-const CAR_L = 4.6, CAR_W = 1.9; // metres
 
 function bandNote(band) {
   if (band?.source?.left === 'track') return 'The band shows the real track edges from AC EVO’s own track data.';
@@ -11,8 +11,8 @@ function bandNote(band) {
 
 export function mountReplay(root, data, cleanup, opts = {}) {
   const cars = [
-    { name: 'Ref', trace: data.ref.trace, color: css(SERIES[0]), isRef: true },
-    ...data.laps.map((l, i) => ({ name: `#${l.id}`, trace: l.trace, color: css(SERIES[i + 1]), offset: l.offset, delta: l.delta })),
+    { name: 'Ref', trace: data.ref.trace, shape: data.shapes?.[data.ref.meta?.car ?? data.combo.car], color: css(SERIES[0]), isRef: true },
+    ...data.laps.map((l, i) => ({ name: `#${l.id}`, trace: l.trace, shape: data.shapes?.[l.meta.car], color: css(SERIES[i + 1]), offset: l.offset, delta: l.delta })),
   ];
   const ref = cars[0].trace, road = roadOf(data.band), dEnd = ref.d[ref.d.length - 1]; // the road stays the same whatever laps are shown
   const tEnd = Math.max(...cars.map((c) => c.trace.t[c.trace.t.length - 1]));
@@ -176,19 +176,14 @@ export function mountReplay(root, data, cleanup, opts = {}) {
       ctx.fillStyle = C.surface; ctx.beginPath(); ctx.arc(a, b, 13, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = C.text; ctx.fillText(c.name, a, b);
     }
-    // cars (true scale, min size)
+    // cars: their real size and shape
     for (const ci of order) {
       const c = cars[ci], fi = fis[ci], tr = c.trace;
       const [x, z] = [smp(tr.x, fi), smp(tr.z, fi)];
       const [hx, hz] = headingAt(tr, fi);
       const [a, b] = P(x, z), [a2, b2] = P(x + hx, z + hz);
       const ang = Math.atan2(b2 - b, a2 - a);
-      const L = Math.max(14, CAR_L * s), Wd = Math.max(7, CAR_W * s);
-      ctx.save(); ctx.translate(a, b); ctx.rotate(ang);
-      ctx.fillStyle = c.color; ctx.strokeStyle = C.surface; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.roundRect(-L / 2, -Wd / 2, L, Wd, Math.min(3, Wd / 3)); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = C.surface; ctx.beginPath(); ctx.moveTo(L / 2 - 1, 0); ctx.lineTo(L / 2 - Math.min(6, L / 3), -Wd / 3); ctx.lineTo(L / 2 - Math.min(6, L / 3), Wd / 3); ctx.fill();
-      ctx.restore();
+      drawCarTop(ctx, a, b, ang, s, c.shape, c.color);
     }
     // scale bar + readout
     const nice = [5, 10, 20, 50, 100, 200, 500].find((v) => v * s > W * 0.12) || 500;

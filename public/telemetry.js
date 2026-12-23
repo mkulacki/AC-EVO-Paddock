@@ -3,6 +3,7 @@
 // selected corner, on the right the charts. One cursor: hovering the charts or the map moves the cursor on all charts and the
 // cars on the map. Clicking a corner (bar, map or the corner card) zooms the charts and the map to it.
 import { css, esc, api, post, fmt, fmtGap, gapClass, idxAt, md, aiConfidence, getMirror, sideTxt, fitProjection, roadOf, drawKerbs, gearTxt, SERIES, prov, cName } from './util.js';
+import { drawCarTop } from './cartop.js';
 
 const MAX_LAPS = 3;
 const color = (i) => css(SERIES[i]); // 0 = reference, 1.. = laps
@@ -438,7 +439,7 @@ export async function mountTelemetry(root, opts, cleanup) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.drawImage(base, 0, 0);
       if (!P) return;
       const dpr = window.devicePixelRatio || 1; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const size = Math.min(1.8, Math.sqrt(mapZoom) * (view ? 1.3 : 1));
+      const [ox, oy] = P(0, 0), [ux, uy] = P(1, 0), perM = Math.hypot(ux - ox, uy - oy); // pixels per metre
       // each car drawn solid on its own layer, then laid over the map see-through (details and all), so a car under
       // another still shows. More cars: each a bit more opaque, so every one stays easy to pick out.
       if (carLayer.width !== canvas.width || carLayer.height !== canvas.height) { carLayer.width = canvas.width; carLayer.height = canvas.height; }
@@ -446,36 +447,16 @@ export async function mountTelemetry(root, opts, cleanup) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = carAlpha(all.length);
       for (let li = all.length - 1; li >= 0; li--) { // the reference first, so your laps' cars sit on top
         lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, carLayer.width, carLayer.height); lc.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawCar(lc, all[li].trace, carIdx, color(li), size);
+        drawCar(lc, all[li], carIdx, color(li), perM);
         ctx.drawImage(carLayer, 0, 0);
       }
       ctx.globalAlpha = 1;
     }
-    // a top-down closed-wheel race car (prototype shape) pointing along the lap, see-through so the lines under it show
-    function drawCar(ctx, t, i, fill, k) {
-      const n = t.x.length, a = Math.max(0, Math.min(n - 4, i - 2)), b = Math.min(n - 1, a + 4);
+    // the lap's own car at its real size, pointing along the lap; from far away it is drawn bigger, to be seen
+    function drawCar(ctx, lap, i, fill, perM) {
+      const t = lap.trace, n = t.x.length, a = Math.max(0, Math.min(n - 4, i - 2)), b = Math.min(n - 1, a + 4);
       const [px, py] = P(t.x[i], t.z[i]), [ax, ay] = P(t.x[a], t.z[a]), [bx, by] = P(t.x[b], t.z[b]);
-      const L = 26 * k, Wd = 12 * k;
-      ctx.save(); ctx.translate(px, py); ctx.rotate(Math.atan2(by - ay, bx - ax)); ctx.scale(L, Wd);
-      // body, nose to tail (x: -0.5 rear … 0.5 nose, y: ±0.5): splitter, front wheel arch, sidepod, rear wheel arch, diffuser
-      const half = [[0.5, 0.26], [0.47, 0.38], [0.4, 0.47], [0.24, 0.48], [0.16, 0.37], [0.0, 0.36], [-0.12, 0.42], [-0.18, 0.48], [-0.38, 0.48], [-0.46, 0.4]];
-      ctx.beginPath(); ctx.moveTo(0.5, 0);
-      for (const [x, y] of half) ctx.lineTo(x, y);
-      for (let j = half.length - 1; j >= 0; j--) ctx.lineTo(half[j][0], -half[j][1]);
-      ctx.closePath();
-      ctx.lineJoin = 'round';
-      ctx.fillStyle = fill; ctx.fill();
-      ctx.save(); ctx.scale(1 / L, 1 / Wd); ctx.lineWidth = 1.4; ctx.strokeStyle = css('--surface-1'); ctx.stroke(); ctx.restore(); // an even outline
-      ctx.fillStyle = 'rgba(0,0,0,.35)'; // shading over the wheel arches
-      for (const ax of [0.32, -0.28]) for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(ax, s * 0.4, 0.09, 0.06, 0, 0, Math.PI * 2); ctx.fill(); }
-      ctx.fillStyle = 'rgba(0,0,0,.5)';
-      ctx.fillRect(-0.4, -0.04, 0.32, 0.08); // engine cover fin
-      ctx.beginPath(); ctx.moveTo(0.24, 0); ctx.quadraticCurveTo(0.2, 0.17, 0.0, 0.16); ctx.lineTo(-0.1, 0.1); ctx.lineTo(-0.1, -0.1); ctx.lineTo(0.0, -0.16); ctx.quadraticCurveTo(0.2, -0.17, 0.24, 0); ctx.fill(); // canopy
-      ctx.fillStyle = 'rgba(255,255,255,.4)'; // windscreen glint
-      ctx.beginPath(); ctx.moveTo(0.2, -0.08); ctx.quadraticCurveTo(0.22, 0, 0.2, 0.08); ctx.lineTo(0.15, 0.07); ctx.quadraticCurveTo(0.17, 0, 0.15, -0.07); ctx.fill();
-      ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(-0.53, -0.52, 0.08, 1.04); // rear wing
-      ctx.fillStyle = fill; ctx.fillRect(-0.55, -0.52, 0.03, 0.06); ctx.fillRect(-0.55, 0.46, 0.03, 0.06); // wing end plates
-      ctx.restore();
+      drawCarTop(ctx, px, py, Math.atan2(by - ay, bx - ax), perM, data.shapes?.[lap.meta?.car ?? data.combo.car], fill, 22);
     }
     // map → cursor: the nearest point of the line the shown car drove; a click picks the corner there
     const nearest = (e) => {
