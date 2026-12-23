@@ -9,6 +9,10 @@ Everything runs on your PC; only the leaderboards (when you switch sending on) a
 > Curb & Apex was called **AC EVO Paddock** until version 0.13.
 > It is an unofficial fan project and is not affiliated with or endorsed by Kunos Simulazioni or 505 Games.
 
+![Replay at Spa: your lap against your ideal lap, on the real road with kerbs](leaderboard/site/img/replay.webp)
+
+![Telemetry: a track map coloured by time lost, next to gap, speed and pedals](leaderboard/site/img/telemetry.webp)
+
 ## Download (Windows)
 
 1. Download `Curb-and-Apex-<version>-win64.zip` from the [latest release](../../releases).
