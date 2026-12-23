@@ -4,6 +4,9 @@ All notable changes to Curb & Apex (AC EVO Paddock until 0.13). Newest first.
 
 ## Unreleased
 
+### Added
+- **Race → Online is back:** save a server (address, port, password) and join it with one click. With AC EVO closed, the game is started first. Servers and online presets saved before 0.12 are still there.
+
 ### Changed
 - **The track on the lap map is now the real road, always in the same place**, from the game's own track data, and the cars and lines are shown where they were driven. Before, the map drew the reference lap as the track, so an ideal lap put together from several laps could show a break in it (seen at Spa).
 - The ideal lap moves over smoothly from one lap's line to the next.
