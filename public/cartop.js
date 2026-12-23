@@ -15,6 +15,45 @@ function path(ctx, s, from, list) {
   ctx.closePath();
 }
 
+const pics = new Map(); // shape -> its loaded picture: glass and trim above, the paintwork in greys below
+const dressed = new Map(); // picture address + colour -> the finished car on a canvas
+
+/** Loads the pictures of these cars ({name: shape}). Until then, or without one, a car is drawn as its outline. */
+export function loadCars(shapes = {}) {
+  return Promise.all(Object.entries(shapes).filter(([, s]) => s).map(async ([name, s]) => {
+    const img = new Image();
+    img.src = `/api/cars/top?car=${encodeURIComponent(name)}`;
+    try { await img.decode(); pics.set(s, img); } catch { /* no picture: the outline stays */ }
+  }));
+}
+
+const PAD = 0.3; // metres around the body: open wheels stand out of it
+/** The car in this colour, nose to the right, on its wheels: canvases, each half the size of the one before. */
+function dress(img, s, fill) {
+  const key = `${img.src}|${fill}`;
+  if (dressed.has(key)) return dressed.get(key);
+  const w = img.width, h = img.height / 2, m = w / s.length, pad = PAD * m;
+  const sheet = (W, H) => Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d');
+  const paint = sheet(w, h);
+  paint.drawImage(img, 0, -h);
+  paint.globalCompositeOperation = 'multiply'; paint.fillStyle = fill; paint.fillRect(0, 0, w, h);
+  paint.globalCompositeOperation = 'destination-in'; paint.drawImage(img, 0, h, w, h, 0, 0, w, h);
+  const out = sheet(Math.ceil(w + 2 * pad), Math.ceil(h + 2 * pad));
+  out.translate(pad, pad);
+  for (const [ax, t] of [[s.wheelbase / 2, s.front], [-s.wheelbase / 2, s.rear]]) for (const side of [-1, 1]) {
+    const x = (ax - TYRE_L / 2 - s.tail) * m, y = h / 2 + (side * t / 2 - TYRE_W / 2) * m, g = out.createLinearGradient(x, 0, x + TYRE_L * m, 0);
+    g.addColorStop(0, '#1d1f23'); g.addColorStop(0.5, '#5a5e66'); g.addColorStop(1, '#1d1f23'); // round: lit on top
+    out.fillStyle = g; out.beginPath(); out.roundRect(x, y, TYRE_L * m, TYRE_W * m, 0.05 * m); out.fill();
+  }
+  out.drawImage(img, 0, 0, w, h, 0, 0, w, h);
+  out.drawImage(paint.canvas, 0, 0);
+  // halved again and again: shrunk in one go, the lines of the body would break up into dots
+  const sizes = [out.canvas];
+  while (sizes.at(-1).width > 24) { const c = sizes.at(-1), half = sheet(Math.ceil(c.width / 2), Math.ceil(c.height / 2)); half.imageSmoothingQuality = 'high'; half.drawImage(c, 0, 0, half.canvas.width, half.canvas.height); sizes.push(half.canvas); }
+  dressed.set(key, sizes);
+  return sizes;
+}
+
 /**
  * Draws a car at (x, y) pointing along angle. scale = pixels per metre: the car has its real size, but is never drawn
  * shorter than min pixels, so it can still be seen from far away.
@@ -22,6 +61,15 @@ function path(ctx, s, from, list) {
 export function drawCarTop(ctx, x, y, angle, scale, shape, fill, min = 14) {
   const s = shape || USUAL, k = Math.max(scale, min / s.length), px = 1 / k;
   ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.scale(k, k); ctx.lineJoin = 'round';
+  const img = pics.get(shape);
+  if (img) {
+    const t = ctx.getTransform(), long = (s.length + 2 * PAD) * Math.hypot(t.a, t.b); // on screen, in pixels
+    const c = dress(img, s, fill).findLast((v, i) => !i || v.width >= long);
+    ctx.imageSmoothingQuality = 'high'; ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = Math.min(14, 0.35 * k + 2);
+    ctx.drawImage(c, s.tail - PAD, -s.width / 2 - PAD, s.length + 2 * PAD, s.width + 2 * PAD);
+    ctx.restore();
+    return;
+  }
   // wheels first: covered cars hide most of them, open-wheelers show them
   for (const [ax, w] of [[s.wheelbase / 2, s.front], [-s.wheelbase / 2, s.rear]]) for (const side of [-1, 1]) {
     ctx.fillStyle = '#15181c'; ctx.strokeStyle = css('--text-muted'); ctx.lineWidth = 0.7 * px;

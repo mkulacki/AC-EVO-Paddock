@@ -287,6 +287,26 @@ function getWorker() {
   return worker;
 }
 
+/** A picture made by the worker, kept as file. message(): what to send it, or null = no picture. -> Promise<file|null> */
+export function picture(file, message) {
+  if (fs.existsSync(file)) return Promise.resolve(file);
+  if (jobs.has(file)) return jobs.get(file);
+  const job = new Promise((resolve) => {
+    const msg = message();
+    if (!msg) return resolve(null);
+    const id = ++seq;
+    waiting.set(id, { resolve: (png) => {
+      if (!png) return resolve(null);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, png);
+      resolve(file);
+    } });
+    getWorker().postMessage({ id, ...msg });
+  }).finally(() => jobs.delete(file));
+  jobs.set(file, job);
+  return job;
+}
+
 /** Path of the PNG for this car / variant / livery (any variant's livery as a fallback), or null. */
 export function thumbnail(id, mech, visual) {
   const car = byId(id);
@@ -299,29 +319,17 @@ export function thumbnail(id, mech, visual) {
   const name = `${id}-${liv.mech}-${liv.visual}`;
   const p = packOf(car);
   if (!p) return Promise.resolve(null);
-  const file = path.join(THUMB_DIR, `${safe(name)}-${p.stamp}.png`);
-  if (fs.existsSync(file)) return Promise.resolve(file);
-  if (jobs.has(file)) return jobs.get(file);
-  const job = new Promise((resolve) => {
+  return picture(path.join(THUMB_DIR, `${safe(name)}-${p.stamp}.png`), () => {
     const hdr = p.read(`content\\cars\\${id}\\generated\\thumbnails\\${name}.texture`);
     const data = p.read(`content\\cars\\${id}\\generated\\thumbnails\\${name}.texturemips`);
-    if (!hdr || !data) return resolve(null);
+    if (!hdr || !data) return null;
     const h = fields(hdr);
     const W = num(h, 1), H = num(h, 2), fmt = num(h, 4);
     const tile = one(h, 12) ? sub(hdr, one(h, 12)) : null;
     const tw = (tile && num(tile, 1)) || W, th = (tile && num(tile, 2)) || H;
-    if (fmt !== 34 || W % tw || H % th || data.length < W * H) return resolve(null);
-    const jid = ++seq;
-    waiting.set(jid, { resolve: (png) => {
-      if (!png) return resolve(null);
-      fs.mkdirSync(THUMB_DIR, { recursive: true });
-      fs.writeFileSync(file, png);
-      resolve(file);
-    } });
-    getWorker().postMessage({ id: jid, data, W, H, tw, th });
-  }).finally(() => jobs.delete(file));
-  jobs.set(file, job);
-  return job;
+    if (fmt !== 34 || W % tw || H % th || data.length < W * H) return null;
+    return { data, W, H, tw, th };
+  });
 }
 
 /** Build every car's default thumbnail in the background (one at a time), so the garage opens fast. */

@@ -1,6 +1,6 @@
 // Racing line replay: follow-camera track view, tick-by-tick stepping, compact telemetry panel.
 import { $, css, esc, fmt, fmtGap, idxAt, gearTxt, getMirror, setMirror, roadOf, drawKerbs, sideTxt, SERIES, prov, cName } from './util.js';
-import { drawCarTop } from './cartop.js';
+import { drawCarTop, loadCars } from './cartop.js';
 
 const TICK_MS = 1000 / 60;
 
@@ -17,12 +17,13 @@ export function mountReplay(root, data, cleanup, opts = {}) {
   const ref = cars[0].trace, road = roadOf(data.band), dEnd = ref.d[ref.d.length - 1]; // the road stays the same whatever laps are shown
   const tEnd = Math.max(...cars.map((c) => c.trace.t[c.trace.t.length - 1]));
   const strMax = Math.max(0.01, ...cars.map((c) => c.trace.str.reduce((m, v) => Math.max(m, Math.abs(v)), 0)));
-  const st = { T: 0, mode: 'pos', playing: false, speed: 1, zoom: 160, headingUp: false, inputs: false, mirror: getMirror(),
+  const st = { T: 0, mode: 'pos', playing: false, speed: 1, zoom: 70, headingUp: false, inputs: false, mirror: getMirror(),
     focus: cars.length > 1 ? 1 : 0, rot: 0, dirty: true };
-  try { Object.assign(st, JSON.parse(localStorage.getItem('replayPrefs') || '{}'), { T: 0, playing: false, focus: st.focus, mirror: getMirror() }); } catch { /* ignore */ }
+  loadCars(data.shapes).then(() => { st.dirty = true; });
+  try { const saved = JSON.parse(localStorage.getItem('replayPrefs') || '{}'); Object.assign(st, saved, { zoom: saved.zoomed || st.zoom, T: 0, playing: false, focus: st.focus, mirror: getMirror() }); } catch { /* ignore */ }
   if (opts.mode === 'time' || opts.mode === 'pos') st.mode = opts.mode;
   if (opts.inputs != null) st.inputs = opts.inputs;
-  const savePrefs = () => { try { localStorage.setItem('replayPrefs', JSON.stringify({ mode: st.mode, speed: st.speed, zoom: st.zoom, headingUp: st.headingUp, inputs: st.inputs })); } catch { /* ignore */ } };
+  const savePrefs = () => { try { localStorage.setItem('replayPrefs', JSON.stringify({ mode: st.mode, speed: st.speed, zoomed: st.zoom, headingUp: st.headingUp, inputs: st.inputs })); } catch { /* ignore */ } };
 
   const ROWS = [
     ['time', 'Lap time'], ['delta', 'Δ to ref'], ['gap', 'Gap'], ['speed', 'Speed'], ['gear', 'Gear · RPM'],

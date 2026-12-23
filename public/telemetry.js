@@ -3,7 +3,7 @@
 // selected corner, on the right the charts. One cursor: hovering the charts or the map moves the cursor on all charts and the
 // cars on the map. Clicking a corner (bar, map or the corner card) zooms the charts and the map to it.
 import { css, esc, api, post, fmt, fmtGap, gapClass, idxAt, md, aiConfidence, getMirror, sideTxt, fitProjection, roadOf, drawKerbs, gearTxt, SERIES, prov, cName } from './util.js';
-import { drawCarTop } from './cartop.js';
+import { drawCarTop, loadCars } from './cartop.js';
 
 const MAX_LAPS = 3;
 const color = (i) => css(SERIES[i]); // 0 = reference, 1.. = laps
@@ -452,6 +452,7 @@ export async function mountTelemetry(root, opts, cleanup) {
       }
       ctx.globalAlpha = 1;
     }
+    loadCars(data.shapes).then(() => { if (canvas.isConnected) paint(); });
     // the lap's own car at its real size, pointing along the lap; from far away it is drawn bigger, to be seen
     function drawCar(ctx, lap, i, fill, perM) {
       const t = lap.trace, n = t.x.length, a = Math.max(0, Math.min(n - 4, i - 2)), b = Math.min(n - 1, a + 4);
