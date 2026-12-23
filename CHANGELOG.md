@@ -8,6 +8,7 @@ All notable changes to Curb & Apex (AC EVO Paddock until 0.13). Newest first.
 - **The track on the lap map is now the real road, always in the same place**, from the game's own track data, and the cars and lines are shown where they were driven. Before, the map drew the reference lap as the track, so an ideal lap put together from several laps could show a break in it (seen at Spa).
 - The ideal lap moves over smoothly from one lap's line to the next.
 - **Replay** has its own button on the session page and above the track map; no need to choose a corner first.
+- **Kerbs** are drawn on the lap map (zoomed in), the replay and the Tracks page, from the 3D track in your own AC EVO files.
 
 ### Fixed
 - Settings: a HUD slider moved right after changing a layout could jump back and lose the change.

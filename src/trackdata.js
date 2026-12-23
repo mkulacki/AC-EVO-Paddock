@@ -19,10 +19,11 @@ import { Kspkg, findArchive } from './kspkg.js';
 import { fields, sub, str, all, one, num, vec3, walk } from './pb.js';
 import { gridStep } from './analysis.js';
 import { detectCornersGeo } from './track.js';
+import { kerbStrips } from './kerbs.js';
 import { DATA_DIR } from './db.js';
 import * as settings from './settings.js';
 
-const MODEL_VERSION = 5; // bump when the model format / algorithm changes (invalidates the disk cache)
+const MODEL_VERSION = 6; // bump when the model format / algorithm changes (invalidates the disk cache)
 const CACHE_DIR = path.join(DATA_DIR, 'trackcache');
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -274,6 +275,7 @@ function build(p, t, l, start = null) {
     version: MODEL_VERSION, source: 'AC EVO track data', trackId: t.id, track: t.name, layout: l.name,
     L, step, n, officialLengthM: l.lengthM || null,
     left: R(left), right: R(right), centre: R(centre), ideal: R(ideal), pit,
+    kerbs: kerbStrips(p, l.ideal.split('\\').slice(0, 3).join('\\') + '\\', { left, right, centre }), // content\tracks\<track>\
     corners,
     sectors: gates.slice(0, -1).map((gt) => Math.round(((((gt.s - s0) % L) + L) % L))).sort((a, b) => a - b),
     startKnown: !!seen || (!!sf && Math.hypot(sf.x, sf.z) > 30),

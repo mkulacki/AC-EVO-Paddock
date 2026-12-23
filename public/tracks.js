@@ -1,6 +1,6 @@
 // Tracks tab: every track and layout in AC EVO (from the game's own track data), with the game's map,
 // and a detail page with the real edges, ideal line, pit lane, start/finish, sectors and corners.
-import { $, css, esc, api, post, fmt, prettyName, getMirror, fitProjection } from './util.js';
+import { $, css, esc, api, post, fmt, prettyName, getMirror, fitProjection, drawKerbs } from './util.js';
 
 const km = (m) => (m ? `${(m / 1000).toFixed(3)} km` : '—');
 const mapUrl = (id, key) => `/api/tracks/map?track=${encodeURIComponent(id)}&layout=${encodeURIComponent(key)}`;
@@ -243,6 +243,7 @@ export async function viewTrack(view, params, cleanup) {
     for (let i = m.right.x.length - 1; i >= 0; i--) { const [a, b] = P(m.right.x[i], m.right.z[i]); i === m.right.x.length - 1 ? ctx.moveTo(a, b) : ctx.lineTo(a, b); }
     ctx.closePath(); ctx.fill('evenodd');
     ctx.strokeStyle = css('--axis'); ctx.lineWidth = 1.2; path(m.left, true); ctx.stroke(); path(m.right, true); ctx.stroke();
+    drawKerbs(ctx, P, m.kerbs, W, H, 1);
     if (m.pit && $('#tpit').checked) { ctx.strokeStyle = css('--text-muted'); ctx.setLineDash([2, 3]); ctx.lineWidth = 1.5; path(m.pit, false); ctx.stroke(); ctx.setLineDash([]); }
     if ($('#tline').checked) { ctx.strokeStyle = css('--series-1') || '#3b82f6'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); path(m.ideal, true); ctx.stroke(); ctx.setLineDash([]); }
     // selected corner segment

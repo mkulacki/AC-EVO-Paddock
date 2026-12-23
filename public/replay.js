@@ -1,5 +1,5 @@
 // Racing line replay: follow-camera track view, tick-by-tick stepping, compact telemetry panel.
-import { $, css, esc, fmt, fmtGap, idxAt, gearTxt, getMirror, setMirror, roadOf, sideTxt, SERIES, prov, cName } from './util.js';
+import { $, css, esc, fmt, fmtGap, idxAt, gearTxt, getMirror, setMirror, roadOf, drawKerbs, sideTxt, SERIES, prov, cName } from './util.js';
 
 const TICK_MS = 1000 / 60;
 const CAR_L = 4.6, CAR_W = 1.9; // metres
@@ -127,6 +127,7 @@ export function mountReplay(root, data, cleanup, opts = {}) {
       for (let i = band.right.x.length - 1; i >= 0; i--) { const [a, b] = P(band.right.x[i], band.right.z[i]); ctx.lineTo(a, b); }
       ctx.closePath(); ctx.fill();
       for (const e of [band.left, band.right]) { ctx.beginPath(); e.x.forEach((x, i) => { const [a, b] = P(x, e.z[i]); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke(); }
+      drawKerbs(ctx, P, band.kerbs, W, H);
     }
     // start/finish line
     { const [hx, hz] = headingAt(ref, 0); const nx = -hz * 8, nz = hx * 8; const [x0, z0] = road ? road.at(0) : [ref.x[0], ref.z[0]]; const [a, b] = P(x0 + nx, z0 + nz), [c, d] = P(x0 - nx, z0 - nz);

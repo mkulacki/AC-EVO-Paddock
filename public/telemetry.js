@@ -2,7 +2,7 @@
 // Layout: lap picker · "where the time went" bar (one segment per corner and straight) · on the left the track map and the
 // selected corner, on the right the charts. One cursor: hovering the charts or the map moves the cursor on all charts and the
 // cars on the map. Clicking a corner (bar, map or the corner card) zooms the charts and the map to it.
-import { css, esc, api, post, fmt, fmtGap, gapClass, idxAt, md, aiConfidence, getMirror, sideTxt, fitProjection, roadOf, gearTxt, SERIES, prov, cName } from './util.js';
+import { css, esc, api, post, fmt, fmtGap, gapClass, idxAt, md, aiConfidence, getMirror, sideTxt, fitProjection, roadOf, drawKerbs, gearTxt, SERIES, prov, cName } from './util.js';
 
 const MAX_LAPS = 3;
 const color = (i) => css(SERIES[i]); // 0 = reference, 1.. = laps
@@ -361,7 +361,8 @@ export async function mountTelemetry(root, opts, cleanup) {
       }
       // from far away the real road is thinner than a line can show: then a thicker one along its middle
       const [ax, ay] = P(0, 0), [bx, by] = P(1, 0), roadPx = road ? road.width * Math.hypot(bx - ax, by - ay) : 0;
-      if (roadPx < 9) {
+      if (roadPx >= 9) drawKerbs(ctx, P, band.kerbs, W, H); // from far away they would only blur the losing / gaining colours
+      else {
         ctx.strokeStyle = css('--axis'); ctx.lineWidth = road ? 9 : 9 * zoomK;
         ctx.beginPath(); for (let i = 0; i < x.length; i++) { const [px, py] = P(x[i], z[i]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } if (road) ctx.closePath(); ctx.stroke();
       }

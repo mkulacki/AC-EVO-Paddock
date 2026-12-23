@@ -159,6 +159,19 @@ export function roadOf(band) {
   return { left, right, mid, idx, at: (share) => { const i = idx(share); return [mid.x[i], mid.z[i]]; }, width };
 }
 
+/** Red and white kerbs (track model's kerbs). P: world -> canvas; line > 0 also outlines them, to show from far away. */
+export function drawKerbs(ctx, P, kerbs, W, H, line = 0) {
+  ctx.save(); ctx.lineWidth = line;
+  for (const k of kerbs || []) for (let i = 1; i < k.in.x.length; i++) {
+    const a = P(k.in.x[i - 1], k.in.z[i - 1]);
+    if (a[0] < -50 || a[1] < -50 || a[0] > W + 50 || a[1] > H + 50) continue;
+    ctx.fillStyle = ctx.strokeStyle = i % 2 ? '#d8343c' : '#e9ecef';
+    ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...P(k.in.x[i], k.in.z[i])); ctx.lineTo(...P(k.out.x[i], k.out.z[i])); ctx.lineTo(...P(k.out.x[i - 1], k.out.z[i - 1]));
+    ctx.closePath(); ctx.fill(); if (line) ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // An (i) next to a short line: the full explanation shows on hover or keyboard focus (one shared tooltip, placed by
 // bindInfoTips in app.js so it never leaves the window). Screen readers get the text as the icon's label.
 export const info = (text, label = 'More about this') =>
