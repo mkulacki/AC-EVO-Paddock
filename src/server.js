@@ -843,6 +843,11 @@ async function route(req, res) {
   }
   if (p === '/api/race/launch' && m === 'POST') {
     const spec = await readJson(req);
+    if (spec.kind === 'mp' && spec.serverId) {
+      const s = race.serverById(spec.serverId);
+      if (!s) return send(res, 400, { error: 'Saved server not found' });
+      spec.server = { ip: s.ip, port: s.port, password: s.password };
+    }
     try { return send(res, 200, startGame(race.buildOrder(spec))); } catch (e) { return send(res, 400, { error: e.message }); }
   }
   // a track and car by the names the laps and the leaderboard use -> the game's catalogue ids (Leaderboards → Race)
@@ -860,9 +865,13 @@ async function route(req, res) {
     try { race.savePreset(name, spec); } catch (e) { return send(res, 400, { error: e.message }); }
     return send(res, 200, race.lists());
   }
-  const mm0 = p.match(/^\/api\/race\/presets\/([\w-]+)$/);
+  if (p === '/api/race/servers' && m === 'POST') {
+    try { race.saveServer(await readJson(req)); } catch (e) { return send(res, 400, { error: e.message }); }
+    return send(res, 200, race.lists());
+  }
+  const mm0 = p.match(/^\/api\/race\/(presets|servers)\/([\w-]+)$/);
   if (mm0 && m === 'DELETE') {
-    race.deletePreset(mm0[1]);
+    if (mm0[1] === 'presets') race.deletePreset(mm0[2]); else race.deleteServer(mm0[2]);
     return send(res, 200, race.lists());
   }
 
@@ -1578,7 +1587,7 @@ async function route(req, res) {
       else {
         const pr = race.presetById(q.preset);
         if (!pr) return send(res, 400, { error: 'Preset not found' });
-        if (pr.spec?.kind === 'mp') return send(res, 400, { error: 'Online presets are not supported any more' });
+        if (pr.spec?.kind === 'mp') return send(res, 400, { error: 'Online presets join a server: start them from the Race tab' });
         spec = { ...pr.spec, kind: 'solo', car: base.car, track: base.track, noRemember: true };
       }
       const goal = q.goalId != null ? db.getGoal(Number(q.goalId)) : null;

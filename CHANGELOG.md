@@ -2,6 +2,11 @@
 
 All notable changes to Curb & Apex (AC EVO Paddock until 0.13). Newest first.
 
+## Unreleased
+
+### Added
+- **Race → Online is back:** save a server (address, port, password) and join it with one click. With AC EVO closed, the game is started first. Servers and online presets saved before 0.12 are still there.
+
 ## 0.14.0-beta.1
 
 ### New name: Curb & Apex

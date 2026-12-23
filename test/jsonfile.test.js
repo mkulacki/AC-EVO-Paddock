@@ -33,10 +33,10 @@ test('a damaged settings.json is kept aside, not overwritten by the next save', 
 
 test('a damaged race.json is kept aside too; saving writes a whole file', () => {
   assert.equal(asideOf('race.json').length, 1);
-  assert.deepEqual(race.lists().presets, []);
-  race.savePreset('x', { kind: 'solo', mode: 'practice' });
+  assert.deepEqual(race.lists().servers, []);
+  race.saveServer({ name: 'x', ip: '1.2.3.4', port: 9600, password: 'p' });
   const saved = JSON.parse(fs.readFileSync(path.join(ACEVO_DATA, 'race.json'), 'utf8'));
-  assert.equal(saved.presets[0].name, 'x');
+  assert.equal(saved.servers[0].ip, '1.2.3.4');
   assert.equal(fs.readFileSync(path.join(ACEVO_DATA, asideOf('race.json')[0]), 'utf8'), '[1,2');
 });
 
@@ -135,7 +135,7 @@ test('race: presets and the last setup reach the page without passwords; the ser
   assert.ok(!JSON.stringify(l).includes('secret-pw'));
   const p = l.presets.find((x) => x.name === 'Online');
   assert.equal(p.spec.server.password, '');
-  assert.equal(p.spec.serverId, 'x', 'an old online preset keeps what it had');
+  assert.equal(p.spec.serverId, 'x', 'an online start still names its saved server');
   assert.equal(race.presetById(p.id).spec.server.password, 'secret-pw');
   assert.equal(l.last, null);
 });
@@ -215,4 +215,11 @@ test('dismissals are read once and kept in memory; never recorded as a damaged s
   assert.ok(!fileIssues().some((x) => x.file === 'notices-dismissed.json'), 'not a file issue');
   assert.ok(!settings.fileNotices().some((n) => n.file === 'notices-dismissed.json'));
   assert.ok(fs.existsSync(path.join(ACEVO_DATA, 'notices-dismissed.json')), 'not moved aside either');
+});
+
+test('race: an online order needs an address and port; the car is optional', () => {
+  assert.throws(() => race.buildOrder({ kind: 'mp', server: { ip: '192.0.2.7' } }), /address and port/);
+  const o = race.buildOrder({ kind: 'mp', server: { ip: ' 192.0.2.7 ', port: '9700', password: 'x' } });
+  assert.deepEqual([o.kind, o.server, o.car], ['mp', { ip: '192.0.2.7', port: 9700, password: 'x' }, undefined]);
+  assert.ok(!o.summary.includes('x'), 'no password in the text shown while it starts');
 });

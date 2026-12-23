@@ -1317,3 +1317,19 @@ test('Simple mode: the default for a new browser; the switch; fewer pages; Home 
   await js("sessionStorage.removeItem('test.realDefault'); 1");
   assert.deepEqual(errors, []);
 });
+
+test('Race → Online: save a server, its password never reaches the page, Solo and back, delete (GitHub #12)', { skip }, async () => {
+  await go('#/race', "document.querySelector('[data-kind=mp]')");
+  await js("document.querySelector('[data-kind=mp]').click(); 1");
+  await waitFor("document.querySelector('#sAdd')", 'the server form');
+  await js("{ const v = { sName: 'League', sIp: '192.0.2.7', sPort: '9700', sPw: 'pw-online-1' }; for (const k in v) document.querySelector('#' + k).value = v[k]; document.querySelector('#sAdd').click(); } 1");
+  await waitFor("document.querySelector('input[name=srv]:checked')", 'the saved server, chosen');
+  assert.match(await js("document.querySelector('#rBody').innerText"), /league[\s\S]*192\.0\.2\.7:9700, password saved/i);
+  const r = (await api('/api/race')).body;
+  assert.equal(r.servers.length, 1); assert.equal(r.servers[0].hasPassword, true);
+  assert.ok(!JSON.stringify(r).includes('pw-online-1'));
+  await js("document.querySelector('[data-kind=solo]').click(); 1");
+  await waitFor("!document.querySelector('#sAdd') && document.querySelector('#rBody').children.length", 'Solo');
+  assert.equal((await api(`/api/race/servers/${r.servers[0].id}`, { method: 'DELETE' })).body.servers.length, 0);
+  assert.deepEqual(errors, []);
+});

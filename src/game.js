@@ -121,7 +121,7 @@ function runningNow() {
   return running.value;
 }
 
-// order: null = just start the game; otherwise {kind: 'scan'|'probe'|'solo', ...} for the in-game launcher.
+// order: null = just start the game; otherwise {kind: 'scan'|'probe'|'solo'|'mp', ...} for the in-game launcher.
 // season: the name of a season file Curb & Apex wrote (src/seasons.js): the game is started straight into it
 export function start(order, { season = null } = {}) {
   const isRunning = runningNow();
@@ -142,7 +142,7 @@ export function start(order, { season = null } = {}) {
     }
     delete launch.order.viaSeason; // no Steam found: the menus, as before
   }
-  const what = !order ? '' : order.kind === 'scan' || order.kind === 'probe' ? 'the game check' : 'the session';
+  const what = !order ? '' : order.kind === 'scan' || order.kind === 'probe' ? 'the game check' : order.kind === 'mp' ? 'joining the server' : 'the session';
   if (isRunning) {
     return { started: false, msg: order ? `AC EVO is already running: go to the main menu and the Curb & Apex HUD starts ${what}.` : 'AC EVO is already running.' };
   }

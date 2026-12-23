@@ -1,6 +1,5 @@
-// Race tab: session setups, presets, and the launch orders the Curb & Apex HUD carries out in game on the Solo screen.
-// (Joining online servers was taken out on 2026-12-14. Saved servers already in race.json are left as they are: backups,
-// restores and diagnostics still treat their passwords as secrets.)
+// Race tab: session setups, presets, saved servers, and the launch orders the Curb & Apex HUD carries out in game on the
+// Solo / multiplayer screens.
 //
 // How a Solo session is set up was read from the game's own UI code (uiresources\js\components.js in
 // content.kspkg, game 0.9.1) and checked in game. The Solo screen sends "GameModeSelectionClient" requests:
@@ -210,21 +209,28 @@ export function recent() {
 // ---------------------------------------------------------------- orders
 const hhmm = (s, dflt) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? Math.min(23, Number(m[1])) * 60 + Math.min(59, Number(m[2])) : dflt; };
 
-// spec: { kind: 'solo', mode, car: {id, mech, visual} | {display}, track: {id, layout},
+// spec: { kind: 'solo'|'mp', mode, car: {id, mech, visual} | {display}, track: {id, layout},
 //         time: 'HH:MM', timeMult, weather, dynamic, grip, practiceMin, qualifyingMin, warmupMin,
 //         race: {type: 'laps'|'time', laps, minutes, startPos}, ai: {count, min, max, aggression, singleMake},
-//         grid: {cars: [{id, mech}]} }
+//         grid: {cars: [{id, mech}]}, server: {ip, port, password} }
 export function buildOrder(spec) {
   const cat = catalogue();
-  if (spec.kind === 'mp') throw new Error('Joining online servers is not part of Curb & Apex any more');
-  const order = { kind: 'solo' };
+  const order = { kind: spec.kind === 'mp' ? 'mp' : 'solo' };
   if (spec.car?.id) {
     const c = cat.cars.find((x) => x.id === spec.car.id);
     order.car = { id: spec.car.id, mech: spec.car.mech || null, visual: spec.car.visual || null, label: c ? `${c.brand} ${c.name}` : spec.car.id };
   } else if (spec.car?.display) order.car = { display: spec.car.display, label: spec.car.display };
-  else throw new Error('Pick a car');
+  else if (order.kind === 'solo') throw new Error('Pick a car');
   // only set after the player confirmed it in Curb & Apex: the HUD then quits the running session first
   if (spec.endSession) order.endSession = true;
+
+  if (order.kind === 'mp') {
+    const s = spec.server || {};
+    if (!s.ip || !(Number(s.port) > 0)) throw new Error('Enter the server address and port');
+    order.server = { ip: String(s.ip).trim(), port: Number(s.port), password: s.password || '' };
+    order.summary = `online · ${order.server.ip}:${order.server.port}${order.car ? ' · ' + order.car.label : ''}`;
+    return order;
+  }
 
   const mode = modeOf(spec.mode === 'hotlap' ? 'practice' : spec.mode);
   if (!mode) throw new Error('Pick a session type');
@@ -339,9 +345,10 @@ export function scanOrder() {
   return { kind: 'scan', summary: 'reading the game\'s cars and tracks', steps };
 }
 
-// ---------------------------------------------------------------- presets
-// for the page: no saved password anywhere (src/sensitive.js; old online presets may still hold one)
-export const lists = () => ({ presets: stripRace(store.presets), last: store.last ? stripRace(store.last) : null });
+// ---------------------------------------------------------------- presets and servers
+// for the page: no saved password anywhere (src/sensitive.js). Online starts send the saved server's id and the
+// server fills in its password (src/server.js /api/race/launch), so the page never needs one.
+export const lists = () => ({ presets: stripRace(store.presets), servers: store.servers.map(({ password, ...s }) => ({ ...s, hasPassword: !!password })), last: store.last ? stripRace(store.last) : null });
 /** A preset as saved (with any password), for starts made here on the server. */
 export const presetById = (id) => store.presets.find((x) => x.id === id) || null;
 export function savePreset(name, spec) {
@@ -352,4 +359,14 @@ export function savePreset(name, spec) {
   saveStore();
 }
 export function deletePreset(id) { store.presets = store.presets.filter((p) => p.id !== id); saveStore(); }
+export function saveServer(s) {
+  if (!s.ip || !(Number(s.port) > 0)) throw new Error('Server address and port are required');
+  const ex = s.id && store.servers.find((x) => x.id === s.id);
+  const v = { name: String(s.name || `${s.ip}:${s.port}`).trim(), ip: String(s.ip).trim(), port: Number(s.port) };
+  if (ex) Object.assign(ex, v, s.password !== undefined ? { password: s.password } : {});
+  else store.servers.push({ id: uid(), ...v, password: s.password || '' });
+  saveStore();
+}
+export function deleteServer(id) { store.servers = store.servers.filter((s) => s.id !== id); saveStore(); }
+export const serverById = (id) => store.servers.find((s) => s.id === id) || null;
 export const rawScan = () => scan;
