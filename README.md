@@ -49,7 +49,7 @@ Curb & Apex also runs as a standalone Windows app (Electron) with its own window
 
 ## Finding your way
 
-- **Simple and Full:** Curb & Apex starts in **Simple**: Home, Race, Sessions, Leaderboards, Setups and Settings, a Home with your last session, the one thing to fix and a big Drive button, and a session page with the main corner and how you did against your best (**More detail** shows the rest). The **Simple / Full** switch at the top of the sidebar brings back every page and button; Curb & Apex remembers your choice.
+- **Simple and Full:** Curb & Apex starts in **Simple**: Home, Race, Sessions, Leaderboards, Setups and Settings, a Home with your last session, the one thing to fix and a big Drive button, and complete session pages with the main corner to work on at the top. The **Simple / Full** switch at the top of the sidebar brings back every page; Curb & Apex remembers your choice.
 - **Home** (where Curb & Apex opens): what needs attention, your totals, recent sessions, next practice targets, your best lap per day for the cars and tracks you drive most, and your records. Everything on it comes from your own laps.
 - **Sidebar:** Home, Race, Sessions, Development, Leaderboards, Tracks, Cars and Setups, then Game, Mods and Settings. The live status (recording, game state) is at the bottom. Collapse it to icons with the arrow at the bottom or **Ctrl+B**; narrow windows get the icons automatically.
 - **Search (Ctrl+K):** type to jump to a page, a Settings section, a track and layout, a recent session, a car's setups, or the progress, consistency or best-against-ideal view of a car and track you have driven. Start with a kind to narrow it down, for example `track brands` or `session monza`. It never starts the game.

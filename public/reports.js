@@ -112,8 +112,8 @@ export async function viewReport(view, params, cleanup) {
         ${imp.newPb ? `<span class="badge best" style="align-self:flex-start;margin-top:4px">New PB${imp.pbEra ? ` on ${esc(imp.pbEra)}` : ''} ${fmtGap(imp.pbDeltaMs)}</span>` : imp.firstSession ? '<span class="muted" style="font-size:12px">first session here</span>' : imp.firstOnEra ? `<span class="muted" style="font-size:12px" title="AC EVO ${esc(imp.pbEra)} changed the tyre model: your PB here now counts laps on ${esc(imp.pbEra)} only">first session here on ${esc(imp.pbEra)}</span>` : `<span class="muted" style="font-size:12px">PB ${fmt(imp.allTimeBeforeMs)} <span class="${cls(imp.pbDeltaMs)}">${fmtGap(imp.pbDeltaMs)}</span></span>`}</div>
       <div class="card stat"><span class="k">Session average</span><span class="v">${fmt(r.average.cleanMs)}</span><span class="muted" style="font-size:12px">${r.laps.clean} clean laps · all valid ${fmt(r.average.validMs)}</span></div>
       <div class="card stat"><span class="k">Against last session</span><span class="v ${cls(imp.bestDeltaMs)}">${imp.prev ? fmtGap(imp.bestDeltaMs) : '–'}</span><span class="muted" style="font-size:12px">${imp.prev ? `average <span class="${cls(imp.avgDeltaMs)}">${fmtGap(imp.avgDeltaMs)}</span>` : 'no earlier session'}</span></div>
-      <div class="card stat" data-full><span class="k">Theoretical best</span><span class="v">${fmt(r.theoretical?.ms)}</span><span class="muted" style="font-size:12px" title="Your best pass of every corner in this session, put together">${r.theoretical ? `${s3(r.theoretical.gapMs)} left on the table` : ''}</span></div>
-      <div class="card stat" data-full><span class="k">Consistency</span><span class="v">${cons.score ?? '–'}<small class="muted">${cons.score != null ? ' / 100' : ''}</small></span><span class="muted" style="font-size:12px">${cons.sdMs != null ? `spread ${pm(cons.sdMs)}` : 'needs 3 clean laps'}</span></div>
+      <div class="card stat"><span class="k">Theoretical best</span><span class="v">${fmt(r.theoretical?.ms)}</span><span class="muted" style="font-size:12px" title="Your best pass of every corner in this session, put together">${r.theoretical ? `${s3(r.theoretical.gapMs)} left on the table` : ''}</span></div>
+      <div class="card stat"><span class="k">Consistency</span><span class="v">${cons.score ?? '–'}<small class="muted">${cons.score != null ? ' / 100' : ''}</small></span><span class="muted" style="font-size:12px">${cons.sdMs != null ? `spread ${pm(cons.sdMs)}` : 'needs 3 clean laps'}</span></div>
       <div class="card stat"><span class="k">Laps</span><span class="v">${r.laps.valid}<small class="muted"> valid / ${r.laps.total}</small></span></div>
     </div>
 
@@ -183,12 +183,8 @@ export async function viewReport(view, params, cleanup) {
     b.disabled = false;
   };
 
-  // Simple (public/simple.js): the summary, the one corner to work on and lap against best; the rest behind More detail
-  view.classList.add('sess-simple');
-  // a link to a lap, a tab, a corner or the notes (Home's "Add a note", Ctrl+K) opens the detail at once
-  if (['laps', 'tab', 'c', 'notes'].some((k) => params.has(k))) { view.classList.add('more'); if ($('#rMore')) $('#rMore').textContent = 'Less detail'; }
+  // Simple (public/simple.js) adds two cards above the rest: the one corner to work on, and lap against best
   mountOneThing($('#rOne'), r.combo);
-  $('#rMore')?.addEventListener('click', (e) => { const more = view.classList.toggle('more'); e.currentTarget.textContent = more ? 'Less detail' : 'More detail'; });
   mountNotes($('#notesBox'), id, { corners: r.corners.all.map((x) => x.name), open: params.get('notes') === '1' }, cleanup); // PL5
   await bindSession(view, params, cleanup, { id, laps: res.laps, bestLapId: r.best.lapId, hasKey: res.hasKey, reload, onReport: drawTrend });
 
@@ -239,7 +235,7 @@ function simpleHtml(r, imp) {
   const cmp = r.best.lapId ? `<a href="#/compare?laps=${r.best.lapId}&ref=${ideal ? 'ideal' : 'best'}"><button class="small">${ideal ? 'Best lap against your ideal lap' : 'Best lap today against your best'}</button></a>` : '';
   return `<div class="grid-2" data-simple><section class="card one-thing" id="rOne"></section>
     <section class="card"><h2>Against your best</h2><p style="margin:0 0 10px">${line}</p>
-      <div class="simple-actions">${cmp}<span class="spacer"></span><button class="small" id="rMore" title="Telemetry, laps, targets, corners, car and setup, timeline">More detail</button></div></section></div>`;
+      <div class="simple-actions">${cmp}</div></section></div>`;
 }
 
 // ---- the session page's tabs: Telemetry (with the laps folded under it) and the report

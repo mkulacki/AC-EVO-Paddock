@@ -1288,7 +1288,7 @@ test('UI cleanup: folded Live switches, the combo bar across a track + car, the 
   assert.deepEqual(errors, []);
 });
 
-test('Simple mode: the default for a new browser; the switch; fewer pages; Home and the session page in short; deep links open the detail (2026-12-14)', { skip }, async () => {
+test('Simple mode: the default for a new browser; the switch; fewer pages; Home in short, the pages it keeps complete (2026-12-14, 2026-12-23)', { skip }, async () => {
   const reload = async () => { await js('window.__rendered = 0; location.reload(); 1'); await sleep(300); await waitFor('window.__rendered > 0', 'the reloaded page'); };
   await js("sessionStorage.setItem('test.realDefault', '1'); localStorage.removeItem('ui.mode'); 1");
   await go('#/home'); await reload();
@@ -1301,16 +1301,13 @@ test('Simple mode: the default for a new browser; the switch; fewer pages; Home 
   await waitFor("document.querySelector('#homeOne h2')", 'one thing to fix');
   assert.equal(await shown('.drive-big'), true);
   assert.equal(await shown('.home-tiles'), false);
-  // Sessions: no Analysis / Consistency buttons; the session page: the short version, More detail opens the rest
+  // Sessions and the session page: everything, as in Full
   await go('#/', "document.querySelector('a.sess-row')");
-  assert.equal(await js("[...document.querySelectorAll('#view a[href^=\"#/consistency\"]')].some((a) => a.offsetParent !== null)"), false);
+  assert.equal(await js("[...document.querySelectorAll('#view a[href^=\"#/consistency\"]')].some((a) => a.offsetParent !== null)"), true);
   const href = await js("document.querySelector('a.sess-row').getAttribute('href')");
-  await go(href, "document.querySelector('#rMore')");
-  assert.equal(await shown('.sess-tabs'), false);
-  await js("document.querySelector('#rMore').click(); 1");
-  assert.equal(await shown('.sess-tabs'), true, 'More detail');
-  await go(`${href}&notes=1`, "document.querySelector('#rMore')");
-  assert.equal(await shown('#notesBox'), true, 'a link to the notes opens the detail');
+  await go(href, "document.querySelector('.tele-map canvas')");
+  for (const s of ['.sess-tabs', '#notesBox', '.tele-map canvas', '#rOne']) assert.equal(await shown(s), true, `${s} in Simple`);
+  assert.equal(await js("[...document.querySelectorAll('#view [data-full]')].length"), 0, 'nothing on the session page is kept for Full');
   // Alt+digit follows the pages shown: Alt+4 is Leaderboards in Simple
   await js('document.activeElement?.blur(); window.__rendered = 0; 1'); await press('4', { alt: true }); await waitFor("location.hash === '#/leaderboard'", 'Alt+4');
   // Full: every page again, remembered

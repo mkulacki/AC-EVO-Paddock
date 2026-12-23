@@ -13,6 +13,7 @@ All notable changes to Curb & Apex (AC EVO Paddock until 0.13). Newest first.
 - **Replay** has its own button on the session page and above the track map; no need to choose a corner first.
 - **Kerbs** are drawn on the lap map (zoomed in), the replay and the Tracks page, from the 3D track in your own AC EVO files.
 - **Every car has its own shape and real size** on the lap map (zoomed in) and in the replay: seen from above, drawn from its own 3D body in the game's files, in the lap's colour. The replay starts closer to the cars.
+- **Simple mode shows the whole session page**: telemetry, track map, laps, notes and every tab, without **More detail**. The buttons to Analysis, Consistency, Progress, Setup history and the other tools are there in Simple too.
 
 ### Fixed
 - Settings: a HUD slider moved right after changing a layout could jump back and lose the change.

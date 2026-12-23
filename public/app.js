@@ -197,7 +197,8 @@ setInterval(updateBadge, 3600e3);
 window.addEventListener('paddock:updates', updateBadge);
 
 // ------------------------------------------------------------------ Simple / Full (public/simple.js)
-// The switch under Search. Simple (the default) hides the pages and tools most drivers can do without; the page you are
+// The switch under Search. Simple (the default) hides the pages most drivers can do without, and nothing on
+// the pages it keeps except the long part of Home; the page you are
 // on is drawn again, so Home and the session page show (or drop) their Simple cards at once.
 const modeSw = $('#modeSw');
 function drawMode() { modeSw.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mode === 'simple') === isSimple()))); }
@@ -240,7 +241,6 @@ async function render() {
   // loading: a thin bar along the top of the page while a page loads (shown only if it takes a moment)
   view.classList.add('busy');
   const [path, query] = (location.hash.slice(1) || '/home').split('?'); // Curb & Apex opens on Home; #/ is Sessions
-  view.classList.remove('sess-simple', 'more'); // the session page's Simple layout (public/reports.js)
   delete view.dataset.combo; // set by a page about one track + car (the combo bar below reads it)
   const params = new URLSearchParams(query || '');
   const prevRoute = currentRoute;
