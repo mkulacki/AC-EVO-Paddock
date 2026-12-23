@@ -312,7 +312,6 @@ export async function mountTelemetry(root, opts, cleanup) {
     const base = document.createElement('canvas');
     let P = null, cursorIdx = null, view = null; // view: [i0, i1] of the zoomed part
     const carLayer = document.createElement('canvas');
-    const carAlpha = (n) => Math.min(0.8, 0.5 + 0.1 * (n - 1)); // 1 car 50 %, +10 % per extra car, at most 80 %
     let carIdx = 0; // where the car is shown: the cursor, or where it last was (start line at first)
     const follow = all[Math.min(1, all.length - 1)].trace; // the car the zoomed map follows: your lap, else the reference
     let baseQueued = false;
@@ -440,15 +439,15 @@ export async function mountTelemetry(root, opts, cleanup) {
       if (!P) return;
       const dpr = window.devicePixelRatio || 1; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const [ox, oy] = P(0, 0), [ux, uy] = P(1, 0), perM = Math.hypot(ux - ox, uy - oy); // pixels per metre
-      // each car drawn solid on its own layer, then laid over the map see-through (details and all), so a car under
-      // another still shows. More cars: each a bit more opaque, so every one stays easy to pick out.
+      // each car is drawn on its own layer first, then laid over the map as a whole; your laps' cars a little
+      // see-through, so the one under them still shows
       if (carLayer.width !== canvas.width || carLayer.height !== canvas.height) { carLayer.width = canvas.width; carLayer.height = canvas.height; }
       const lc = carLayer.getContext('2d');
-      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = carAlpha(all.length);
-      for (let li = all.length - 1; li >= 0; li--) { // the reference first, so your laps' cars sit on top
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      for (let li = 0; li < all.length; li++) { // the reference first, so your laps' cars sit on top
         lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, carLayer.width, carLayer.height); lc.setTransform(dpr, 0, 0, dpr, 0, 0);
         drawCar(lc, all[li], carIdx, color(li), perM);
-        ctx.drawImage(carLayer, 0, 0);
+        ctx.globalAlpha = li ? 0.85 : 1; ctx.drawImage(carLayer, 0, 0);
       }
       ctx.globalAlpha = 1;
     }
@@ -457,7 +456,7 @@ export async function mountTelemetry(root, opts, cleanup) {
     function drawCar(ctx, lap, i, fill, perM) {
       const t = lap.trace, n = t.x.length, a = Math.max(0, Math.min(n - 4, i - 2)), b = Math.min(n - 1, a + 4);
       const [px, py] = P(t.x[i], t.z[i]), [ax, ay] = P(t.x[a], t.z[a]), [bx, by] = P(t.x[b], t.z[b]);
-      drawCarTop(ctx, px, py, Math.atan2(by - ay, bx - ax), perM, data.shapes?.[lap.meta?.car ?? data.combo.car], fill, 22);
+      drawCarTop(ctx, px, py, Math.atan2(by - ay, bx - ax), perM, data.shapes?.[lap.meta?.car ?? data.combo.car], fill, 36);
     }
     // map → cursor: the nearest point of the line the shown car drove; a click picks the corner there
     const nearest = (e) => {
