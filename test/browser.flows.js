@@ -389,6 +389,8 @@ test('compare: caveats are listed with what they change, and open from the keybo
   const c = o.combos[0];
   const two = o.laps.filter((l) => l.track === c.track && l.layout === c.layout && l.car === c.car && l.source === 'local').slice(0, 2).map((l) => l.id);
   await go(`#/compare?laps=${two[0]}&ref=${two[1]}`, "document.querySelector('#view .uplot')");
+  // the Replay button shows without choosing a corner first (overtake.gg feedback, 2026-12-23)
+  assert.equal(await js("document.querySelector('.tele-map [data-replay]').getAttribute('href')"), `#/compare?laps=${two[0]}&ref=${two[1]}&tab=line&at=0`);
   // mock laps record no game version, setup or aids: unknown is never a match
   assert.ok(await js("!!document.querySelector('#view details.compat-warn')"), 'a compare-with-care card');
   assert.match(await js("document.querySelector('#view .compat-warn summary').textContent"), /Not recorded for one of the laps/);
@@ -996,8 +998,10 @@ test('HUD layouts: apply a built-in one, save the look under a name, context pro
   await waitFor("[...document.querySelectorAll('#hlPick option')].some((o) => o.value === 'My focus')", 'saved layout listed');
   await js("{ const c = document.querySelector('#hlAuto'); c.checked = true; c.dispatchEvent(new Event('change')); } 1");
   await waitFor("!document.querySelector('[data-hltype=\"1\"]').disabled", 'profile selects enabled');
-  await js("{ const x = document.querySelector('[data-hltype=\"1\"]'); x.value = 'My focus'; x.dispatchEvent(new Event('change')); } 1");
-  await waitFor("/Saved/.test(document.querySelector('#hlMsg').textContent)", 'profile saved');
+  // the answer to a profile change comes late: a slider moved meanwhile stays where it was put
+  await js("{ const f = window.fetch; window.fetch = async (u, o) => { const r = await f(u, o); if (String(u).includes('/api/hudlayouts')) { window.fetch = f; await new Promise((ok) => setTimeout(ok, 150)); window.__late = 1; } return r; }; const x = document.querySelector('[data-hltype=\"1\"]'); x.value = 'My focus'; x.dispatchEvent(new Event('change')); const r = document.querySelector('#hudCueHold'); r.value = 5000; r.dispatchEvent(new Event('input')); } 1");
+  await waitFor("window.__late && document.querySelector('#hlMsg').textContent === 'Saved ✓'", 'profile saved');
+  assert.equal(await js("document.querySelector('#hudCueHoldV').textContent"), '5 s');
   const v = (await api('/api/hudlayouts')).body;
   assert.equal(v.auto, true);
   assert.equal(v.byType['1'], 'My focus');

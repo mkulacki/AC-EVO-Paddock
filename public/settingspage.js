@@ -321,11 +321,13 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
     catch (e) { $('#saved').textContent = e.message; }
   };
   // Curb & Apex HUD look: saved on every change (the HUD picks it up with its next data read)
-  let hudCfg = s.hud, hudT;
+  let hudCfg = s.hud, hudT, hudEdits = 0;
+  // an answer that comes after a newer change here is old: it must not undo that change
+  const hudTake = (cfg, edits) => { if (edits === hudEdits) hudCfg = cfg; };
   const hudSave = () => {
-    clearTimeout(hudT);
+    clearTimeout(hudT); const edits = ++hudEdits;
     hudT = setTimeout(async () => {
-      try { hudCfg = (await post('/api/settings', { hud: hudCfg })).hud; $('#hudSaved').textContent = 'Saved ✓'; }
+      try { hudTake((await post('/api/settings', { hud: hudCfg })).hud, edits); $('#hudSaved').textContent = 'Saved ✓'; }
       catch (e) { $('#hudSaved').textContent = e.message; }
     }, 250);
   };
@@ -362,10 +364,11 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
     });
   };
   const hlDo = async (body, done) => {
+    const edits = hudEdits;
     try {
       const r = await post('/api/hudlayouts', body);
       hl = { presets: r.presets, list: r.list, auto: r.auto, byType: r.byType };
-      if (r.hud) { hudCfg = r.hud; hudShow(); }
+      if (r.hud) { hudTake(r.hud, edits); hudShow(); }
       hlShow(); $('#hlMsg').textContent = done;
     } catch (e) { $('#hlMsg').textContent = e.message; hlShow(); }
   };
@@ -375,9 +378,9 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
   $('#hlDelete').onclick = () => hlDo({ action: 'delete', name: $('#hlPick').value }, 'Deleted ✓');
   $('#hlSave').onclick = async () => {
     clearTimeout(hudT);
-    const name = $('#hlName').value.trim();
+    const name = $('#hlName').value.trim(), edits = hudEdits;
     // the look above is saved first (a change may still be waiting), then stored under the name
-    try { hudCfg = (await post('/api/settings', { hud: hudCfg })).hud; } catch (e) { $('#hlMsg').textContent = e.message; return; }
+    try { hudTake((await post('/api/settings', { hud: hudCfg })).hud, edits); } catch (e) { $('#hlMsg').textContent = e.message; return; }
     await hlDo({ action: 'save', name }, `Saved as “${name}” ✓`);
     if (hlNames().includes(name)) { $('#hlPick').value = name; $('#hlName').value = ''; hlShow(); }
   };
@@ -399,7 +402,8 @@ export async function viewSettings(view, cleanup, { restartPaddock, setStatus })
     sp = { ...sp, on: x.spotter, points: x.spotterPoints };
     $('#spOn').checked = x.spotter; $('#spPoints').value = x.spotterPoints;
     if (swLayout !== undefined && x.layout.current !== swLayout) {
-      try { hudCfg = (await api('/api/settings')).hud; hudShow(); } catch { /* shown again the next time the page opens */ }
+      const edits = hudEdits;
+      try { hudTake((await api('/api/settings')).hud, edits); hudShow(); } catch { /* shown again the next time the page opens */ }
     }
     swLayout = x.layout.current;
   };

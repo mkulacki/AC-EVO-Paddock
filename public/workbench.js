@@ -332,8 +332,9 @@ export async function viewWorkbench(view, params, cleanup) {
     const cv = $('#wbMap'); if (!cv) return;
     const Wd = cv.clientWidth || 320, H = 260, dpr = devicePixelRatio || 1;
     cv.width = Wd * dpr; cv.height = H * dpr; const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr); ctx.clearRect(0, 0, Wd, H);
-    const allX = [...lx, ...(data.map?.left?.x || [])], allZ = [...lz, ...(data.map?.left?.z || [])];
-    const P = fitProjection(allX, allZ, Wd, H, 12, mirror);
+    // the road decides the view; the lap's line only when the game has no track data
+    const { left, right } = data.map || {}, road = left?.x?.length && right?.x?.length;
+    const P = fitProjection(road ? [...left.x, ...right.x] : lx, road ? [...left.z, ...right.z] : lz, Wd, H, 12, mirror);
     const poly = (o, st2, w) => { if (!o?.x?.length) return; ctx.strokeStyle = st2; ctx.lineWidth = w; ctx.beginPath(); o.x.forEach((x, i) => { const [a, b] = P(x, o.z[i]); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.closePath(); ctx.stroke(); };
     poly(data.map?.left, css('--axis'), 1); poly(data.map?.right, css('--axis'), 1);
     const v = chan(0, st.mapCh) || chan(0, 'spd');

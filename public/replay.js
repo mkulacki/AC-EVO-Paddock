@@ -1,5 +1,5 @@
 // Racing line replay: follow-camera track view, tick-by-tick stepping, compact telemetry panel.
-import { $, css, esc, fmt, fmtGap, idxAt, gearTxt, getMirror, setMirror, sideTxt, SERIES, prov, cName } from './util.js';
+import { $, css, esc, fmt, fmtGap, idxAt, gearTxt, getMirror, setMirror, roadOf, sideTxt, SERIES, prov, cName } from './util.js';
 
 const TICK_MS = 1000 / 60;
 const CAR_L = 4.6, CAR_W = 1.9; // metres
@@ -14,7 +14,7 @@ export function mountReplay(root, data, cleanup, opts = {}) {
     { name: 'Ref', trace: data.ref.trace, color: css(SERIES[0]), isRef: true },
     ...data.laps.map((l, i) => ({ name: `#${l.id}`, trace: l.trace, color: css(SERIES[i + 1]), offset: l.offset, delta: l.delta })),
   ];
-  const ref = cars[0].trace;
+  const ref = cars[0].trace, road = roadOf(data.band), dEnd = ref.d[ref.d.length - 1]; // the road stays the same whatever laps are shown
   const tEnd = Math.max(...cars.map((c) => c.trace.t[c.trace.t.length - 1]));
   const strMax = Math.max(0.01, ...cars.map((c) => c.trace.str.reduce((m, v) => Math.max(m, Math.abs(v)), 0)));
   const st = { T: 0, mode: 'pos', playing: false, speed: 1, zoom: 160, headingUp: false, inputs: false, mirror: getMirror(),
@@ -129,7 +129,7 @@ export function mountReplay(root, data, cleanup, opts = {}) {
       for (const e of [band.left, band.right]) { ctx.beginPath(); e.x.forEach((x, i) => { const [a, b] = P(x, e.z[i]); i ? ctx.lineTo(a, b) : ctx.moveTo(a, b); }); ctx.stroke(); }
     }
     // start/finish line
-    { const [hx, hz] = headingAt(ref, 0); const nx = -hz * 8, nz = hx * 8; const [a, b] = P(ref.x[0] + nx, ref.z[0] + nz), [c, d] = P(ref.x[0] - nx, ref.z[0] - nz);
+    { const [hx, hz] = headingAt(ref, 0); const nx = -hz * 8, nz = hx * 8; const [x0, z0] = road ? road.at(0) : [ref.x[0], ref.z[0]]; const [a, b] = P(x0 + nx, z0 + nz), [c, d] = P(x0 - nx, z0 - nz);
       ctx.strokeStyle = C.primary; ctx.lineWidth = 3; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); ctx.setLineDash([]); }
 
     // racing lines
@@ -165,10 +165,11 @@ export function mountReplay(root, data, cleanup, opts = {}) {
     ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (const c of data.corners) {
       const i = idxAt(ref.d, c.apex);
-      if (!near(ref.x[i], ref.z[i])) continue;
+      const [mx, mz] = road ? road.at(c.apex / dEnd) : [ref.x[i], ref.z[i]];
+      if (!near(mx, mz)) continue;
       const [hx, hz] = headingAt(ref, i);
       // label 26 px towards the outside of the corner
-      const [ax, ay] = P(ref.x[i], ref.z[i]), [ox, oy] = P(ref.x[i] + hz * c.turn, ref.z[i] - hx * c.turn);
+      const [ax, ay] = P(mx, mz), [ox, oy] = P(mx + hz * c.turn, mz - hx * c.turn);
       const ol = Math.hypot(ox - ax, oy - ay) || 1;
       const a = ax + ((ox - ax) / ol) * 26, b = ay + ((oy - ay) / ol) * 26;
       ctx.fillStyle = C.surface; ctx.beginPath(); ctx.arc(a, b, 13, 0, Math.PI * 2); ctx.fill();

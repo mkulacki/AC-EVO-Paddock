@@ -145,6 +145,20 @@ export function fitProjection(xs, zs, W, H, pad, mirror) {
   return (x, z) => [mirror ? W - (ox + (x - minX) * s) : ox + (x - minX) * s, H - (oy + (z - minZ) * s)];
 }
 
+/**
+ * The road from the game's own track data (band of /api/compare), or null when the game has none for this track.
+ * It is the same whatever laps are shown. at(share) = the middle of the road at a share (0..1) of the lap,
+ * width = its usual width in metres.
+ */
+export function roadOf(band) {
+  if (band?.source?.left !== 'track' || !band.left.x.length) return null;
+  const { left, right } = band, n = left.x.length;
+  const mid = { x: left.x.map((v, i) => (v + right.x[i]) / 2), z: left.z.map((v, i) => (v + right.z[i]) / 2) };
+  const idx = (share) => Math.max(0, Math.min(n - 1, Math.round(share * (n - 1))));
+  const width = left.x.map((v, i) => Math.hypot(v - right.x[i], left.z[i] - right.z[i])).sort((a, b) => a - b)[n >> 1];
+  return { left, right, mid, idx, at: (share) => { const i = idx(share); return [mid.x[i], mid.z[i]]; }, width };
+}
+
 // An (i) next to a short line: the full explanation shows on hover or keyboard focus (one shared tooltip, placed by
 // bindInfoTips in app.js so it never leaves the window). Screen readers get the text as the icon's label.
 export const info = (text, label = 'More about this') =>

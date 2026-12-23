@@ -128,4 +128,8 @@ test('buildIdeal: takes the fastest lap per corner, never slower than the best l
   assert.ok(ideal.timeMs <= Math.min(A.t.at(-1), B.t.at(-1)));
   for (let i = 1; i < ideal.R.n; i++) assert.ok(ideal.R.t[i] >= ideal.R.t[i - 1], 'spliced time is continuous');
   assert.equal(buildIdeal([], corners), null);
+  // the laps took lines 8 m apart: the ideal lap moves over from one to the other instead of jumping sideways
+  const off = { ...B, z: B.z.map((v) => v + 8) }, I = buildIdeal([{ id: 1, R: A }, { id: 2, R: off }], corners).R, at = corners[1].a;
+  for (let i = 1; i < I.n; i++) assert.ok(Math.abs((I.z[i] - A.z[i]) - (I.z[i - 1] - A.z[i - 1])) < 1, `no jump at ${i}`);
+  assert.ok(near(I.z[at - 100] - A.z[at - 100], 0, 0.01) && near(I.z[at + 100] - A.z[at + 100], 8, 0.01), 'the lines away from the join are the driven ones');
 });

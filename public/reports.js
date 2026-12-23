@@ -97,6 +97,7 @@ export async function viewReport(view, params, cleanup) {
       <div><h1>${comboTxt(r.combo)}</h1>
         <div class="secondary">${esc(prettyName(r.combo.car))} · ${esc(SESSION_TYPES[r.sessionType] || 'Session')} on ${esc(when(r.startedAt))}</div></div>
       <span class="spacer"></span>
+      ${r.best.lapId ? `<a id="rReplay" href="#/compare?laps=${r.best.lapId}&ref=ideal&tab=line&at=0" title="Watch your best lap of this session on the track, against your ideal lap"><button>Replay ▶</button></a>` : ''}
       <a href="#/consistency?combo=${encodeURIComponent(`${r.combo.track}|${r.combo.layout}|${r.combo.car}`)}&session=${id}"><button>Consistency</button></a>
       <details class="rep-save"><summary class="btnlike" title="One HTML file that opens in any browser, offline">Save as HTML…</summary>
         <div class="card plain rep-save-box"><p class="muted" style="margin:0 0 6px">One file with this report, the lap list and a lap-time chart: no scripts, nothing loaded from the internet. Left out unless you tick them:</p>

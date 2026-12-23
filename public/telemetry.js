@@ -2,7 +2,7 @@
 // Layout: lap picker · "where the time went" bar (one segment per corner and straight) · on the left the track map and the
 // selected corner, on the right the charts. One cursor: hovering the charts or the map moves the cursor on all charts and the
 // cars on the map. Clicking a corner (bar, map or the corner card) zooms the charts and the map to it.
-import { css, esc, api, post, fmt, fmtGap, gapClass, idxAt, md, aiConfidence, getMirror, sideTxt, fitProjection, gearTxt, SERIES, prov, cName } from './util.js';
+import { css, esc, api, post, fmt, fmtGap, gapClass, idxAt, md, aiConfidence, getMirror, sideTxt, fitProjection, roadOf, gearTxt, SERIES, prov, cName } from './util.js';
 
 const MAX_LAPS = 3;
 const color = (i) => css(SERIES[i]); // 0 = reference, 1.. = laps
@@ -164,6 +164,7 @@ export async function mountTelemetry(root, opts, cleanup) {
               <button class="small${layer === 'time' ? ' on' : ''}" data-layer="time" ${lap0 ? 'title="Where your lap gains or loses time against the reference"' : 'disabled title="Add a lap to compare with the reference"'}>Time</button>
               <button class="small${layer === 'inputs' ? ' on' : ''}" data-layer="inputs" title="Where ${lap0 ? 'your lap' : 'the reference'} brakes, coasts and is on the throttle">Inputs</button></span>
             <span class="spacer"></span>
+            <a data-replay href="#/compare?laps=${st.laps.join(',')}&ref=${st.ref}&tab=line&at=${sel ? Math.max(0, sel.start - 60) : 0}" title="Watch the laps drive on the track"><button class="small">Replay ▶</button></a>
             ${sel ? '<button class="small ghost" data-whole>Whole lap</button>' : ''}
             ${data.band?.ideal ? `<label class="map-toggle" title="The game's own ideal line (the line the AI follows)"><input type="checkbox" data-racing ${racingLine ? 'checked' : ''}> Ideal line</label>` : ''}
             <span class="seg map-zoom" role="group" aria-label="Map zoom"><button class="small" data-zoom="-1" title="Zoom out">−</button><span class="zlvl"></span><button class="small" data-zoom="1" title="Zoom in: the map follows the car">+</button></span></div>
@@ -303,6 +304,10 @@ export async function mountTelemetry(root, opts, cleanup) {
     const canvas = q('.tele-map canvas');
     const mirror = getMirror();
     const all = [data.ref, ...laps];
+    // The road never moves: it is the game's own track, whatever laps are compared. Cars and lines are put on it where
+    // they were driven. Without track data (some mod tracks) the reference lap's line stands in for the road.
+    const road = roadOf(data.band), dEnd = d[d.length - 1];
+    const onRoad = (i) => (road ? road.at(d[i] / dEnd) : [data.ref.trace.x[i], data.ref.trace.z[i]]);
     const base = document.createElement('canvas');
     let P = null, cursorIdx = null, view = null; // view: [i0, i1] of the zoomed part
     const carLayer = document.createElement('canvas');
@@ -333,9 +338,10 @@ export async function mountTelemetry(root, opts, cleanup) {
       if (!W || !H) return;
       canvas.width = base.width = W * dpr; canvas.height = base.height = H * dpr;
       const ctx = base.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-      const { x, z } = data.ref.trace;
+      const { x, z } = road ? road.mid : data.ref.trace;
       view = sel ? [idxAt(d, Math.max(0, sel.start - 60)), idxAt(d, Math.min(d[d.length - 1], sel.end + 60))] : null;
-      const P0 = view ? fitProjection(x.slice(view[0], view[1] + 1), z.slice(view[0], view[1] + 1), W, H, 30, mirror) : fitProjection(x, z, W, H, 22, mirror);
+      const cut = view && (road ? [road.idx(d[view[0]] / dEnd), road.idx(d[view[1]] / dEnd)] : view);
+      const P0 = view ? fitProjection(x.slice(cut[0], cut[1] + 1), z.slice(cut[0], cut[1] + 1), W, H, 30, mirror) : fitProjection(x, z, W, H, 22, mirror);
       if (mapZoom > 1) { // centred on the car
         const [fx, fy] = P0(follow.x[carIdx], follow.z[carIdx]);
         P = (a, b) => { const [u, v] = P0(a, b); return [(u - fx) * mapZoom + W / 2, (v - fy) * mapZoom + H / 2]; };
@@ -343,7 +349,7 @@ export async function mountTelemetry(root, opts, cleanup) {
       const zoomK = (view ? 2.2 : 1) * Math.sqrt(mapZoom);
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       const band = data.band;
-      if (band?.source?.left === 'track') {
+      if (road) {
         ctx.fillStyle = css('--grid'); ctx.beginPath();
         band.left.x.forEach((bx, i) => { const [px, py] = P(bx, band.left.z[i]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
         ctx.closePath();
@@ -353,8 +359,12 @@ export async function mountTelemetry(root, opts, cleanup) {
         ctx.strokeStyle = css('--track-edge'); ctx.lineWidth = 1.6;
         for (const e of [band.left, band.right]) { ctx.beginPath(); e.x.forEach((bx, i) => { const [px, py] = P(bx, e.z[i]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.closePath(); ctx.stroke(); }
       }
-      ctx.strokeStyle = css('--axis'); ctx.lineWidth = 9 * zoomK;
-      ctx.beginPath(); for (let i = 0; i < x.length; i++) { const [px, py] = P(x[i], z[i]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke();
+      // from far away the real road is thinner than a line can show: then a thicker one along its middle
+      const [ax, ay] = P(0, 0), [bx, by] = P(1, 0), roadPx = road ? road.width * Math.hypot(bx - ax, by - ay) : 0;
+      if (roadPx < 9) {
+        ctx.strokeStyle = css('--axis'); ctx.lineWidth = road ? 9 : 9 * zoomK;
+        ctx.beginPath(); for (let i = 0; i < x.length; i++) { const [px, py] = P(x[i], z[i]); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } if (road) ctx.closePath(); ctx.stroke();
+      }
       // gaining / losing along the lap
       const step = d[1] - d[0];
       const k = Math.max(1, Math.round(10 / step));
@@ -362,16 +372,17 @@ export async function mountTelemetry(root, opts, cleanup) {
         // brake / coast / throttle of your lap (or the reference), one run of the same state at a time
         const L = (lap0 || data.ref).trace, cols = INPUTS.map((s) => css(s.v));
         ctx.lineWidth = 5 * zoomK; ctx.globalAlpha = view ? 0.55 : 1;
-        for (let i = 0; i < x.length - 1;) {
+        for (let i = 0; i < d.length - 1;) {
           const s = inputState(L, i);
-          let j = i + 1; while (j < x.length - 1 && inputState(L, j) === s) j++;
+          let j = i + 1; while (j < d.length - 1 && inputState(L, j) === s) j++;
           ctx.strokeStyle = cols[s];
           ctx.beginPath(); for (let qq = i; qq <= j; qq++) { const [px, py] = P(L.x[qq], L.z[qq]); qq === i ? ctx.moveTo(px, py) : ctx.lineTo(px, py); } ctx.stroke();
           i = j;
         }
         ctx.globalAlpha = 1;
-      } else if (lap0) {
-        const raw = []; for (let i = 0; i + k < x.length; i += k) raw.push(lap0.delta[i + k] - lap0.delta[i]);
+      } else if (lap0) { // along the line you drove
+        const L = lap0.trace;
+        const raw = []; for (let i = 0; i + k < d.length; i += k) raw.push(lap0.delta[i + k] - lap0.delta[i]);
         const slopes = raw.map((_, j) => { let s = 0, c = 0; for (let qq = Math.max(0, j - 4); qq <= Math.min(raw.length - 1, j + 4); qq++) { s += raw[qq]; c++; } return s / c; });
         const sorted = slopes.map(Math.abs).sort((a, b) => a - b);
         const scale = Math.max(0.01, sorted[Math.floor(sorted.length * 0.95)] || 0.01);
@@ -379,12 +390,12 @@ export async function mountTelemetry(root, opts, cleanup) {
         const cF = rgb(css('--faster')), cS = rgb(css('--slower')), cN = rgb(css('--neutral'));
         const mix = (a, b, t) => `rgb(${a.map((v, j) => Math.round(v + (b[j] - v) * t)).join(',')})`;
         ctx.lineWidth = 5 * zoomK; ctx.globalAlpha = view ? 0.45 : 1;
-        for (let j = 0, i = 0; i + k < x.length; i += k, j++) {
+        for (let j = 0, i = 0; i + k < d.length; i += k, j++) {
           const v = Math.max(-1, Math.min(1, slopes[j] / scale));
           ctx.strokeStyle = v >= 0 ? mix(cN, cS, v) : mix(cN, cF, -v);
           // where you clearly gain or lose, the line glows: the eye lands on it first
           if (!view && Math.abs(v) > 0.35) { ctx.shadowColor = ctx.strokeStyle; ctx.shadowBlur = 12 * Math.abs(v); } else ctx.shadowBlur = 0;
-          ctx.beginPath(); for (let qq = i; qq <= i + k; qq++) { const [px, py] = P(x[qq], z[qq]); qq === i ? ctx.moveTo(px, py) : ctx.lineTo(px, py); } ctx.stroke();
+          ctx.beginPath(); for (let qq = i; qq <= i + k; qq++) { const [px, py] = P(L.x[qq], L.z[qq]); qq === i ? ctx.moveTo(px, py) : ctx.lineTo(px, py); } ctx.stroke();
         }
         ctx.shadowBlur = 0; ctx.globalAlpha = 1;
       }
@@ -408,12 +419,11 @@ export async function mountTelemetry(root, opts, cleanup) {
         ctx.restore();
       }
       // start/finish and corner labels
-      const [sx, sy] = P(x[0], z[0]);
+      const [sx, sy] = P(...onRoad(0));
       ctx.fillStyle = css('--text-primary'); ctx.fillRect(sx - 4, sy - 4, 8, 8);
       ctx.font = '600 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const c of data.corners) {
-        const i = idxAt(d, c.apex);
-        const [px, py] = P(x[i], z[i]);
+        const [px, py] = P(...onRoad(idxAt(d, c.apex)));
         const cx = W / 2, cy = H / 2, dx = px - cx, dy = py - cy, len = Math.hypot(dx, dy) || 1;
         const lx = px + (dx / len) * (view ? 30 : 16), ly = py + (dy / len) * (view ? 30 : 16);
         const on = c === sel;
@@ -466,11 +476,11 @@ export async function mountTelemetry(root, opts, cleanup) {
       ctx.fillStyle = fill; ctx.fillRect(-0.55, -0.52, 0.03, 0.06); ctx.fillRect(-0.55, 0.46, 0.03, 0.06); // wing end plates
       ctx.restore();
     }
-    // map → cursor: the nearest point of the reference line; a click picks the corner there
+    // map → cursor: the nearest point of the line the shown car drove; a click picks the corner there
     const nearest = (e) => {
       if (!P) return null;
       const r = canvas.getBoundingClientRect(); const mx = e.clientX - r.left, my = e.clientY - r.top;
-      const { x, z } = data.ref.trace;
+      const { x, z } = follow;
       let best = null, bd = 30 * 30;
       const [i0, i1] = view || [0, x.length - 1];
       for (let i = i0; i <= i1; i++) { const [px, py] = P(x[i], z[i]); const dd = (px - mx) ** 2 + (py - my) ** 2; if (dd < bd) { bd = dd; best = i; } }

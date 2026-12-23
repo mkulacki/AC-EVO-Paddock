@@ -357,6 +357,8 @@ export const deltaSeries = (R, ref) => R.t.map((t, i) => Math.round(t - ref.t[i]
 // Ideal lap: for each corner segment take the fastest lap and splice the traces together.
 // A lap is {id, R} (its resampled trace) or {id, dts} (its time per corner, src/service.js keeps these so a long
 // history is not read again for every new lap); getR gives the full trace of a lap that holds a best corner.
+// Around each join the position moves over from the one lap's line to the other's: a car never jumps sideways.
+const JOIN_M = 40; // metres before and after a join
 const cornerTime = (lap, c, j) => (lap.dts ? lap.dts[j] : lap.R.t[c.b] - lap.R.t[c.a]);
 /** The fastest lap through each corner: [{lap, dt}] (the first lap wins a tie). */
 export function pickIdealCorners(laps, corners) {
@@ -388,5 +390,15 @@ export function buildIdeal(laps /* [{id, R} | {id, dts}] */, corners, { grid = n
     tStart += best.dt;
     sources.push({ corner: c.name, lapId: best.lap.id, timeMs: Math.round(best.dt) });
   });
+  for (let j = 1; j < corners.length; j++) {
+    if (picks[j].lap.id === picks[j - 1].lap.id) continue;
+    const from = getR(picks[j - 1].lap), to = getR(picks[j].lap), at = corners[j].a;
+    // never past the middle of a corner's stretch, so two joins do not overlap
+    const w = Math.floor(Math.min(JOIN_M / G.step, (at - corners[j - 1].a) / 2, (corners[j].b - at) / 2));
+    for (let i = at - w; i <= at + w; i++) {
+      const u = w ? (i - at + w) / (2 * w) : 1, k = u * u * (3 - 2 * u);
+      for (const ch of ['x', 'z']) R[ch][i] = from[ch][i] * (1 - k) + to[ch][i] * k;
+    }
+  }
   return { R, timeMs: Math.round(tStart), sources };
 }
