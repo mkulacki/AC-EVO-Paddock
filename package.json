@@ -1,7 +1,7 @@
 {
   "name": "curb-and-apex",
   "productName": "Curb and Apex",
-  "version": "0.14.0-beta.1",
+  "version": "0.15.0-beta.1",
   "description": "Local telemetry & AI coach for Assetto Corsa EVO",
   "type": "module",
   "main": "desktop/main.cjs",

@@ -14,7 +14,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { ROOT } from './helpers.js';
 
-const PORT = 8080;
+const PORT = Number(process.env.PORT) || 8080; // PORT=18080 npm run smoke:packaged: next to a running Curb & Apex
 const DIST = path.join(ROOT, 'dist');
 const APP = path.join(DIST, 'win-unpacked');
 const EXE = path.join(APP, 'Curb and Apex.exe');
