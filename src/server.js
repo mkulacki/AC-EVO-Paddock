@@ -22,7 +22,7 @@ import * as game from './game.js';
 import * as race from './race.js';
 import * as seasons from './seasons.js';
 import * as cars from './cars.js';
-import { shapeOf } from './carshape.js';
+import { shapeOf, topOf } from './carshape.js';
 import * as mods from './mods.js';
 import * as hudInstall from './hudinstall.js';
 import * as loaderInstall from './loaderinstall.js';
@@ -820,6 +820,13 @@ async function route(req, res) {
     const file = await cars.thumbnail(q.get('car'), q.get('mech'), q.get('visual'));
     if (!file) return send(res, 404, { error: 'no thumbnail' });
     res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=604800' });
+    return fs.createReadStream(file).pipe(res);
+  }
+
+  if (p === '/api/cars/top') { // a car from straight above, by the name laps carry
+    const file = await topOf(url.searchParams.get('car'));
+    if (!file) return send(res, 404, { error: 'no picture' });
+    res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=3600' });
     return fs.createReadStream(file).pipe(res);
   }
 

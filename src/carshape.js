@@ -1,14 +1,15 @@
 // A car seen from above, in metres, from AC EVO's own files (content.kspkg or a mod's pack):
-//   data\*.car          f2 = chassis {f2 wheelbase, f52 / f53 distance between the front / rear wheels}
+//   data\*.car          f2 = chassis {f2 wheelbase, f52 / f53 distance between the front / rear wheels};
+//                       no f53 = a single wheel in the middle of the back
 //   *_exterior.mesh     the body: f5 = parts, each with f5 = points (float x to the side, y up, z to the front)
 // The body's origin is halfway between the axles. Read once per car, then kept in data\carcache.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fields, sub, one, num } from './pb.js';
 import { DATA_DIR } from './db.js';
-import { match, packOf } from './cars.js';
+import { match, packOf, picture } from './cars.js';
 
-const VERSION = 1, SLICES = 48;
+const VERSION = 2, SLICES = 48;
 const CACHE = path.join(DATA_DIR, 'carcache');
 const r3 = (v) => Math.round(v * 1000) / 1000;
 
@@ -46,8 +47,19 @@ export function readShape(car, body) {
   for (let k = 0; k < SLICES / 4 && a < 0; k++) a = cab[mid - k] ? mid - k : cab[mid + k] ? mid + k : -1;
   let b = a;
   if (a >= 0) { while (a > 0 && cab[a - 1]) a--; while (b < SLICES - 1 && cab[b + 1]) b++; }
-  return { length: r3(length), width: r3(2 * Math.max(...half)), tail: r3(z0), wheelbase: r3(wheelbase), front: r3(front), rear: r3(ok(rear, 0, 2.5) ? rear : front),
+  return { length: r3(length), width: r3(2 * Math.max(...half)), tail: r3(z0), wheelbase: r3(wheelbase), front: r3(front), rear: r3(ok(rear, 0, 2.5) ? rear : 0),
     half: half.map(r3), cabin: a < 0 ? null : { from: a, half: cab.slice(a, b + 1).map(r3) } };
+}
+
+const bodyFile = (p, car) => p.list(`content\\cars\\${car.id}\\`).find((n) => n.endsWith('_exterior.mesh'));
+const keyOf = (p, car) => `${car.id.replace(/[^\w-]+/g, '_')}-${p.stamp}`;
+
+/** The picture of a car from above (cartop.js), by the name laps carry. -> Promise<png file | null> */
+export async function topOf(display) {
+  const shape = shapeOf(display);
+  if (!shape) return null;
+  const car = match(display), p = packOf(car);
+  return picture(path.join(CACHE, `top-v1-${keyOf(p, car)}.png`), () => ({ data: p.read(bodyFile(p, car)), shape }));
 }
 
 const known = new Map(); // car id + archive -> shape | null
@@ -57,13 +69,13 @@ export function shapeOf(display) {
     const car = match(display), p = car && packOf(car);
     if (!p) return null;
     p.load();
-    const key = `${car.id.replace(/[^\w-]+/g, '_')}-${p.stamp}`;
+    const key = keyOf(p, car);
     if (known.has(key)) return known.get(key);
     const file = path.join(CACHE, `shape-v${VERSION}-${key}.json`);
     let s = null;
     try { s = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {
       const all = p.list(`content\\cars\\${car.id}\\`);
-      const data = all.filter((n) => /\\data\\[^\\]+\.car$/.test(n)).sort((x, y) => /test/.test(x) - /test/.test(y))[0], body = all.find((n) => n.endsWith('_exterior.mesh'));
+      const data = all.filter((n) => /\\data\\[^\\]+\.car$/.test(n)).sort((x, y) => /test/.test(x) - /test/.test(y))[0], body = bodyFile(p, car);
       s = data && body ? readShape(p.read(data), p.read(body)) : null;
       fs.mkdirSync(CACHE, { recursive: true });
       fs.writeFileSync(file, JSON.stringify(s));
