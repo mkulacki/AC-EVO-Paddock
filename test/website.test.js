@@ -92,6 +92,15 @@ test('names, cars and tracks are escaped; times and dates read right', () => {
   assert.equal(site.daysLeft(864e5 * 3, 0), '3 days left'); assert.equal(site.daysLeft(1000, 0), 'Last day'); assert.equal(site.daysLeft(0, 1), 'Ended');
 });
 
+test('latest laps: each lap with its sectors and the date and time it was sent', () => {
+  const lap = { driver: A, name: 'Alice', track: 'Monza', layout: 'GP', car: 'golf', rank: 1, lapMs: 65184, sectors: [20000, 21184, 24000], receivedAt: new Date(2026, 11, 24, 18, 5).getTime() };
+  const html = site.latestTable([lap, { ...lap, sectors: [30000, 35184] }]);
+  assert.match(html, /<th class="num opt">S3<\/th>/);
+  assert.match(html, />20\.000<\/td><td class="num opt">21\.184<\/td><td class="num opt">24\.000<\/td>/);
+  assert.match(html, />35\.184<\/td><td class="num opt">–<\/td>/, 'a track with fewer sectors');
+  assert.match(html, /24 Dec 2026, 18:05/);
+});
+
 test("the Worker starts on Cloudflare: its runtime refuses a module that exports a plain number or string", async () => {
   for (const [name, v] of Object.entries(await import('../leaderboard/worker.js'))) assert.match(typeof v, /^(object|function)$/, name);
 });
