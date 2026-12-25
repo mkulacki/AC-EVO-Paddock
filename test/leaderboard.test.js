@@ -201,6 +201,21 @@ test('app: a lap gets its conditions; it waits for the Steam sign-in, then the b
   assert.deepEqual(t.body.rows[0].sectors, [33333, 33334, 33333]);
 });
 
+test("app: the week's best lap on the challenge goes too, also when it is no personal best; not laps from before", async () => {
+  await new Promise((r) => { setTimeout(r, 5); }); // the personal best of the test before is from before this week
+  const start = Date.now(), asked = [];
+  const challenge = { week: 'w', track: 'Nowhere', layout: '', car: 'KART', startsAt: start, endsAt: Date.now() + 3600e3 };
+  const app = lb.createLeaderboard({ background: false, recorder: null, gameVersion: () => '0.5.1', appVersion: 'test',
+    fetchImpl: (u, o) => { asked.push(new URL(u).pathname); return u.endsWith('/v1/challenge') ? Promise.resolve(Response.json({ ok: true, challenge })) : fetch(u, o); } });
+  const slower = newLap(104000), week = newLap(103000);
+  for (const id of [slower, week]) app.onLap({ id, valid: false });
+  assert.deepEqual(await app.sync(), { sent: 1, failed: 0 });
+  assert.equal(JSON.parse(db.getLapMeta(week).board).ok, true); assert.equal(db.getLapMeta(slower).board, null);
+  assert.deepEqual(await app.sync(), { sent: 0, failed: 0 });
+  assert.equal(asked.filter((p) => p === '/v1/challenge').length, 1, 'asked once an hour at most');
+  assert.equal(db.boardLapBetween({ track: 'nowhere', layout: '', car: 'kart', from: 0, to: 1 }), undefined);
+});
+
 test('app: with the server away the lap waits and is retried; a dead login asks for a new sign-in', async () => {
   const away = 'http://127.0.0.1:1', login = settings.get().boardSteam;
   settings.update({ boardUrl: away, boardSteam: { ...login, url: away } }); // signed in there, but it does not answer

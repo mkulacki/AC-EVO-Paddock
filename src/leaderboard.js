@@ -4,7 +4,8 @@
 // Every saved lap gets its own conditions (laps.cond): air and track temperature averaged over the lap, the weather
 // and grip when the session was started from the Race tab, and the game and Curb & Apex versions. When sharing is on
 // (Leaderboards tab, off by default), the fastest valid lap per track / layout / car / game version is sent to the
-// server, with its light telemetry (src/telcodec.js) unless that is switched off; laps.board keeps how that went.
+// server, with its light telemetry (src/telcodec.js) unless that is switched off; laps.board keeps how that went. The
+// fastest valid lap of the week on the weekly challenge's car and track is sent too, also when it is no personal best.
 // Only laps that carry their conditions are sent, so laps driven before this existed never are.
 //
 // Sending needs a Steam sign-in (the boards are public). Sign-in runs in the browser: the leaderboard server
@@ -201,7 +202,7 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
   }
   /** Marks own laps the server no longer has (removed by the driver): never sent again by themselves. */
   const markRemoved = (match) => {
-    for (const row of db.boardLaps()) {
+    for (const row of db.boardTried()) {
       const b = row.board ? JSON.parse(row.board) : null;
       if (b?.ok && match(b)) db.setLapBoard(row.id, { at: Date.now(), ok: false, retry: false, removed: true, error: 'removed from the leaderboard by you' });
     }
@@ -238,7 +239,9 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
     state.syncing = true;
     let sent = 0, failed = 0;
     try {
-      for (const row of db.boardLaps()) {
+      const rows = db.boardLaps(), ofWeek = await challengeLap();
+      if (ofWeek && !rows.some((r) => r.id === ofWeek.id)) rows.unshift(ofWeek);
+      for (const row of rows) {
         const b = row.board ? JSON.parse(row.board) : null;
         // sent counts per server and per Steam account (a lap sent elsewhere, before signing in or by another
         // account goes again), and with its telemetry when that is shared (the server then only adds the telemetry)
@@ -490,6 +493,19 @@ export function createLeaderboard({ recorder, launchInfo = () => null, gameVersi
     if (!r.body?.ok) throw new Error(r.body?.error || `HTTP ${r.status}`);
     chCache = { at: Date.now(), body: r.body };
     return r.body;
+  }
+  /** The best own lap of the week on the challenge's car and track, or null. Its board counts laps driven during the week,
+   *  so a driver whose personal best is older takes part with a slower lap. The challenge is asked again once an hour at
+   *  most; without an answer (offline, an older server) the personal bests go as always. */
+  let weekly = { url: null, at: 0, c: null };
+  async function challengeLap() {
+    const { url } = cfg(), now = Date.now();
+    if (weekly.url !== url || now - weekly.at > 3600e3 || (weekly.c && now >= weekly.c.endsAt)) {
+      const r = await call('/v1/challenge'), c = r.body?.ok ? r.body.challenge : null;
+      weekly = { url, at: now, c: c && typeof c.track === 'string' && typeof c.car === 'string' && Number.isFinite(c.startsAt) && Number.isFinite(c.endsAt) ? c : null };
+    }
+    const c = weekly.c;
+    return c ? db.boardLapBetween({ track: c.track, layout: typeof c.layout === 'string' ? c.layout : '', car: c.car, from: c.startsAt, to: c.endsAt }) ?? null : null;
   }
   /** Puts a board lap's shared setup into the Setups library (checked like any imported file); never loads it in game. */
   async function importSetup(remoteId) {

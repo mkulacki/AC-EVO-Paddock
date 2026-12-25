@@ -1,6 +1,7 @@
 # Community features: design only (PL10)
 
-**Status: not implemented. Needs approval** (backend changes, Cloudflare cost, privacy, moderation load). Nothing in
+**Status: not implemented, except seasons of the weekly challenge and one Discord channel (2026-12-25, see the notes in
+sections 2 and 7). Needs approval** (backend changes, Cloudflare cost, privacy, moderation load). Nothing in
 this document exists in the code. It describes how each feature would fit the current leaderboard
 (`leaderboard/worker.js`, D1) and the trust model in `docs/platform/LEADERBOARD_TRUST.md`.
 
@@ -33,6 +34,9 @@ A named group of drivers with their own view of the boards (club-only rankings o
   `moderation_log` (`club_rename`, `club_remove`). Club owners can remove members (logged).
 
 ## 2. Seasonal championships
+
+> Built 2026-12-25, simpler: six weekly challenges make a season (`seasonOf`, `/v1/season`). Points are worked out from
+> the laps each time, so hiding or deleting a lap corrects them. No tables, no entry, no clubs.
 
 A season = a list of rounds (track, layout, car or class, game version, date window); points by place per round.
 
@@ -98,6 +102,9 @@ Today `/v1/driver?id=` shows every car board a driver is on, to anyone. A profil
 - **Cost:** one small table.
 
 ## 7. Discord summaries
+
+> Built 2026-12-25 for the project's own channel (`leaderboard/discord.js`, the `DISCORD_WEBHOOK` secret). Instead of a
+> delay, only laps whose telemetry passed the checks and that raised no flag are posted. Webhooks per club: not built.
 
 A daily or weekly summary of new records and changes on chosen boards, posted to a Discord channel by webhook.
 

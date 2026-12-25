@@ -2,6 +2,18 @@
 
 All notable changes to Curb & Apex (AC EVO Paddock until 0.13). Newest first.
 
+## Unreleased
+
+### Added
+- **Website: a page for the weekly challenge,** with a countdown, points, seasons of six weeks and the winners of past weeks.
+- **Website: watch two laps race each other** in the browser, on any board (**Watch**): the gap, speed, gear and pedals of both, and a jump to the corners that decided it. Every race has a link to share.
+- **Links to the website show their own picture** on Discord and elsewhere: track, car, lap time, driver and the shape of the track.
+- **Discord:** new first places and the weekly challenge can be posted to the project's server.
+
+### Fixed
+- **Weekly challenge: your best lap of the week counts, also when it is not your personal best.** Until now the app sent only personal bests, so a driver with an older, faster lap was missing from the week's board.
+- **Steam sign-in could end on "Page not found"** since the website went online (2026-12-22).
+
 ## 0.15.0-beta.1
 
 ### Added

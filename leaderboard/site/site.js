@@ -6,19 +6,20 @@ import { decodeTel, fromBase64 } from './shared/telcodec.js';
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 export const lapTime = (ms) => `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, '0')}`;
 export const daysLeft = (end, now = Date.now()) => { const d = Math.ceil((end - now) / 864e5); return d > 1 ? `${d} days left` : d === 1 ? 'Last day' : 'Ended'; };
-const q = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v != null && v !== ''));
+export const q = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v != null && v !== ''));
 export const boardUrl = (b) => `/board?${q({ track: b.track, layout: b.layout, car: b.class ? null : b.car, class: b.class, game: b.all ? 'all' : null })}`; // all: every game version, else the newest
-const driverLink = (id, name) => (/^\d{17}$/.test(id) ? `<a href="/driver?id=${id}">${esc(name || 'Unnamed driver')}</a>` : esc(name || 'Unnamed driver'));
+export const raceUrl = (a, b) => `/race?${q({ a: a.lapId, b: b?.lapId })}`;
+export const driverLink = (id, name) => (/^\d{17}$/.test(id) ? `<a href="/driver?id=${id}">${esc(name || 'Unnamed driver')}</a>` : esc(name || 'Unnamed driver'));
 const where = (b) => `<b>${esc(b.track)}</b> ${esc(b.layout)}`;
 
-async function api(path) {
+export async function api(path) {
   const r = await fetch(`/v1/${path}`);
   const d = await r.json().catch(() => ({}));
   if (!r.ok || !d.ok) throw Object.assign(new Error(d.error || 'The server did not answer'), { status: r.status });
   return d;
 }
 /** Loads into el; when that fails, says so with a way to try again. */
-async function fill(el, load) {
+export async function fill(el, load) {
   el.innerHTML = '<p class="note" role="status">Loading…</p>';
   try { el.innerHTML = await load(); } catch (e) {
     console.error(e);
@@ -26,31 +27,31 @@ async function fill(el, load) {
     el.querySelector('button').onclick = () => fill(el, load);
   }
 }
-const $ = (id) => document.getElementById(id);
+export const $ = (id) => document.getElementById(id);
 /** The game version filter: the newest version until "All versions" is picked or ?game=all asks for it. */
 const newestName = (v) => { if (v) $('game').options[0].textContent = `AC EVO ${v} (newest)`; };
 const wantsAll = () => new URLSearchParams(location.search).get('game') === 'all';
-const note = (t) => `<p class="note">${t}</p>`;
+export const note = (t) => `<p class="note">${t}</p>`;
 
 export const boardsTable = (list) => (!list.length ? note('No leaderboard matches. Clear the filters to see them all.') : `<div class="scroll"><table>
   <thead><tr><th>Track and car</th><th class="num">Drivers</th><th class="num">Fastest lap</th></tr></thead><tbody>${list.map((b) => `<tr>
     <td><a href="${esc(boardUrl(b))}">${where(b)}</a><small>${b.class ? `${esc(b.class)} class, ${b.cars} cars` : esc(b.car)}</small></td>
     <td class="num">${b.drivers}</td><td class="num lap">${lapTime(b.best)}</td></tr>`).join('')}</tbody></table></div>`);
 
-const gap = (ms) => `+${(ms / 1000).toFixed(3)}`;
+export const gap = (ms) => `+${(ms / 1000).toFixed(3)}`;
 const secs = (ms) => (ms / 1000).toFixed(3);
 const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 /** A board: gaps to the first and to the driver ahead, sectors (the best of each marked), and Compare where telemetry was shared. */
 export const lapsTable = (rows, { cls = false } = {}) => {
   if (!rows.length) return note('No laps here yet. The first one takes first place.');
-  const best = bestSectors(rows), n = Math.max(...rows.map((r) => r.sectors.length)), canCompare = rows.filter((r) => r.tel).length > 1;
+  const best = bestSectors(rows), n = Math.max(...rows.map((r) => r.sectors.length)), withTel = rows.filter((r) => r.tel), canCompare = withTel.length > 1;
   return `<div class="scroll"><table class="laps">
-  <thead><tr><th class="pos">Place</th><th>Driver</th>${cls ? '<th class="opt">Car</th>' : ''}<th class="num">Lap</th><th class="num">To first</th><th class="num opt">To next</th>${Array.from({ length: n }, (_, k) => `<th class="num opt">S${k + 1}</th>`).join('')}<th class="opt">Aids</th><th class="num opt">Track</th><th class="opt">Game</th><th class="opt">Date</th>${canCompare ? '<th><span class="sr">Compare</span></th>' : ''}</tr></thead>
+  <thead><tr><th class="pos">Place</th><th>Driver</th>${cls ? '<th class="opt">Car</th>' : ''}<th class="num">Lap</th><th class="num">To first</th><th class="num opt">To next</th>${Array.from({ length: n }, (_, k) => `<th class="num opt">S${k + 1}</th>`).join('')}<th class="opt">Aids</th><th class="num opt">Track</th><th class="opt">Game</th><th class="opt">Date</th>${withTel.length ? '<th><span class="sr">Compare and watch</span></th>' : ''}</tr></thead>
   <tbody>${rows.map((r, i) => `<tr${i ? '' : ' class="first"'}><td class="pos">${i + 1}</td><td>${driverLink(r.driver, r.name)}</td>${cls ? `<td class="opt">${esc(r.car)}</td>` : ''}
     <td class="num lap">${lapTime(r.lapMs)}</td><td class="num">${i ? gap(r.lapMs - rows[0].lapMs) : '–'}</td><td class="num opt muted">${i ? gap(r.lapMs - rows[i - 1].lapMs) : '–'}</td>
     ${Array.from({ length: n }, (_, k) => `<td class="num opt${best && r.sectors[k] === best.best[k].ms ? ' best' : ''}">${r.sectors[k] == null ? '–' : secs(r.sectors[k])}</td>`).join('')}
     <td class="opt muted">${aidsText(r.aids)}</td><td class="num opt muted">${r.roadC == null ? '–' : `${Math.round(r.roadC)} °C`}</td><td class="opt muted">${esc((r.game || '–').split('+')[0])}</td><td class="opt muted">${day(r.drivenAt)}</td>
-    ${canCompare ? `<td class="num">${r.tel ? `<button type="button" class="cmp" data-i="${i}" aria-expanded="false">Compare</button>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+    ${withTel.length ? `<td class="num">${r.tel ? `${canCompare ? `<button type="button" class="cmp" data-i="${i}" aria-expanded="false">Compare</button> ` : ''}<a class="watch" href="${raceUrl(r, withTel.find((x) => x !== r))}">Watch</a>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 };
 export const bestStrip = (rows) => {
   const b = rows.length > 1 && bestSectors(rows);
@@ -65,9 +66,25 @@ export const latestTable = (laps) => (!laps.length ? note('No laps yet.') : `<di
     <td>${driverLink(r.driver, r.name)}</td><td><a href="${esc(boardUrl({ ...r, all: r.older }))}">${where(r)}</a><small>${esc(r.car)}</small></td><td class="num">${r.rank ?? '–'}</td>
     <td class="num lap">${lapTime(r.lapMs)}</td><td class="num opt muted">${day(r.receivedAt)}</td></tr>`).join('')}</tbody></table></div>`);
 
+/** The time left, in parts that read as a clock. */
+export const clockHtml = (ms) => {
+  if (ms <= 0) return '<span><b>Over</b></span>';
+  const s = Math.floor(ms / 1000), two = (v) => String(v).padStart(2, '0');
+  return [[Math.floor(s / 86400), 'days'], [two(Math.floor(s / 3600) % 24), 'hours'], [two(Math.floor(s / 60) % 60), 'min'], [two(s % 60), 's']].map(([v, l]) => `<span><b>${v}</b><small>${l}</small></span>`).join('');
+};
+/** The week's board; first: the fastest lap with telemetry, which the others race against. */
+export const challengeTable = (rows, first) => (!rows.length ? note('Nobody has set a time yet. The first lap leads.') : `<div class="scroll"><table class="laps">
+  <thead><tr><th class="pos">Place</th><th>Driver</th><th class="num">Lap</th><th class="num">To first</th><th class="num">Points</th><th><span class="sr">Watch</span></th></tr></thead><tbody>${rows.map((r, i) => `<tr${i ? '' : ' class="first"'}>
+    <td class="pos">${i + 1}</td><td>${driverLink(r.driver, r.name)}</td><td class="num lap">${lapTime(r.lapMs)}</td><td class="num">${i ? gap(r.lapMs - rows[0].lapMs) : '–'}</td><td class="num">${r.points}</td>
+    <td class="num">${r.tel ? `<a class="watch" href="${raceUrl(r, r === first ? rows.find((x) => x.tel && x !== r) : first)}">Watch</a>` : ''}</td></tr>`).join('')}</tbody></table></div>`);
+export const standingsTable = (list) => (!list.length ? note('No points yet.') : `<table><thead><tr><th class="pos">Place</th><th>Driver</th><th class="num">Weeks</th><th class="num">Won</th><th class="num">Points</th></tr></thead>
+  <tbody>${list.map((d, i) => `<tr${i ? '' : ' class="first"'}><td class="pos">${i + 1}</td><td>${driverLink(d.driver, d.name)}</td><td class="num">${d.weeks}</td><td class="num">${d.wins}</td><td class="num lap">${d.points}</td></tr>`).join('')}</tbody></table>`);
+export const weeksTable = (weeks) => (!weeks.length ? '' : `<table><thead><tr><th>Week</th><th class="num">Fastest</th></tr></thead><tbody>${[...weeks].reverse().map((w) => `<tr><td><a href="/challenge?${q({ week: w.week })}">${where(w)}</a><small>${esc(w.car)}</small></td>
+  <td class="num">${w.winner ? `<span class="lap">${lapTime(w.winner.lapMs)}</span><small>${esc(w.winner.name || 'Unnamed driver')}${w.current ? ', leading' : ''}</small>` : '<small>Nobody drove</small>'}</td></tr>`).join('')}</tbody></table>`);
+
 /** A lap's telemetry, unpacked (each one is read once per visit). */
 const tels = new Map();
-const telOf = (id) => {
+export const telOf = (id) => {
   if (!tels.has(id)) {
     tels.set(id, api(`telemetry?lap=${id}`).then(async ({ tel }) => decodeTel(new Uint8Array(await new Response(new Blob([fromBase64(tel)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())))
       .catch((e) => { tels.delete(id); throw e; }));
@@ -85,7 +102,7 @@ async function toggleDuel(btn, rows) {
   row.className = 'duel-row'; td.colSpan = tr.cells.length; td.innerHTML = '<p class="note" role="status">Loading…</p>'; tr.after(row);
   try {
     const m = compareLaps(...await Promise.all([telOf(a.lapId), telOf(b.lapId)]));
-    td.innerHTML = m ? duelHtml(m, a.name, b.name) : note('These two laps were recorded differently and cannot be compared.');
+    td.innerHTML = m ? duelHtml(m, a.name, b.name).replace(/<\/p>/, ` <a href="${raceUrl(a, b)}">Watch the two laps race</a></p>`) : note('These two laps were recorded differently and cannot be compared.');
   } catch (e) { console.error(e); td.innerHTML = note('The telemetry of these laps could not be loaded.'); }
 }
 
@@ -97,9 +114,34 @@ const pages = {
       if (!c) return note('No challenge this week.');
       return `<p class="muted">This week's challenge</p><h3>${esc(c.track)} ${esc(c.layout)}</h3><p>${esc(c.car)}</p>
         ${rows.length ? `<p class="big">${lapTime(rows[0].lapMs)}</p><p class="muted">by ${driverLink(rows[0].driver, rows[0].name)}. ${daysLeft(c.endsAt)}.</p>` : `<p class="muted">Nobody has set a time yet. ${daysLeft(c.endsAt)}.</p>`}
-        <a class="btn main" href="${esc(boardUrl(c))}">See the leaderboard</a>`;
+        <a class="btn main" href="/challenge">Take part</a>`;
     });
   },
+  challenge() {
+    const p = new URLSearchParams(location.search), week = /^\d{4}-W\d{2}$/.test(p.get('week')) ? p.get('week') : null;
+    fill($('list'), async () => {
+      const { challenge: c, rows } = await api(`challenge?${q({ week })}`);
+      if (!c || c.startsAt > Date.now()) return note('There is no challenge for this week. <a href="/challenge">This week\'s challenge</a>');
+      const open = Date.now() < c.endsAt, first = rows.find((r) => r.tel);
+      $('label').textContent = c.current ? "This week's challenge" : `Week ${c.week.slice(6)}, ${c.week.slice(0, 4)}`;
+      $('title').textContent = `${c.track} ${c.layout}`; $('sub').textContent = c.car; $('join').hidden = !open;
+      if (!week) document.title = `Weekly challenge: ${c.track} ${c.layout} · Curb & Apex`;
+      const clock = $('clock'), tick = () => { clock.innerHTML = clockHtml(c.endsAt - Date.now()); };
+      clock.hidden = false; tick(); if (open) setInterval(tick, 1000);
+      return `${challengeTable(rows, first)}<p class="muted fine">${open ? `Open until ${esc(new Date(c.endsAt).toLocaleString('en-GB', { weekday: 'long', hour: '2-digit', minute: '2-digit' }))} your time.` : c.final ? 'Final result.' : 'The week is over. Laps driven in time may still arrive for three hours.'}
+        ${c.current ? '' : '<a href="/challenge">This week\'s challenge</a> · '}<a href="${esc(boardUrl(c))}">Leaderboard of all laps</a></p>`;
+    });
+    const n = /^\d+$/.test(p.get('season') ?? '') ? p.get('season') : null;
+    fill($('standings'), async () => {
+      const { season: s, points, latest } = await api(`season?${q({ n })}`), date = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+      $('seasonTitle').textContent = `Season ${s.n}`;
+      $('seasonSub').textContent = `${s.length} weeks, ${date(s.startsAt)} to ${date(s.endsAt - 1)}. ${points.slice(0, 5).join(', ')} points and so on for the first ${points.length}, 1 for everyone else.${s.current ? ' This week counts as it stands now.' : ''}`;
+      $('seasons').innerHTML = latest > 1 ? Array.from({ length: latest }, (_, i) => `<a href="/challenge?season=${i + 1}"${i + 1 === s.n ? ' aria-current="page"' : ''}>Season ${i + 1}</a>`).join('') : '';
+      $('weeks').innerHTML = weeksTable(s.weeks);
+      return standingsTable(s.standings);
+    });
+  },
+  race() { import('./race.js').then((m) => m.start()); },
   async leaderboards() {
     const list = $('list'), text = $('text'), track = $('track'), kind = $('kind'), game = $('game'), url = new URLSearchParams(location.search);
     if (wantsAll()) game.value = '';

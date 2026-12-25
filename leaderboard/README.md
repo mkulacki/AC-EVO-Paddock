@@ -21,6 +21,21 @@ and `src/telcodec.js`: after changing those run `npm run site:shared` (a test ch
 `/v1/...`. `npm run board` shows it locally. Live since 2026-12-22 on https://curbandapex.com
 (`[[routes]]` in `wrangler.toml`) and on the workers.dev address. Keep `workers_dev = true`: installed apps use that address.
 
+**Weekly challenge.** `/challenge` (`/v1/challenge`, `/v1/season`): a lap counts when it was driven in the week and arrived at most 3 hours after it.
+Six weeks make a season; season 1 started with 2026-W49 (`SEASON_1`, `POINTS` in `worker.js`). The rotation does not repeat the last five weeks' boards.
+
+**Race.** `/race?a=<lap>&b=<lap>` plays two shared laps (`site/race.js`). The road is drawn from the laps: the game's own track data must not be published.
+
+**Link previews.** `/board`, `/driver`, `/race` and `/challenge` get their own title and picture on the server (`share.js`; the picture is `/card.png`, drawn by `card.js`
+with the outlines in `cardart.js`, made by `make-card-art.mjs`). A picture costs about 10 ms of processor time, near the free plan's limit, and is kept an hour.
+
+**Which addresses reach the Worker** is `run_worker_first` in `wrangler.toml`. `/v1/*` must stay in it: without it a browser that *opens* `/v1/auth/steam`
+gets the 404 page and nobody can sign in (seen live 2026-12-25; a plain `curl` does not show it, add `-H "Sec-Fetch-Mode: navigate"`).
+
+**Discord.** Every 10 minutes the Worker posts first places taken from somebody else, and on Mondays last week's result and the new challenge (`discord.js`). To switch it on:
+migration 0008, then in Discord *Channel settings → Integrations → Webhooks → New webhook → Copy URL* and `npm run wrangler -- secret put DISCORD_WEBHOOK`.
+The first run only remembers where it starts. To switch it off: `secret delete DISCORD_WEBHOOK`. The address is a secret: anyone who has it can post.
+
 **Laps that were never finished.** Until 0.13 the app saved a session restarted in the last 10 % of a lap as a finished lap. The new Worker
 refuses them, but the ones already stored stay until a moderator hides them. All 339 laps on the live server were checked 2026-12-22; twelve are hidden (in the moderation trail): ids 72, 97, 98, 105, 128, 136, 137, 143, 144, 153, 178, 187.
 
@@ -43,6 +58,7 @@ The local runner applies them by itself.
 | 0005_challenges_setups | weekly challenges and setups shared with laps (two new tables, nothing existing changes). Applied live 2026-12-05 |
 | 0006_car_key_index | each lap's own class vote (sent_class, filled from car_class for the laps already stored) and an index on car_key. Run **once**, **before** deploying the worker.js that writes sent_class (2026-12-16 audit fixes). Applied live 2026-12-16 |
 | 0007_aids | driving aids per lap, for the TC off and PRO boards. Run **once**, **before** deploying the worker.js that writes them. Applied live 2026-12-22 |
+| 0008_discord | what was posted to Discord already (one new table). Before setting DISCORD_WEBHOOK; safe to run again. Not applied live yet |
 
 PL10 deploy (done 2026-12-05, with 0005 applied before the deploy; kept for a new database): 1. back up (`npm run wrangler -- d1 export acevo-paddock-leaderboard --remote --output backup.sql`),
 2. `migrations/0003_integrity.sql` once, 3. `npm run wrangler -- secret put RATE_SALT` (**required**: without it sign-in is refused),

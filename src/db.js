@@ -261,6 +261,14 @@ export function boardLaps() {
   return db.prepare(`SELECT ${LAP_COLS} FROM laps WHERE id IN (${sets.map((w) => `SELECT id FROM (SELECT id, ROW_NUMBER() OVER
     (PARTITION BY track, layout, car, json_extract(cond, '$.game') ORDER BY lap_time_ms, id) AS rn FROM laps WHERE ${own} AND ${w}) WHERE rn = 1`).join(' UNION ')})`).all();
 }
+/** Every own lap that was sent to a leaderboard or tried. */
+export const boardTried = () => db.prepare(`SELECT ${LAP_COLS} FROM laps WHERE source = 'local' AND board IS NOT NULL`).all();
+/** The fastest valid own lap on one track, layout and car recorded from..to (the weekly challenge), or undefined. Names are compared the way the server does. */
+export function boardLapBetween({ track, layout, car, from, to }) {
+  const key = (x) => `lower(replace(replace(trim(${x}), ' ', '_'), '-', '_'))`;
+  return db.prepare(`SELECT ${LAP_COLS} FROM laps WHERE source = 'local' AND valid = 1 AND cond IS NOT NULL AND recorded_at >= ? AND recorded_at < ?
+    AND ${key('track')} = ${key('?')} AND ${key("COALESCE(layout, '')")} = ${key('?')} AND ${key('car')} = ${key('?')} ORDER BY lap_time_ms, id LIMIT 1`).get(from, to, track, layout ?? '', car);
+}
 /** A stored lap that is the same lap (import duplicate check, OD-PL-3): same combo, lap time, recorded time and sample count. */
 export const findSameLap = (l) => db.prepare('SELECT id, driver, source, lap_time_ms, recorded_at FROM laps WHERE track = ? AND layout = ? AND car = ? AND lap_time_ms = ? AND recorded_at = ? AND samples = ? LIMIT 1')
   .get(l.track, l.layout, l.car, l.lapTimeMs, l.recordedAt, l.data.t.length) || null;

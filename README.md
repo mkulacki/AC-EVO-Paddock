@@ -157,7 +157,7 @@ The setups you save in AC EVO's own setup screen are the library. They are files
 - **How the field drives it** (Lap analysis): *Download the field* fetches up to 20 board laps with telemetry (one per driver, your game version); each corner then shows your typical pass against the field's spread and what faster drivers do differently. At least 5 drivers are needed; differences go with being faster, they do not prove what makes the time.
 - **Drive against a board lap** (Leaderboards → Settings, off by default): P1 or the driver just ahead becomes the HUD's reference (delta, brake cues, spotter); F8 switches back.
 - **Rating** (Leaderboards → My best laps): your average place per car class as a percentile (100 = P1 everywhere), over boards with 3+ drivers, with its daily history (`data\rating-history.json`). Only you see it.
-- **Weekly challenge and shared setups:** one car and track per week with its own board (Home shows it only when sharing is on or you are signed in), and setups sent with shared laps when *With my setup* is on (a **Setup** button on board rows imports one into your library; Curb & Apex never loads it into the game). These need leaderboard server migration 0005, which is not live yet.
+- **Weekly challenge and shared setups:** one car and track per week with its own board: the best lap you drive that week counts, also when it is not your personal best (Home shows it only when sharing is on or you are signed in). Points, seasons of six weeks and past weeks are on https://curbandapex.com/challenge. Setups go with shared laps when *With my setup* is on (a **Setup** button on board rows imports one into your library; Curb & Apex never loads it into the game).
 - **Corner names** (Tracks → track → Corners): a name per corner, stored by its position on the lap, so a game update that renumbers corners keeps the names (a name that no longer matches is listed to fix). Brands Hatch Indy ships named.
 - **Session timeline** (session page → Timeline): laps in clock time with untimed gaps, lap times, setup changes, track temperature, tyre core and brake peaks per lap, notes, bookmarks, goals and experiment stints.
 
@@ -283,14 +283,14 @@ If the panel says **"Curb & Apex offline"**, start Curb & Apex; meanwhile the pa
 
 Compare your laps with every other Curb & Apex driver, per track, layout and car, or per class (GT3, GT4, GT2).
 
-- **Sending is off until you switch it on** on the Leaderboards page, and needs a **Steam sign-in** (your name on the board is your Steam name; your password goes to Steam only). Then only your best valid lap per track, layout and car is sent, after each lap or with *Send now*.
+- **Sending is off until you switch it on** on the Leaderboards page, and needs a **Steam sign-in** (your name on the board is your Steam name; your password goes to Steam only). Then only your best valid lap per track, layout and car is sent, and your best lap of the week on the weekly challenge's car and track, after each lap or with *Send now*.
 - Each entry has the lap and sector times, air and track temperature, weather and grip (when started from the Race tab), the game and Curb & Apex versions, and light telemetry (speed, pedals, steering, gear, line every 2 m) unless you switch that off.
 - Four subpages: **Boards** (pick the track, then the car; *Show me* scrolls to your row), **Popular** (the 20 car and track boards with the most drivers, your place and gap to P1 on each, and *Beat it!*, which starts a practice session there in the game), **My best laps** (your place and gap to P1 on every board) and **Settings** (Steam sign-in, sharing, *Send now*, the HUD target, the server).
 - **Compare** on any board lap opens your best lap there against that driver's lap as the reference; switch *Your lap* to any of your laps. Look at a **driver's profile**, and **report** a lap that looks wrong.
 - **Your data:** *Remove* takes one of your laps off the board; *Delete my online data* removes your laps, telemetry and sign-in from the server. Your laps in Curb & Apex stay.
 - Each row shows its **evidence** (Legacy, Format checked, Telemetry consistent or Reviewed). A Steam sign-in proves who sent a lap, not how it was driven.
 - Curb & Apex checks your places when it starts, after each lap it sends and every 2 hours. Home shows the **Leaderboard changes**, and you get a notice when someone goes past you.
-- The server is a Cloudflare Worker with a D1 database (`leaderboard/`); it checks every lap it is sent. The same Worker holds the website, https://curbandapex.com (`leaderboard/site/`).
+- The server is a Cloudflare Worker with a D1 database (`leaderboard/`); it checks every lap it is sent. The same Worker holds the website, https://curbandapex.com (`leaderboard/site/`), where two laps can race each other in the browser (**Watch** on any board), and posts new first places and the weekly challenge to the project's Discord.
 
 ## Brake spotter (audio)
 
@@ -386,7 +386,7 @@ If a value looks wrong, fix its offset in the `OFFSETS` table at the top of `src
 Everything stays on your PC. Curb & Apex contacts these services:
 
 - **GitHub**, once a day, to see whether a newer Curb & Apex is out: one request for the project's list of releases, with nothing about you in it. Switch it off in *Settings → Updates*.
-- **The leaderboard server** (Cloudflare), to show the boards. Only when you sign in with Steam and switch sending on does it get your Steam ID and name, your best laps with their conditions and driving aids and, unless switched off, their light telemetry. The login token is kept in `data\settings.json` and only sent over https.
+- **The leaderboard server** (Cloudflare), to show the boards. Only when you sign in with Steam and switch sending on does it get your Steam ID and name, your best laps (and your best lap of the week on the weekly challenge) with their conditions and driving aids and, unless switched off, their light telemetry. The login token is kept in `data\settings.json` and only sent over https.
 - **Google Gemini**, only when you ask the AI coach or the AI setup engineer and have added your own API key: the compact per-corner summary of a lap, a summary of your history on one track and car (Coach page), or a setup's values with your description of the car and a summary of your laps on that track. Your key is stored in `data\settings.json`, which is never part of the repository or the release.
 
 ## Contributing

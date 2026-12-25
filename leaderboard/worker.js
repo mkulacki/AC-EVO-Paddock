@@ -21,8 +21,13 @@
 //   GET  /v1/health
 // TL8 (migration 0005):
 //   GET  /v1/challenge[?week=2026-W49]   the week's challenge (picked by the rotation when none is set) and its board
+//   GET  /v1/season[?n=1]        a season: its weeks with their winners, and the drivers' points (seasonOf, POINTS)
 //   GET  /v1/setup?lap=<id>      the setup shared with a lap (gzip + base64 .carsetup, or stock)
 //   POST /v1/admin/challenge {week, track, layout, car, reason}   a moderator sets a week's challenge (in the trail)
+//
+// The website: /board, /driver, /race and /challenge get their own title and preview picture (share.js, /card.png), and a
+// timer (scheduled) posts new first places and the weekly challenge to Discord (discord.js). Which addresses reach this
+// Worker is set in wrangler.toml (run_worker_first).
 //
 // Trust model (docs/platform/LEADERBOARD_TRUST.md): a Steam sign-in proves who sent a lap, not that the lap is
 // real. The checks here catch malformed and implausible laps; they cannot prove a lap was driven as sent. Each lap
@@ -36,6 +41,8 @@
 //
 // The repo is public and the app holds no secret, so every lap is checked here.
 import { telHeader, decodeTel, telBytes, fromBase64, stopsShort, STOPS_SHORT } from '../src/telcodec.js';
+import { sharedPage, card } from './share.js';
+import { announce } from './discord.js';
 
 const MAX_PER_HOUR = 60; // submitted laps per driver per hour
 const MAX_REPORTS_PER_DAY = 30;
@@ -352,7 +359,7 @@ async function bestPerDriver(db, f, limit) {
       SELECT *, ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY lap_ms, received_at) AS rn FROM laps WHERE ${where.join(' AND ')}
     ) l LEFT JOIN players p ON p.steam_id = l.player_id WHERE l.rn = 1 ORDER BY l.lap_ms, l.received_at LIMIT ?`).bind(...args, limit).all();
   return results.map((r) => ({
-    lapId: r.id, driver: r.player_id, name: r.steam_name ?? r.player_name, car: r.car, carClass: r.car_class ?? null,
+    lapId: r.id, driver: r.player_id, name: r.steam_name ?? r.player_name, track: r.track, layout: r.layout, car: r.car, carClass: r.car_class ?? null,
     lapMs: r.lap_ms, sectors: JSON.parse(r.sectors), airC: r.air_c, roadC: r.road_c,
     weather: r.weather, grip: r.grip, game: r.game, app: r.app, drivenAt: r.driven_at, aids: r.aids ? { ...JSON.parse(r.aids), cls: r.aid_class } : null, tel: !!r.has_tel, tier: r.tier ?? 'legacy', setup: !!r.has_setup,
   }));
@@ -436,8 +443,13 @@ async function versions(url, env) {
 async function driver(url, env) {
   const id = url.searchParams.get('id') || '';
   if (!/^\d{17}$/.test(id)) return bad('bad driver id');
+  const d = await driverBoards(env, id);
+  return d ? json({ ok: true, driver: id, ...d }) : bad('no such driver', 404);
+}
+/** {name, boards, wins, podiums} of a driver, or null when there is none. */
+async function driverBoards(env, id) {
   const p = await env.DB.prepare('SELECT name FROM players WHERE steam_id = ?').bind(id).first();
-  if (!p) return bad('no such driver', 404);
+  if (!p) return null;
   // only the boards this driver is on are read (laps_player, then laps_board_key), never the whole table
   const { results } = await env.DB.prepare(`WITH mine AS (
       SELECT DISTINCT track_key, layout_key, car_key FROM laps WHERE player_id = ? AND hidden = 0
@@ -460,7 +472,7 @@ async function driver(url, env) {
     leader: r.lead_id && r.lead_id !== id ? { driver: r.lead_id, name: r.lead_name, lapMs: r.lead_ms } : null,
   }));
   const podiums = boards.filter((b) => b.rank <= 3).length, wins = boards.filter((b) => b.rank === 1).length;
-  return json({ ok: true, driver: id, name: p.name, boards, wins, podiums });
+  return { name: p.name, boards, wins, podiums };
 }
 
 /** Website: everyone on a board, by how many drivers they beat (all boards together). wins: first places that beat someone. */
@@ -507,32 +519,77 @@ export function isoWeek(t) {
   const n = Math.round((start - w1) / (7 * 86_400_000)) + 1;
   return { week: `${y}-W${String(n).padStart(2, '0')}`, start, end: start + 7 * 86_400_000, n };
 }
+const WEEK = 7 * 86_400_000;
 const ROTATION = 8; // the rotation picks among the most driven boards of the last 30 days
-async function challenge(url, env, now) {
-  const db = env.DB, asked = url.searchParams.get('week');
-  const w = isoWeek(now);
-  if (asked && asked !== w.week && !/^\d{4}-W\d{2}$/.test(asked)) return bad('bad week');
-  let c = await db.prepare('SELECT * FROM challenges WHERE week = ?').bind(asked || w.week).first();
-  if (!c && (!asked || asked === w.week)) {
-    // the rotation (decision TD6): the most driven boards of the last 30 days by drivers, the week number picks one
-    const { results } = await db.prepare(`SELECT MIN(track) AS track, MIN(layout) AS layout, MIN(car) AS car, COUNT(DISTINCT player_id) AS drivers FROM laps
-      WHERE hidden = 0 AND received_at > ? GROUP BY track_key, layout_key, car_key ORDER BY drivers DESC, MIN(track), MIN(car) LIMIT ?`).bind(now - 30 * 86_400_000, ROTATION).all();
-    if (!results.length) return json({ ok: true, challenge: null });
-    const pick = results[w.n % results.length];
-    await db.prepare("INSERT OR IGNORE INTO challenges (week, track, layout, car, starts_at, ends_at, source, created_at) VALUES (?, ?, ?, ?, ?, ?, 'auto', ?)")
-      .bind(w.week, pick.track, pick.layout, pick.car, w.start, w.end, now).run();
-    c = await db.prepare('SELECT * FROM challenges WHERE week = ?').bind(w.week).first();
-  }
-  if (!c) return json({ ok: true, challenge: null });
-  // the week's board: each driver's best lap received during the week
-  const { results: rows } = await db.prepare(`SELECT l.id, l.player_id, l.lap_ms, l.has_tel, l.tier, p.name, EXISTS (SELECT 1 FROM lap_setups s WHERE s.lap_id = l.id) AS has_setup FROM (
+const LATE_MS = 3 * HOUR; // a lap driven in time may arrive this long after the week ends (a PC that was offline); then the result is final
+const SEASON_WEEKS = 6, SEASON_1 = Date.UTC(2026, 10, 30); // season 1 starts with week 2026-W49, the first challenge
+/** Points for a week's places; everyone after these gets 1. */
+export const POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2];
+const pointsFor = (place) => POINTS[place - 1] ?? 1;
+/** The season a time is in: {n, start, end}. Seasons are 6 weeks long and follow each other. */
+export function seasonOf(t) {
+  const n = Math.max(1, Math.floor((isoWeek(t).start - SEASON_1) / (SEASON_WEEKS * WEEK)) + 1);
+  return { n, start: SEASON_1 + (n - 1) * SEASON_WEEKS * WEEK, end: SEASON_1 + n * SEASON_WEEKS * WEEK };
+}
+/** The challenge of a week ('2026-W49'), or of this week: picked now when nobody has set one. null = none. */
+export async function challengeOf(db, now, asked = null) {
+  const w = isoWeek(now), week = asked || w.week;
+  const c = await db.prepare('SELECT * FROM challenges WHERE week = ?').bind(week).first();
+  if (c || week !== w.week) return c;
+  // the rotation (decision TD6): the most driven boards of the last 30 days by drivers, the week number picks one; the
+  // boards of the last weeks have a rest while there are others
+  const { results } = await db.prepare(`SELECT MIN(track) AS track, MIN(layout) AS layout, MIN(car) AS car, track_key || '|' || layout_key || '|' || car_key AS k, COUNT(DISTINCT player_id) AS drivers FROM laps
+    WHERE hidden = 0 AND received_at > ? GROUP BY track_key, layout_key, car_key ORDER BY drivers DESC, MIN(track), MIN(car) LIMIT ?`).bind(now - 30 * 86_400_000, ROTATION + SEASON_WEEKS).all();
+  if (!results.length) return null;
+  const { results: before } = await db.prepare('SELECT track, layout, car FROM challenges WHERE starts_at < ? ORDER BY starts_at DESC LIMIT ?').bind(w.start, SEASON_WEEKS - 1).all();
+  const had = new Set(before.map((x) => [x.track, x.layout, x.car].map(canonicalKey).join('|')));
+  const fresh = results.filter((r) => !had.has(r.k)), from = (fresh.length ? fresh : results).slice(0, ROTATION), pick = from[w.n % from.length];
+  await db.prepare("INSERT OR IGNORE INTO challenges (week, track, layout, car, starts_at, ends_at, source, created_at) VALUES (?, ?, ?, ?, ?, ?, 'auto', ?)")
+    .bind(w.week, pick.track, pick.layout, pick.car, w.start, w.end, now).run();
+  return db.prepare('SELECT * FROM challenges WHERE week = ?').bind(w.week).first();
+}
+/** A challenge's board: each driver's best lap driven (and sent) during its week. Not only personal bests: the app also sends the best lap of the week. */
+export async function challengeRows(db, c) {
+  const { results } = await db.prepare(`SELECT l.id, l.player_id, l.lap_ms, l.has_tel, l.tier, l.track, l.layout, l.car, COALESCE(p.name, l.player_name) AS name, EXISTS (SELECT 1 FROM lap_setups s WHERE s.lap_id = l.id) AS has_setup FROM (
       SELECT *, ROW_NUMBER() OVER (PARTITION BY player_id ORDER BY lap_ms, received_at) AS rn FROM laps
-      WHERE hidden = 0 AND track_key = ${KEY} AND layout_key = ${KEY} AND car_key = ${KEY} AND received_at >= ? AND received_at < ?
+      WHERE hidden = 0 AND track_key = ${KEY} AND layout_key = ${KEY} AND car_key = ${KEY} AND driven_at >= ? AND driven_at < ? AND received_at >= ? AND received_at < ?
     ) l LEFT JOIN players p ON p.steam_id = l.player_id WHERE l.rn = 1 ORDER BY l.lap_ms, l.received_at LIMIT 100`)
-    .bind(c.track, c.layout, c.car, c.starts_at, c.ends_at).all();
-  const me = url.searchParams.get('me');
-  return json({ ok: true, challenge: { week: c.week, track: c.track, layout: c.layout, car: c.car, startsAt: c.starts_at, endsAt: c.ends_at, source: c.source, current: c.week === w.week },
-    rows: rows.map((r) => ({ lapId: r.id, driver: r.player_id, name: r.name, lapMs: r.lap_ms, tel: !!r.has_tel, setup: !!r.has_setup, tier: r.tier ?? 'basic', me: me != null && me === r.player_id })) });
+    .bind(c.track, c.layout, c.car, c.starts_at, c.ends_at, c.starts_at, c.ends_at + LATE_MS).all();
+  return results.map((r, i) => ({ lapId: r.id, driver: r.player_id, name: r.name, track: r.track, layout: r.layout, car: r.car, lapMs: r.lap_ms, points: pointsFor(i + 1), tel: !!r.has_tel, setup: !!r.has_setup, tier: r.tier ?? 'basic' }));
+}
+const challengeInfo = (c, now) => ({ week: c.week, track: c.track, layout: c.layout, car: c.car, startsAt: c.starts_at, endsAt: c.ends_at, source: c.source, current: c.week === isoWeek(now).week, final: now >= c.ends_at + LATE_MS });
+async function challenge(url, env, now) {
+  const asked = url.searchParams.get('week');
+  if (asked && !/^\d{4}-W\d{2}$/.test(asked)) return bad('bad week');
+  const c = await challengeOf(env.DB, now, asked);
+  if (!c) return json({ ok: true, challenge: null });
+  const me = url.searchParams.get('me'), rows = await challengeRows(env.DB, c);
+  return json({ ok: true, challenge: challengeInfo(c, now), rows: rows.map((r) => ({ ...r, me: me != null && me === r.driver })) });
+}
+/** A season as it stands: {n, startsAt, endsAt, weeks: [{...challenge, drivers, winner}], standings}. The running week counts too. */
+export async function seasonOfWeeks(db, now, n) {
+  const start = SEASON_1 + (n - 1) * SEASON_WEEKS * WEEK, end = start + SEASON_WEEKS * WEEK;
+  if (now >= start && now < end) await challengeOf(db, now);
+  const { results } = await db.prepare('SELECT * FROM challenges WHERE starts_at >= ? AND starts_at < ? AND starts_at <= ? ORDER BY starts_at').bind(start, end, now).all();
+  const weeks = [], by = new Map();
+  for (const c of results) {
+    const rows = await challengeRows(db, c), w = rows[0];
+    weeks.push({ ...challengeInfo(c, now), drivers: rows.length, winner: w ? { driver: w.driver, name: w.name, lapMs: w.lapMs } : null });
+    rows.forEach((r, i) => {
+      const d = by.get(r.driver) ?? { driver: r.driver, name: r.name, points: 0, weeks: 0, wins: 0 };
+      d.points += r.points; d.weeks++; if (!i) d.wins++;
+      by.set(r.driver, d);
+    });
+  }
+  const standings = [...by.values()].sort((a, b) => b.points - a.points || b.wins - a.wins || a.weeks - b.weeks || a.name.localeCompare(b.name));
+  return { n, startsAt: start, endsAt: end, current: now >= start && now < end, length: SEASON_WEEKS, weeks, standings };
+}
+let seasonCache = {}; // {n: {at, body}}: reads every week's board, so kept and dropped like combosCache
+async function season(url, env, now) {
+  const last = seasonOf(now).n, n = num(url.searchParams.get('n')) ?? last;
+  if (!Number.isInteger(n) || n < 1 || n > last) return bad('no such season', 404);
+  if (!seasonCache[n] || now - seasonCache[n].at >= COMBOS_MS) seasonCache[n] = { at: now, body: { ok: true, points: POINTS, season: await seasonOfWeeks(env.DB, now, n), latest: last } };
+  return json(seasonCache[n].body);
 }
 async function adminChallenge(req, env, now) {
   const who = await authed(req, env, now);
@@ -864,19 +921,29 @@ async function logout(req, env) {
   return json({ ok: true });
 }
 
+/** What the previews and the Discord messages read the boards with. */
+export const SOURCES = { bestPerDriver, driverBoards, challengeOf, challengeRows, seasonOf, seasonOfWeeks, isoWeek, onlyLatest, latestGame, gunzip, lateMs: LATE_MS };
+
 export default {
+  /** The timer (wrangler.toml, triggers): posts to Discord what happened since the last run. */
+  async scheduled(event, env) {
+    try { await announce(env, Date.now(), SOURCES); } catch (e) { console.error(`discord: ${e.message}`); }
+  },
   async fetch(req, env) {
     const url = new URL(req.url), now = Date.now(), p = url.pathname;
     if (req.method === 'OPTIONS') {
       return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type, authorization' } });
     }
     try {
-      // the website (site/): its files are answered before the Worker runs, so this is an address that does not exist
+      if (p === '/card.png' && req.method === 'GET') return await card(url, env, now, SOURCES);
+      const shared = req.method === 'GET' && env.ASSETS && await sharedPage(url, env, now, SOURCES);
+      if (shared) return shared;
+      // the rest of the website (site/): its files are answered before the Worker runs, so this is an address that does not exist
       if (!p.startsWith('/v1/') && env.ASSETS && (req.method === 'GET' || req.method === 'HEAD')) return await env.ASSETS.fetch(req);
       if (p === '/v1/health') return json({ ok: true, version: 3, configured: { rateSalt: !!env.RATE_SALT } });
       await healKeys(env.DB, now).catch((e) => console.error(`keys not filled: ${e.message}`));
       if (req.method === 'POST') {
-        combosCache = {}; recordsCache = {}; driversCache = latestCache = null; // a lap sent, hidden or deleted can change the list of boards
+        combosCache = {}; recordsCache = {}; seasonCache = {}; driversCache = latestCache = null; // a lap sent, hidden or deleted can change the list of boards
         if (p === '/v1/laps') return await submit(req, env, now);
         if (p === '/v1/report') return await report(req, env, now);
         if (p === '/v1/laps/delete') return await deleteOwnLap(req, env, now);
@@ -903,6 +970,7 @@ export default {
       if (p === '/v1/telemetry') return await telemetry(url, env);
       if (p === '/v1/setup') return await lapSetup(url, env);
       if (p === '/v1/challenge') return await challenge(url, env, now);
+      if (p === '/v1/season') return await season(url, env, now);
       if (p === '/v1/admin/reports') return await adminReports(req, env, now);
       if (p === '/v1/admin/lap') return await adminLap(url, env, req, now);
       if (p === '/v1/admin/log') return await adminLog(url, env, req, now);

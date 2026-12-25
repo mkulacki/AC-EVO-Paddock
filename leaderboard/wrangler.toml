@@ -5,11 +5,18 @@ main = "worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true # installed apps use the workers.dev address: never switch it off
 
-# The website (curbandapex.com). Its files are served first; the Worker answers /v1/... and unknown addresses.
+# The website (curbandapex.com). Its files are served first, except for these addresses, which the Worker answers.
+# /v1/* must be in the list: with a 404 page Cloudflare answers an address that is no file with that page when a browser
+# opens it, without asking the Worker, and Steam sign-in opens /v1/auth/... in the browser.
 [assets]
 directory = "./site"
 binding = "ASSETS"
 not_found_handling = "404-page"
+run_worker_first = ["/v1/*", "/card.png", "/board", "/driver", "/race", "/challenge"]
+
+# Discord messages (discord.js); does nothing until the DISCORD_WEBHOOK secret is set
+[triggers]
+crons = ["*/10 * * * *"]
 
 # The domain is a zone in the same Cloudflare account; the deploy makes its DNS record and certificate.
 [[routes]]
