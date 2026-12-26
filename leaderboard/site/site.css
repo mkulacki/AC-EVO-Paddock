@@ -93,6 +93,7 @@ td.pos, th.pos { width: 56px; padding-left: 14px; }
 .laps td, .laps th { padding: 9px 14px 9px 0; }
 .laps td:last-child { padding-right: 0; }
 .laps .pos { padding-left: 14px; }
+td small.phone { display: none; }
 .laps .best { color: var(--best); font-weight: 600; }
 .cmp { font: inherit; font-size: 15px; font-weight: 600; color: var(--cyan); background: none; border: 0; padding: 4px 0; cursor: pointer; }
 .cmp:hover { text-decoration: underline; }
@@ -226,6 +227,7 @@ footer p { margin-right: auto; }
   .duel svg:not(.duel-map) text { display: none; }
   .rec-grid tr > :first-child { max-width: 120px; }
   .opt { display: none; }
+  td small.phone { display: block; font-size: 13px; }
   input, select, .filters label { width: 100%; }
 }
 html { scrollbar-gutter: stable; }

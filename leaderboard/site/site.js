@@ -41,15 +41,21 @@ export const boardsTable = (list) => (!list.length ? note('No leaderboard matche
 export const gap = (ms) => `+${(ms / 1000).toFixed(3)}`;
 const secs = (ms) => (ms / 1000).toFixed(3);
 const day = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const dayTime = (t) => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); // the visitor's own time zone
+/** Sector times: columns on a wide screen, one line under the row's name on a phone. */
+const sectorCount = (rows) => Math.max(...rows.map((r) => r.sectors.length));
+const sectorHeads = (n) => Array.from({ length: n }, (_, k) => `<th class="num opt">S${k + 1}</th>`).join('');
+const sectorCells = (r, n, best) => Array.from({ length: n }, (_, k) => `<td class="num opt${best && r.sectors[k] === best.best[k].ms ? ' best' : ''}">${r.sectors[k] == null ? '–' : secs(r.sectors[k])}</td>`).join('');
+const sectorLine = (r, best) => (r.sectors.length ? `<small class="phone">${r.sectors.map((ms, k) => (best && ms === best.best[k].ms ? `<span class="best">${secs(ms)}</span>` : secs(ms))).join(' · ')}</small>` : '');
 /** A board: gaps to the first and to the driver ahead, sectors (the best of each marked), and Compare where telemetry was shared. */
 export const lapsTable = (rows, { cls = false } = {}) => {
   if (!rows.length) return note('No laps here yet. The first one takes first place.');
-  const best = bestSectors(rows), n = Math.max(...rows.map((r) => r.sectors.length)), withTel = rows.filter((r) => r.tel), canCompare = withTel.length > 1;
+  const best = bestSectors(rows), n = sectorCount(rows), withTel = rows.filter((r) => r.tel), canCompare = withTel.length > 1;
   return `<div class="scroll"><table class="laps">
-  <thead><tr><th class="pos">Place</th><th>Driver</th>${cls ? '<th class="opt">Car</th>' : ''}<th class="num">Lap</th><th class="num">To first</th><th class="num opt">To next</th>${Array.from({ length: n }, (_, k) => `<th class="num opt">S${k + 1}</th>`).join('')}<th class="opt">Aids</th><th class="num opt">Track</th><th class="opt">Game</th><th class="opt">Date</th>${withTel.length ? '<th><span class="sr">Compare and watch</span></th>' : ''}</tr></thead>
-  <tbody>${rows.map((r, i) => `<tr${i ? '' : ' class="first"'}><td class="pos">${i + 1}</td><td>${driverLink(r.driver, r.name)}</td>${cls ? `<td class="opt">${esc(r.car)}</td>` : ''}
+  <thead><tr><th class="pos">Place</th><th>Driver</th>${cls ? '<th class="opt">Car</th>' : ''}<th class="num">Lap</th><th class="num">To first</th><th class="num opt">To next</th>${sectorHeads(n)}<th class="opt">Aids</th><th class="num opt">Track</th><th class="opt">Game</th><th class="opt">Date</th>${withTel.length ? '<th><span class="sr">Compare and watch</span></th>' : ''}</tr></thead>
+  <tbody>${rows.map((r, i) => `<tr${i ? '' : ' class="first"'}><td class="pos">${i + 1}</td><td>${driverLink(r.driver, r.name)}${sectorLine(r, best)}</td>${cls ? `<td class="opt">${esc(r.car)}</td>` : ''}
     <td class="num lap">${lapTime(r.lapMs)}</td><td class="num">${i ? gap(r.lapMs - rows[0].lapMs) : '–'}</td><td class="num opt muted">${i ? gap(r.lapMs - rows[i - 1].lapMs) : '–'}</td>
-    ${Array.from({ length: n }, (_, k) => `<td class="num opt${best && r.sectors[k] === best.best[k].ms ? ' best' : ''}">${r.sectors[k] == null ? '–' : secs(r.sectors[k])}</td>`).join('')}
+    ${sectorCells(r, n, best)}
     <td class="opt muted">${aidsText(r.aids)}</td><td class="num opt muted">${r.roadC == null ? '–' : `${Math.round(r.roadC)} °C`}</td><td class="opt muted">${esc((r.game || '–').split('+')[0])}</td><td class="opt muted">${day(r.drivenAt)}</td>
     ${withTel.length ? `<td class="num">${r.tel ? `${canCompare ? `<button type="button" class="cmp" data-i="${i}" aria-expanded="false">Compare</button> ` : ''}<a class="watch" href="${raceUrl(r, withTel.find((x) => x !== r))}">Watch</a>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 };
@@ -61,10 +67,14 @@ export const bestStrip = (rows) => {
     <div><small>Best sector ${k + 1}</small><b>${secs(s.ms)}</b><small>${esc(s.name)}</small></div>`).join('')}</div>`;
 };
 export const recordsTable = (list) => (!list.length ? note('No records match.') : recordsGrid(list, (r) => `<a class="lap" href="${esc(boardUrl(r))}">${lapTime(r.lapMs)}</a><small>${esc(r.name)}</small>`));
-export const latestTable = (laps) => (!laps.length ? note('No laps yet.') : `<div class="scroll"><table>
-  <thead><tr><th>Driver</th><th>Track and car</th><th class="num">Place</th><th class="num">Lap</th><th class="num opt">Sent</th></tr></thead><tbody>${laps.map((r) => `<tr>
-    <td>${driverLink(r.driver, r.name)}</td><td><a href="${esc(boardUrl({ ...r, all: r.older }))}">${where(r)}</a><small>${esc(r.car)}</small></td><td class="num">${r.rank ?? '–'}</td>
-    <td class="num lap">${lapTime(r.lapMs)}</td><td class="num opt muted">${day(r.receivedAt)}</td></tr>`).join('')}</tbody></table></div>`);
+export const latestTable = (laps) => {
+  if (!laps.length) return note('No laps yet.');
+  const n = sectorCount(laps);
+  return `<div class="scroll"><table>
+  <thead><tr><th>Driver</th><th>Track and car</th><th class="num">Place</th><th class="num">Lap</th>${sectorHeads(n)}<th class="num opt">Sent</th></tr></thead><tbody>${laps.map((r) => `<tr>
+    <td>${driverLink(r.driver, r.name)}</td><td><a href="${esc(boardUrl({ ...r, all: r.older }))}">${where(r)}</a><small>${esc(r.car)}</small>${sectorLine(r)}<small class="phone">${dayTime(r.receivedAt)}</small></td><td class="num">${r.rank ?? '–'}</td>
+    <td class="num lap">${lapTime(r.lapMs)}</td>${sectorCells(r, n)}<td class="num opt muted">${dayTime(r.receivedAt)}</td></tr>`).join('')}</tbody></table></div>`;
+};
 
 /** The time left, in parts that read as a clock. */
 export const clockHtml = (ms) => {
