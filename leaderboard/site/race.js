@@ -1,7 +1,7 @@
 // /race?a=<lap>&b=<lap>: two laps race each other, drawn from their shared telemetry (time, position, speed and pedals
 // every 2 m). Without b: against the fastest other lap of the same car there; when there is none the lap drives alone.
-import { api, telOf, fill, note, esc, lapTime, boardUrl, raceUrl, driverLink, q, $ } from './site.js';
-import { compareLaps } from './shared/boardparts.js';
+import { api, telOf, fill, note, esc, lapTime, boardUrl, raceUrl, driverLink, copyLink, q, $ } from './site.js';
+import { compareLaps, duelHtml } from './shared/boardparts.js';
 
 const ROAD_M = 12, CAR = { l: 4.6, w: 2 }, COLOURS = ['#00e5ff', '#eceeea'], RED = '#ff5257';
 const TOP = 84; // kept free for the gap when the whole track is shown
@@ -61,11 +61,7 @@ export function start() {
   });
   $('a').onchange = (e) => { a = Number(e.target.value); if (a === b) b = null; load(); };
   $('b').onchange = (e) => { b = Number(e.target.value); load(); };
-  $('share').onclick = async (e) => {
-    const btn = e.currentTarget;
-    try { await navigator.clipboard.writeText(location.href); btn.textContent = 'Link copied'; } catch { btn.textContent = 'Copy it from the address bar'; }
-    setTimeout(() => { btn.textContent = 'Copy link'; }, 2500);
-  };
+  $('share').onclick = (e) => copyLink(e.currentTarget, location.href);
   load();
 }
 
@@ -88,6 +84,7 @@ function play(laps) {
   const cards = [...$('cars').children].map((c) => Object.fromEntries(['v', 'g', 'thr', 'brk'].map((k) => [k, c.querySelector(`.${k}`)])));
   const ahead = m && m.endS < 0;
   $('where').innerHTML = !m ? '' : `<h2>Where it was decided</h2>${m.top.length ? `<ol class="spots">${m.top.map((c, i) => `<li><button type="button" class="cmp" data-i="${i}">Show</button><b>${Math.abs(c.lossS).toFixed(2)} s</b><span>${esc(ahead ? A.name : B.name)} is faster here. Slowest point: ${Math.round(c.a)} km/h for ${esc(A.name)}, ${Math.round(c.b)} for ${esc(B.name)}.</span></li>`).join('')}</ol>` : '<p class="muted">No single corner stands out.</p>'}`;
+  $('graphs').innerHTML = m ? duelHtml(m, A.name, B.name) : '';
   const seg = (el, items, get, set) => { el.innerHTML = items.map(([, l]) => `<button type="button">${l}</button>`).join(''); const show = () => [...el.children].forEach((b, i) => b.setAttribute('aria-pressed', items[i][0] === get())); [...el.children].forEach((b, i) => { b.onclick = () => { set(items[i][0]); show(); draw(); }; }); show(); };
 
   /** Sizes a canvas to its place on the page; gives its drawing surface in page pixels. */

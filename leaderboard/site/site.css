@@ -135,6 +135,14 @@ td small.phone { display: none; }
 .rec-grid tbody th { color: var(--ink); }
 .watch { color: var(--cyan); font-size: 15px; font-weight: 600; text-decoration: none; margin-left: 14px; }
 .watch:hover { text-decoration: underline; }
+.cmp + .cmp { margin-left: 14px; }
+.duel-bar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 6px 0 14px; }
+.duel-bar label { display: grid; gap: 4px; color: var(--muted); font-size: 15px; text-align: left; }
+.duel-bar .btn, .setup .btn { font: inherit; font-weight: 600; cursor: pointer; padding: 9px 16px; }
+.duel-bar button { background: none; color: inherit; }
+.setup { background: var(--panel); border-radius: 12px; padding: 20px 26px; margin-bottom: 12px; white-space: normal; text-align: left; }
+.setup h3 { font-size: 19px; overflow-wrap: anywhere; }
+.setup p { color: var(--muted); margin-top: 8px; }
 .duel p a { color: var(--cyan); margin-left: 12px; }
 .fine { font-size: 15px; margin-top: 14px; }
 
@@ -187,6 +195,7 @@ button.btn.main { background: var(--cyan); color: #071015; }
 .car-card u { display: block; height: 100%; width: 0; background: #35d07f; }
 .car-card .brk { background: var(--red); }
 #where { margin-top: 44px; }
+#graphs { margin-top: 22px; }
 .spots { list-style: none; padding: 0; }
 .spots li { display: grid; grid-template-columns: 60px 76px 1fr; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
 .spots span { color: var(--muted); }

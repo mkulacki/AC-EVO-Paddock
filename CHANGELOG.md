@@ -7,6 +7,8 @@ All notable changes to Curb & Apex (AC EVO Paddock until 0.13). Newest first.
 ### Added
 - **Website: a page for the weekly challenge,** with a countdown, points, seasons of six weeks and the winners of past weeks.
 - **Website: watch two laps race each other** in the browser, on any board (**Watch**): the gap, speed, gear and pedals of both, and a jump to the corners that decided it. Every race has a link to share.
+- **Website: compare any two drivers on a board,** not only with first place, and copy a link to the comparison. The race page now shows the time and speed graphs too.
+- **Website: setups shared with a lap can be downloaded** from the board and the weekly challenge.
 - **Links to the website show their own picture** on Discord and elsewhere: track, car, lap time, driver and the shape of the track.
 - **Discord:** new first places and the weekly challenge can be posted to the project's server.
 

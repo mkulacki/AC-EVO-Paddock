@@ -47,17 +47,18 @@ const sectorCount = (rows) => Math.max(...rows.map((r) => r.sectors.length));
 const sectorHeads = (n) => Array.from({ length: n }, (_, k) => `<th class="num opt">S${k + 1}</th>`).join('');
 const sectorCells = (r, n, best) => Array.from({ length: n }, (_, k) => `<td class="num opt${best && r.sectors[k] === best.best[k].ms ? ' best' : ''}">${r.sectors[k] == null ? '–' : secs(r.sectors[k])}</td>`).join('');
 const sectorLine = (r, best) => (r.sectors.length ? `<small class="phone">${r.sectors.map((ms, k) => (best && ms === best.best[k].ms ? `<span class="best">${secs(ms)}</span>` : secs(ms))).join(' · ')}</small>` : '');
-/** A board: gaps to the first and to the driver ahead, sectors (the best of each marked), and Compare where telemetry was shared. */
+/** A board: gaps to the first and to the driver ahead, sectors (the best of each marked), Compare where telemetry was shared and Setup where a setup was. */
+const rowButton = (what, i) => `<button type="button" class="cmp" data-do="${what}" data-i="${i}" aria-expanded="false">${what}</button> `;
 export const lapsTable = (rows, { cls = false } = {}) => {
   if (!rows.length) return note('No laps here yet. The first one takes first place.');
-  const best = bestSectors(rows), n = sectorCount(rows), withTel = rows.filter((r) => r.tel), canCompare = withTel.length > 1;
+  const best = bestSectors(rows), n = sectorCount(rows), withTel = rows.filter((r) => r.tel), canCompare = withTel.length > 1, last = rows.some((r) => r.tel || r.setup);
   return `<div class="scroll"><table class="laps">
-  <thead><tr><th class="pos">Place</th><th>Driver</th>${cls ? '<th class="opt">Car</th>' : ''}<th class="num">Lap</th><th class="num">To first</th><th class="num opt">To next</th>${sectorHeads(n)}<th class="opt">Aids</th><th class="num opt">Track</th><th class="opt">Game</th><th class="opt">Date</th>${withTel.length ? '<th><span class="sr">Compare and watch</span></th>' : ''}</tr></thead>
+  <thead><tr><th class="pos">Place</th><th>Driver</th>${cls ? '<th class="opt">Car</th>' : ''}<th class="num">Lap</th><th class="num">To first</th><th class="num opt">To next</th>${sectorHeads(n)}<th class="opt">Aids</th><th class="num opt">Track</th><th class="opt">Game</th><th class="opt">Date</th>${last ? '<th><span class="sr">Setup, compare and watch</span></th>' : ''}</tr></thead>
   <tbody>${rows.map((r, i) => `<tr${i ? '' : ' class="first"'}><td class="pos">${i + 1}</td><td>${driverLink(r.driver, r.name)}${sectorLine(r, best)}</td>${cls ? `<td class="opt">${esc(r.car)}</td>` : ''}
     <td class="num lap">${lapTime(r.lapMs)}</td><td class="num">${i ? gap(r.lapMs - rows[0].lapMs) : '–'}</td><td class="num opt muted">${i ? gap(r.lapMs - rows[i - 1].lapMs) : '–'}</td>
     ${sectorCells(r, n, best)}
     <td class="opt muted">${aidsText(r.aids)}</td><td class="num opt muted">${r.roadC == null ? '–' : `${Math.round(r.roadC)} °C`}</td><td class="opt muted">${esc((r.game || '–').split('+')[0])}</td><td class="opt muted">${day(r.drivenAt)}</td>
-    ${withTel.length ? `<td class="num">${r.tel ? `${canCompare ? `<button type="button" class="cmp" data-i="${i}" aria-expanded="false">Compare</button> ` : ''}<a class="watch" href="${raceUrl(r, withTel.find((x) => x !== r))}">Watch</a>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+    ${last ? `<td class="num">${r.setup ? rowButton('Setup', i) : ''}${r.tel ? `${canCompare ? rowButton('Compare', i) : ''}<a class="watch" href="${raceUrl(r, withTel.find((x) => x !== r))}">Watch</a>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
 };
 export const bestStrip = (rows) => {
   const b = rows.length > 1 && bestSectors(rows);
@@ -84,36 +85,84 @@ export const clockHtml = (ms) => {
 };
 /** The week's board; first: the fastest lap with telemetry, which the others race against. */
 export const challengeTable = (rows, first) => (!rows.length ? note('Nobody has set a time yet. The first lap leads.') : `<div class="scroll"><table class="laps">
-  <thead><tr><th class="pos">Place</th><th>Driver</th><th class="num">Lap</th><th class="num">To first</th><th class="num">Points</th><th><span class="sr">Watch</span></th></tr></thead><tbody>${rows.map((r, i) => `<tr${i ? '' : ' class="first"'}>
+  <thead><tr><th class="pos">Place</th><th>Driver</th><th class="num">Lap</th><th class="num">To first</th><th class="num">Points</th><th><span class="sr">Setup and watch</span></th></tr></thead><tbody>${rows.map((r, i) => `<tr${i ? '' : ' class="first"'}>
     <td class="pos">${i + 1}</td><td>${driverLink(r.driver, r.name)}</td><td class="num lap">${lapTime(r.lapMs)}</td><td class="num">${i ? gap(r.lapMs - rows[0].lapMs) : '–'}</td><td class="num">${r.points}</td>
-    <td class="num">${r.tel ? `<a class="watch" href="${raceUrl(r, r === first ? rows.find((x) => x.tel && x !== r) : first)}">Watch</a>` : ''}</td></tr>`).join('')}</tbody></table></div>`);
+    <td class="num">${r.setup ? rowButton('Setup', i) : ''}${r.tel ? `<a class="watch" href="${raceUrl(r, r === first ? rows.find((x) => x.tel && x !== r) : first)}">Watch</a>` : ''}</td></tr>`).join('')}</tbody></table></div>`);
 export const standingsTable = (list) => (!list.length ? note('No points yet.') : `<table><thead><tr><th class="pos">Place</th><th>Driver</th><th class="num">Weeks</th><th class="num">Won</th><th class="num">Points</th></tr></thead>
   <tbody>${list.map((d, i) => `<tr${i ? '' : ' class="first"'}><td class="pos">${i + 1}</td><td>${driverLink(d.driver, d.name)}</td><td class="num">${d.weeks}</td><td class="num">${d.wins}</td><td class="num lap">${d.points}</td></tr>`).join('')}</tbody></table>`);
 export const weeksTable = (weeks) => (!weeks.length ? '' : `<table><thead><tr><th>Week</th><th class="num">Fastest</th></tr></thead><tbody>${[...weeks].reverse().map((w) => `<tr><td><a href="/challenge?${q({ week: w.week })}">${where(w)}</a><small>${esc(w.car)}</small></td>
   <td class="num">${w.winner ? `<span class="lap">${lapTime(w.winner.lapMs)}</span><small>${esc(w.winner.name || 'Unnamed driver')}${w.current ? ', leading' : ''}</small>` : '<small>Nobody drove</small>'}</td></tr>`).join('')}</tbody></table>`);
 
+const unzip = async (b64) => new Response(new Blob([fromBase64(b64)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 /** A lap's telemetry, unpacked (each one is read once per visit). */
 const tels = new Map();
 export const telOf = (id) => {
   if (!tels.has(id)) {
-    tels.set(id, api(`telemetry?lap=${id}`).then(async ({ tel }) => decodeTel(new Uint8Array(await new Response(new Blob([fromBase64(tel)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())))
+    tels.set(id, api(`telemetry?lap=${id}`).then(async ({ tel }) => decodeTel(new Uint8Array(await unzip(tel))))
       .catch((e) => { tels.delete(id); throw e; }));
   }
   return tels.get(id);
 };
-/** Compare: opens under the row, against the first place (the first place: against the second). */
-async function toggleDuel(btn, rows) {
-  const tr = btn.closest('tr'), open = btn.getAttribute('aria-expanded') === 'true';
-  for (const x of document.querySelectorAll('.duel-row')) x.remove();
-  for (const x of document.querySelectorAll('.cmp')) { x.setAttribute('aria-expanded', 'false'); x.textContent = 'Compare'; x.closest('tr').classList.remove('open'); }
-  if (open) return;
-  btn.setAttribute('aria-expanded', 'true'); btn.textContent = 'Close'; tr.classList.add('open');
-  const a = rows[btn.dataset.i], b = rows.find((r) => r.tel && r !== a), row = document.createElement('tr'), td = row.insertCell();
-  row.className = 'duel-row'; td.colSpan = tr.cells.length; td.innerHTML = '<p class="note" role="status">Loading…</p>'; tr.after(row);
+/** Copies an address, and says so on the button. */
+export async function copyLink(btn, url) {
+  try { await navigator.clipboard.writeText(url); btn.textContent = 'Link copied'; } catch { btn.textContent = 'Could not copy'; }
+  setTimeout(() => { btn.textContent = 'Copy link'; }, 2500);
+}
+/** Compare and Setup open under their row, one at a time. */
+function openRows(list, rows) {
+  list.onclick = (e) => {
+    const btn = e.target.closest('.cmp[data-do]'); if (!btn) return;
+    const tr = btn.closest('tr'), open = btn.getAttribute('aria-expanded') === 'true';
+    for (const x of list.querySelectorAll('.duel-row')) x.remove();
+    for (const x of list.querySelectorAll('.cmp[aria-expanded=true]')) { x.setAttribute('aria-expanded', 'false'); x.textContent = x.dataset.do; x.closest('tr').classList.remove('open'); }
+    if (open) return;
+    btn.setAttribute('aria-expanded', 'true'); btn.textContent = 'Close'; tr.classList.add('open');
+    const row = document.createElement('tr'), td = row.insertCell(), all = rows();
+    row.className = 'duel-row'; td.colSpan = tr.cells.length; tr.after(row);
+    (btn.dataset.do === 'Setup' ? showSetup : showDuel)(td, all[btn.dataset.i], all);
+  };
+}
+/** A lap against any other of the board: the first place, until another one is picked. */
+function showDuel(td, a, rows) {
+  const others = rows.filter((r) => r.tel && r !== a);
+  td.innerHTML = `<div class="duel-bar"><label>${esc(a.name || 'Unnamed driver')} against<select>${others.map((r, i) => `<option value="${i}">${rows.indexOf(r) + 1}. ${esc(r.name || 'Unnamed driver')}, ${lapTime(r.lapMs)}</option>`).join('')}</select></label>
+    <a class="btn">Watch them race</a><button type="button" class="btn">Copy link</button></div><div></div>`;
+  const pick = td.querySelector('select'), link = td.querySelector('a'), out = td.lastElementChild;
+  const load = async () => {
+    const b = others[pick.value];
+    link.href = raceUrl(a, b);
+    out.innerHTML = '<p class="note" role="status">Loading…</p>';
+    let html;
+    try {
+      const m = compareLaps(...await Promise.all([telOf(a.lapId), telOf(b.lapId)]));
+      html = m ? duelHtml(m, a.name, b.name) : note('These two laps were recorded differently and cannot be compared.');
+    } catch (e) { console.error(e); html = note('The telemetry of these laps could not be loaded.'); }
+    if (b === others[pick.value]) out.innerHTML = html; // another one may have been picked meanwhile
+  };
+  pick.onchange = load;
+  td.querySelector('button').onclick = (e) => copyLink(e.currentTarget, link.href);
+  load();
+}
+/** The name Curb & Apex reads the track from when the file is imported: "<car> - <track> - <name>". */
+export const setupFile = (s) => `${[s.car, s.track, `${s.name || 'Shared'} (${s.driver || 'leaderboard'})`].map((x) => String(x).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+-\s+/g, ' ').trim().slice(0, 80)).join(' - ')}.carsetup`;
+export const setupHtml = (s) => `<div class="setup"><h3>${esc(s.name ? `Setup “${s.name}”` : s.stock ? 'The game\'s own setup' : 'Shared setup')}</h3>${s.stock || !s.data
+  ? '<p>This lap was driven on a setup that comes with the game. Pick it in the game\'s setup screen.</p>'
+  : `<p>Setup of ${esc(s.driver || 'this driver')} for ${esc(s.car)} at ${esc(s.track)} ${esc(s.layout)}.</p><p><button type="button" class="btn main">Download setup</button></p>
+    <p>Open Setups in the Curb &amp; Apex app and import the file. Then load it in the game's setup screen.</p>`}</div>`;
+async function showSetup(td, r) {
+  td.innerHTML = '<p class="note" role="status">Loading…</p>';
   try {
-    const m = compareLaps(...await Promise.all([telOf(a.lapId), telOf(b.lapId)]));
-    td.innerHTML = m ? duelHtml(m, a.name, b.name).replace(/<\/p>/, ` <a href="${raceUrl(a, b)}">Watch the two laps race</a></p>`) : note('These two laps were recorded differently and cannot be compared.');
-  } catch (e) { console.error(e); td.innerHTML = note('The telemetry of these laps could not be loaded.'); }
+    const s = await api(`setup?lap=${r.lapId}`);
+    td.innerHTML = setupHtml(s);
+    const btn = td.querySelector('button');
+    if (btn) btn.onclick = async () => {
+      try {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([await unzip(s.data)])); a.download = setupFile(s); a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      } catch (e) { console.error(e); btn.textContent = 'This setup cannot be read'; btn.disabled = true; }
+    };
+  } catch (e) { console.error(e); td.innerHTML = note(e.status === 404 ? 'This setup is no longer shared.' : 'The setup could not be loaded.'); }
 }
 
 const pages = {
@@ -134,6 +183,7 @@ const pages = {
       if (!c || c.startsAt > Date.now()) return note('There is no challenge for this week. <a href="/challenge">This week\'s challenge</a>');
       const open = Date.now() < c.endsAt, first = rows.find((r) => r.tel);
       $('label').textContent = c.current ? "This week's challenge" : `Week ${c.week.slice(6)}, ${c.week.slice(0, 4)}`;
+      openRows($('list'), () => rows);
       $('title').textContent = `${c.track} ${c.layout}`; $('sub').textContent = c.car; $('join').hidden = !open;
       if (!week) document.title = `Weekly challenge: ${c.track} ${c.layout} · Curb & Apex`;
       const clock = $('clock'), tick = () => { clock.innerHTML = clockHtml(c.endsAt - Date.now()); };
@@ -193,7 +243,7 @@ const pages = {
       if (!rows.length && game.value === 'latest' && !aids.value) return note('No laps in the newest game version yet. Pick "All versions" to see the older ones.');
       return lapsTable(rows, { cls: !!b.class });
     });
-    $('list').onclick = (e) => { const x = e.target.closest('.cmp'); if (x) toggleDuel(x, rows); };
+    openRows($('list'), () => rows);
     api(`versions?${q(b)}`).then(({ versions, latest }) => { newestName(latest); game.insertAdjacentHTML('beforeend', versions.filter((v) => v.game).map((v) => `<option value="${esc(v.game)}">${esc(v.game.split('+')[0])}</option>`).join('')); }).catch(() => { /* the filter keeps its two choices */ });
     aids.innerHTML = AID_BOARDS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
     game.oninput = aids.oninput = load;

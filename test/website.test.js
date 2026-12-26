@@ -101,6 +101,17 @@ test('latest laps: each lap with its sectors and the date and time it was sent',
   assert.match(html, /24 Dec 2026, 18:05/);
 });
 
+test('a shared setup: a button only where there is one; the file is named the way the app reads it; names are escaped', () => {
+  const row = { driver: A, name: 'Alice', car: 'golf', lapMs: 65184, sectors: [], drivenAt: 0, roadC: null };
+  assert.doesNotMatch(site.lapsTable([row]), /<button/);
+  assert.match(site.lapsTable([{ ...row, setup: true }]), /data-do="Setup" data-i="0"/);
+  assert.match(site.challengeTable([{ ...row, points: 25, setup: true }], null), /data-do="Setup"/);
+  const s = { name: '<b>Quali - wet', driver: 'a/b', car: 'Golf', track: 'Red Bull - Ring', layout: 'GP', stock: false, data: 'x' };
+  assert.equal(site.setupFile(s), 'Golf - Red Bull Ring - b Quali wet (a b).carsetup');
+  assert.match(site.setupHtml(s), /Download setup/); assert.doesNotMatch(site.setupHtml(s), /<b>/);
+  assert.doesNotMatch(site.setupHtml({ ...s, stock: true, data: null }), /Download/);
+});
+
 test("the Worker starts on Cloudflare: its runtime refuses a module that exports a plain number or string", async () => {
   for (const [name, v] of Object.entries(await import('../leaderboard/worker.js'))) assert.match(typeof v, /^(object|function)$/, name);
 });
